@@ -1,0 +1,51 @@
+# .github/dependabot.yml
+# Weekly version updates, sent to dev (never straight to main).
+# Security updates are switched off in Settings on purpose: they always target main.
+version: 2
+updates:
+  # pnpm workspace (Dependabot reads pnpm-lock.yaml; ecosystem name is "npm")
+  - package-ecosystem: npm
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Europe/Istanbul
+    # Wait before suggesting a fresh release: most hijacked packages are caught within days.
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      # Small, safe bumps of tools (vite, vitest, oxlint, prettier...) in one PR.
+      dev-minor-patch:
+        dependency-type: development
+        update-types: [minor, patch]
+        patterns: ['*']
+        exclude-patterns: ['three', '@types/three']
+      # Small bumps of runtime dependencies in one PR.
+      prod-minor-patch:
+        dependency-type: production
+        update-types: [minor, patch]
+        patterns: ['*']
+        exclude-patterns: ['three', '@types/three']
+    # three.js versions are 0.x: every "minor" (r187 -> r188) can break things,
+    # so three and its types always come as their own PR, and never grouped.
+    # Major updates of anything also come one PR each.
+
+  # Versions of the actions used in .github/workflows (checkout, setup-node, pnpm)
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: monthly
+      timezone: Europe/Istanbul
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ['*']
