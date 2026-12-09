@@ -29,6 +29,8 @@
     "typescript/no-explicit-any": "error",
     "typescript/no-unsafe-type-assertion": "off",
     "typescript/no-unsafe-class-instance-assignment": "off",
-    "unicorn/require-post-message-target-origin": "off"
+    "unicorn/require-post-message-target-origin": "off",
+    "unicorn/no-array-sort": "off",
+    "unicorn/no-array-reverse": "off"
   }
 }

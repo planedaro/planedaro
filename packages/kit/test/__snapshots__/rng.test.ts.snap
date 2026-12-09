@@ -1,0 +1,11 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`rng > keeps a known sequence (golden values guard against accidental changes) 1`] = `
+[
+  773969981,
+  665824088,
+  2206032052,
+]
+`;
+
+exports[`rng > keeps a known sequence (golden values guard against accidental changes) 2`] = `4011257193`;

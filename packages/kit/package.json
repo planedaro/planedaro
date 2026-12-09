@@ -19,6 +19,10 @@
       "types": "./dist/core/index.d.ts",
       "import": "./dist/core.js"
     },
+    "./locales": {
+      "types": "./dist/locales/index.d.ts",
+      "import": "./dist/locales.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {

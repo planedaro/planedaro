@@ -1,0 +1,236 @@
+/**
+ * Catalogue of ids used in recipes.
+ *
+ * RULE: new ids are only ever appended to the end of a list, and existing ids are never
+ * renamed or reordered. Recipes and share codes from older versions depend on them.
+ *
+ * Each list can be extended at runtime with `register()` (see registry.ts), for example by
+ * a site that adds its own families. Built-in ids always come first.
+ */
+
+/** Personality traits a planet can have. Derived from the mixer cards (see TRAIT_WEIGHTS). */
+export const TRAITS = [
+  'curious',
+  'calm',
+  'playful',
+  'brave',
+  'gentle',
+  'stubborn',
+  'dreamy',
+  'diligent',
+  'warm',
+  'mysterious',
+  'witty',
+  'patient',
+  'bold',
+  'shy',
+  'generous',
+  'restless',
+  'wise',
+  'cheerful',
+  'proud',
+  'loyal',
+  'inventive',
+  'quiet',
+  'festive',
+  'wild',
+] as const;
+export type Trait = (typeof TRAITS)[number];
+
+/** Mixer card: what the planet is about. */
+export const TOPICS = [
+  'tea-house',
+  'music',
+  'lighthouse',
+  'books',
+  'code',
+  'garden',
+  'post',
+  'observatory',
+  'smithy',
+  'station',
+  'bakery',
+  'radio',
+  'theatre',
+  'harbor',
+  'clockwork',
+  'school',
+] as const;
+
+/** Mixer card: the visual language (shapes, materials, detail density, motion style). */
+export const STYLES = [
+  'steam-copper',
+  'ink',
+  'origami',
+  'art-deco',
+  'crystal',
+  'stone-clay',
+  'neon-night',
+  'knit',
+] as const;
+
+/** Mixer card: who lives there. */
+export const DWELLERS = ['nobody', 'cat', 'robot', 'bird', 'fox', 'fish', 'owl', 'snail'] as const;
+
+/** Mixer card: what the planet does (drives the poke show). */
+export const ACTIONS = [
+  'brews',
+  'broadcasts',
+  'watches',
+  'grows',
+  'mends',
+  'carries',
+  'plays',
+  'writes',
+] as const;
+
+/** Mixer card: time of day and mood (light, colour temperature). */
+export const MOODS = ['calm-morning', 'busy-noon', 'golden-dusk', 'night-lamp', 'rainy', 'festive'] as const;
+
+/** Mixer card: what the ground is like. */
+export const CLIMATES = ['stone', 'ocean', 'ice', 'desert', 'forest', 'gas', 'lava', 'crystal'] as const;
+
+/** Mixer card: a hidden surprise that appears once when poked. */
+export const SECRETS = [
+  'none',
+  'comet',
+  'bottle-message',
+  'tiny-ufo',
+  'shooting-star',
+  'fireflies',
+  'secret-door',
+  'whale-cloud',
+] as const;
+
+export const SIZES = ['dwarf', 'mid', 'giant'] as const;
+
+/** Hull materials painted by the material painters. */
+export const BODY_MATERIALS = [
+  'rock',
+  'stone-plates',
+  'copper-plates',
+  'paper',
+  'ice-glass',
+  'sand',
+  'moss',
+  'lava-crust',
+  'crystal',
+  'knit',
+  'ink-paper',
+  'gas-bands',
+] as const;
+
+/** Object families: each one is a generator with its own parameters and slots. */
+export const FAMILIES = [
+  'house',
+  'tower',
+  'bridge',
+  'fence',
+  'pole',
+  'tent',
+  'greenhouse',
+  'windmill',
+  'tree',
+  'bush',
+  'flower',
+  'rock',
+  'desk',
+  'chair',
+  'shelf',
+  'lamp',
+  'book',
+  'mug',
+  'teapot',
+  'pot',
+  'sign',
+  'flag',
+  'antenna',
+  'pipe',
+  'stairs',
+  'wagon',
+  'balloon',
+  'birdhouse',
+  'lantern',
+  'clock',
+] as const;
+
+/** How a sketch becomes a 3D object. */
+export const CONVERSIONS = ['extrude', 'lathe', 'inflate', 'paper'] as const;
+
+/** Behaviours that can be attached to a node. */
+export const MOTIONS = [
+  'spin',
+  'sway',
+  'bob',
+  'blink',
+  'orbit',
+  'flap',
+  'steam',
+  'smoke',
+  'sparkle',
+  'wave',
+  'swing',
+  'pulse',
+] as const;
+
+export const RING_STYLES = ['flat', 'lined', 'grainy', 'dust'] as const;
+export const MOON_KINDS = ['rock', 'ice', 'lava', 'crystal'] as const;
+export const SYMMETRY = ['none', 'x', 'y'] as const;
+
+/**
+ * How strongly each card points to each trait. Used by `temperament()`.
+ * Missing entries count as 0. Values are small integers so ties are common and the seed decides.
+ */
+export const TRAIT_WEIGHTS: Record<string, Partial<Record<Trait, number>>> = {
+  // topics
+  'tea-house': { warm: 3, generous: 2, calm: 1 },
+  music: { playful: 3, festive: 2, dreamy: 1 },
+  lighthouse: { loyal: 3, patient: 2, brave: 1 },
+  books: { wise: 3, quiet: 2, curious: 1 },
+  code: { inventive: 3, diligent: 2, witty: 1 },
+  garden: { gentle: 3, patient: 2, warm: 1 },
+  post: { loyal: 2, diligent: 2, generous: 1 },
+  observatory: { curious: 3, dreamy: 2, quiet: 1 },
+  smithy: { stubborn: 2, diligent: 3, bold: 1 },
+  station: { restless: 3, curious: 1, loyal: 1 },
+  bakery: { warm: 3, cheerful: 2, generous: 1 },
+  radio: { witty: 2, cheerful: 2, restless: 1 },
+  theatre: { proud: 2, playful: 2, bold: 2 },
+  harbor: { brave: 2, restless: 2, generous: 1 },
+  clockwork: { patient: 2, inventive: 2, stubborn: 1 },
+  school: { wise: 2, curious: 2, cheerful: 1 },
+  // styles
+  'steam-copper': { diligent: 2, inventive: 1 },
+  ink: { witty: 2, quiet: 1 },
+  origami: { gentle: 2, playful: 1 },
+  'art-deco': { proud: 2, bold: 1 },
+  crystal: { mysterious: 2, dreamy: 1 },
+  'stone-clay': { patient: 2, stubborn: 1 },
+  'neon-night': { wild: 2, festive: 1 },
+  knit: { warm: 2, gentle: 1 },
+  // dwellers
+  nobody: { quiet: 2, mysterious: 1 },
+  cat: { curious: 2, proud: 1 },
+  robot: { diligent: 2, loyal: 1 },
+  bird: { cheerful: 2, restless: 1 },
+  fox: { witty: 2, bold: 1 },
+  fish: { calm: 2, dreamy: 1 },
+  owl: { wise: 2, quiet: 1 },
+  snail: { patient: 3, shy: 1 },
+  // actions
+  brews: { warm: 2, generous: 1 },
+  broadcasts: { bold: 2, cheerful: 1 },
+  watches: { patient: 2, curious: 1 },
+  grows: { gentle: 2, patient: 1 },
+  mends: { diligent: 2, loyal: 1 },
+  carries: { generous: 2, restless: 1 },
+  plays: { playful: 2, festive: 1 },
+  writes: { dreamy: 2, wise: 1 },
+  // moods
+  'calm-morning': { calm: 2 },
+  'busy-noon': { restless: 2 },
+  'golden-dusk': { dreamy: 2 },
+  'night-lamp': { quiet: 1, mysterious: 1 },
+  rainy: { shy: 1, calm: 1 },
+  festive: { festive: 2 },
+};

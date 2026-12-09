@@ -12,6 +12,7 @@ export default defineConfig({
     lib: {
       entry: {
         core: 'src/core/index.ts',
+        locales: 'src/locales/index.ts',
       },
       formats: ['es'],
     },
