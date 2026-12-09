@@ -4,7 +4,10 @@
   "description": "Seeded, framework-free planet and galaxy builder for three.js: recipes, detailed procedural planets, sketch-to-object, birth cards.",
   "license": "MIT",
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/paint-worker.js",
+    "./src/materials/paint-worker.ts"
+  ],
   "files": [
     "dist",
     "README.md",
@@ -22,6 +25,22 @@
     "./locales": {
       "types": "./dist/locales/index.d.ts",
       "import": "./dist/locales.js"
+    },
+    "./materials": {
+      "types": "./dist/materials/index.d.ts",
+      "import": "./dist/materials.js"
+    },
+    "./shapes": {
+      "types": "./dist/shapes/index.d.ts",
+      "import": "./dist/shapes.js"
+    },
+    "./craft": {
+      "types": "./dist/craft/index.d.ts",
+      "import": "./dist/craft.js"
+    },
+    "./paint-worker": {
+      "types": "./dist/materials/paint-worker.d.ts",
+      "import": "./dist/paint-worker.js"
     },
     "./package.json": "./package.json"
   },
@@ -54,5 +73,8 @@
     "galaxy",
     "generative",
     "sketch"
-  ]
+  ],
+  "dependencies": {
+    "manifold-3d": "^4.0.0"
+  }
 }

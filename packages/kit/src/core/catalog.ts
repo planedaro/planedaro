@@ -104,7 +104,7 @@ export const SECRETS = [
 
 export const SIZES = ['dwarf', 'mid', 'giant'] as const;
 
-/** Hull materials painted by the material painters. */
+/** Materials painted by the material painters: hulls first, then object surfaces. */
 export const BODY_MATERIALS = [
   'rock',
   'stone-plates',
@@ -118,6 +118,13 @@ export const BODY_MATERIALS = [
   'knit',
   'ink-paper',
   'gas-bands',
+  // object surfaces (K2)
+  'wood',
+  'brick',
+  'roof-tiles',
+  'plaster',
+  'brass',
+  'canvas-cloth',
 ] as const;
 
 /** Object families: each one is a generator with its own parameters and slots. */

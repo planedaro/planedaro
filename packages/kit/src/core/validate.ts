@@ -62,8 +62,9 @@ export const quant = (x: number, step = 0.01) => Math.round(x / step) * step;
 function num(x: unknown, min: number, max: number, fallback: number, step = 0.01): number {
   if (typeof x !== 'number' || !Number.isFinite(x)) return fallback;
   const q = quant(Math.min(max, Math.max(min, x)), step);
-  // Avoid -0 and float noise like 0.30000000000000004 in the output.
-  return Number(q.toFixed(6)) + 0;
+  // Avoid -0 and float noise like 0.30000000000000004 in the output. (Math.round instead of
+  // toFixed: same result for values already on the grid, and about 10x cheaper.)
+  return Math.round(q * 1e6) / 1e6 + 0;
 }
 
 function hex(x: unknown): Hex | null {

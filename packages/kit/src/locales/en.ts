@@ -108,6 +108,12 @@ export const en: Locale = {
       knit: 'Knit',
       'ink-paper': 'Inked paper',
       'gas-bands': 'Gas bands',
+      wood: 'Wood',
+      brick: 'Brick',
+      'roof-tiles': 'Roof tiles',
+      plaster: 'Plaster',
+      brass: 'Brass',
+      'canvas-cloth': 'Canvas',
     },
     families: {
       house: 'House',

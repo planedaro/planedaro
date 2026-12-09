@@ -32,6 +32,14 @@ test('K0 proof scene renders and exports a GLB', async ({ page }, info) => {
   expect(calls).toBeGreaterThan(0);
   expect(calls).toBeLessThan(40); // hull, atmosphere, 3 batched shapes, trees, shadow pass
 
+  // Render on demand: a still planet draws no new frames (counted directly, see craft.spec.ts).
+  const labFrames = () =>
+    page.evaluate(() => (window as unknown as { __lab: { frames(): number } }).__lab.frames());
+  await page.waitForTimeout(500); // let the camera damping settle
+  const before = await labFrames();
+  await page.waitForTimeout(1500);
+  expect(await labFrames(), 'frames drawn while idle').toBe(before);
+
   const download = page.waitForEvent('download');
   await page.locator('#export').click();
   const file = await (await download).path();

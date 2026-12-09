@@ -1,4 +1,3 @@
-# Copy this file to .github/workflows/ci.yml
 name: CI
 
 on:
@@ -21,9 +20,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
+      - run: pnpm build
       - run: pnpm lint
       - run: pnpm check:boundaries
-      - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm --filter @planedaro/lab exec playwright install --with-deps chromium

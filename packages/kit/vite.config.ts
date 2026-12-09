@@ -13,12 +13,16 @@ export default defineConfig({
       entry: {
         core: 'src/core/index.ts',
         locales: 'src/locales/index.ts',
+        materials: 'src/materials/index.ts',
+        shapes: 'src/shapes/index.ts',
+        craft: 'src/craft/index.ts',
+        'paint-worker': 'src/materials/paint-worker.ts',
       },
       formats: ['es'],
     },
     rollupOptions: {
       // three is a peer dependency: never bundle it.
-      external: [/^three(\/.*)?$/],
+      external: [/^three(\/.*)?$/, 'manifold-3d'],
     },
   },
   test: {

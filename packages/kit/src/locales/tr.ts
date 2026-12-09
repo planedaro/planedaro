@@ -111,6 +111,12 @@ export const tr: Locale = {
       knit: 'Örgü',
       'ink-paper': 'Mürekkepli kâğıt',
       'gas-bands': 'Gaz kuşakları',
+      wood: 'Ahşap',
+      brick: 'Tuğla',
+      'roof-tiles': 'Kiremit',
+      plaster: 'Sıva',
+      brass: 'Pirinç',
+      'canvas-cloth': 'Kanvas',
     },
     families: {
       house: 'Ev',
