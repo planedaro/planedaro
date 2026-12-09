@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { validatePlanet } from '@planedaro/kit/core';
 import { placementProblems } from '@planedaro/kit/edit';
 
@@ -42,7 +42,12 @@ async function selectSomething(page: Page, family?: string) {
   throw new Error('nothing could be selected');
 }
 
-test('K4 edit: select, drag, delete and undo, add, poke — every rule holds', async ({ page }, info) => {
+/**
+ * Opens the mixer in edit mode. The journey is split in three tests (each with its own time
+ * budget): software rendering in CI draws a frame in about half a second, and one long test ran
+ * past the default 60 s although every check passed.
+ */
+async function openEditor(page: Page, info: TestInfo) {
   const query = (info.project.metadata as { query?: string }).query ?? '';
   test.skip(query === '' && !process.env.PLANEDARO_REAL_GPU, 'WebGPU project needs a real GPU');
   const errors: string[] = [];
@@ -62,6 +67,11 @@ test('K4 edit: select, drag, delete and undo, add, poke — every rule holds', a
     expect(placementProblems(r.nodes as never)).toEqual([]);
     return r;
   };
+  return { errors, sound };
+}
+
+test('K4 edit: select and drag — every rule holds', async ({ page }, info) => {
+  const { errors, sound } = await openEditor(page, info);
 
   // Select: tapping an object selects it, and picking is fast enough without a BVH.
   const first = await selectSomething(page);
@@ -83,6 +93,12 @@ test('K4 edit: select, drag, delete and undo, add, poke — every rule holds', a
     JSON.stringify(moved.at) !== JSON.stringify(before) || (note ?? '').length > 0,
     'moved, or told why not',
   ).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('K4 edit: delete, undo and add — every rule holds', async ({ page }, info) => {
+  const { errors, sound } = await openEditor(page, info);
+  await selectSomething(page);
 
   // Delete with the key, undo with Ctrl+Z: the very same recipe comes back.
   const count = (await sound()).nodes.length;
@@ -100,6 +116,11 @@ test('K4 edit: select, drag, delete and undo, add, poke — every rule holds', a
   const added = await sound();
   expect(added.nodes.length).toBe(count + 1);
   await expect(page.locator('#ed-name')).toContainText('crate');
+  expect(errors).toEqual([]);
+});
+
+test('K4 edit: the poke show plays, ends by itself, then the page is idle', async ({ page }, info) => {
+  const { errors } = await openEditor(page, info);
 
   // Poke: with looping motion off the planet is idle; the show still plays, then ends by itself.
   await page.locator('#play').uncheck();

@@ -25,7 +25,14 @@ export default defineConfig({
   },
   projects: [
     { name: 'webgpu', use: { browserName: 'chromium' } },
-    { name: 'webgl2-fallback', use: { browserName: 'chromium' }, metadata: { query: '?webgl' } },
+    {
+      name: 'webgl2-fallback',
+      use: { browserName: 'chromium' },
+      metadata: { query: '?webgl' },
+      // Without a GPU the CPU draws every frame (about 0.4 s each), and shared CI machines vary
+      // 3-4x from run to run: the checks are the same, only the time budget fits the machine.
+      ...(realGpu ? {} : { timeout: 180_000 }),
+    },
     ...(allBrowsers
       ? [
           {

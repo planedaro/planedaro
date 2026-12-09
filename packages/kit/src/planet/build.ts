@@ -45,6 +45,7 @@ import { MATERIAL_ROLES, styleSpec, type MaterialRole, type RoleSpec } from '../
 import { familyBuilder, type FamilyContext, type MarkKind } from '../families/index';
 import { steamVents, type Steam } from './steam';
 import { tempoSpeed } from './mood';
+import { makePicker } from './pick';
 
 /** What to paint. `object` maps are square and repeat; the hull wraps around the sphere. */
 export interface MaterialRequest {
@@ -106,10 +107,12 @@ export interface BuiltPlanet {
   animated: boolean;
   /**
    * Call before each render. Halos turn to the camera; with `playing` the planet clock
-   * advances by `dt` seconds (scaled by the tempo card); a running poke show advances by `dt`
-   * whether playing or not (it was asked for). Returns true when something moved.
+   * advances by `dt` seconds (scaled by the tempo card); a running poke show advances by
+   * `showDt` (default `dt`) whether playing or not (it was asked for). The show is a timeline in
+   * real seconds: pass the real time since the last frame, so a slow device draws fewer frames
+   * of it instead of playing it slower. Returns true when something moved.
    */
-  update(dt: number, camera: Camera, playing: boolean): boolean;
+  update(dt: number, camera: Camera, playing: boolean, showDt?: number): boolean;
   /** Seconds the poke show lasts (0 when the recipe has no show). */
   showLength: number;
   /** True while the poke show plays. */
@@ -413,7 +416,6 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
   for (const [i, o] of nodeObj) if (!isUnder(o, animRoot)) nodeObj.delete(i);
 
   // --- gather markers into planet space; markers on moving trees are followed every frame
-  root.updateMatrixWorld(true);
   animRoot.updateMatrixWorld(true);
   const marks: Record<MarkKind, Vector3[]> = { rivet: [], light: [], steam: [] };
   const owners: Record<MarkKind, number[]> = { rivet: [], light: [], steam: [] };
@@ -608,8 +610,11 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
   // The first frame already shows moment 0, so a still planet and a seek to 0 look the same.
   if (posed.length + spinners.length) applyPoses();
 
-  const pickables: Object3D[] = [...baked.map((b) => b.mesh), ...batches];
-  const partOf = new Map(parts.map((p) => [`${p.batch.uuid}:${p.id}`, p.node]));
+  const picker = makePicker(
+    baked.map((b) => b.mesh),
+    parts,
+    hull,
+  );
   let disposed = false;
   const ghosts = new Set<Object3D>();
 
@@ -620,7 +625,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     get showing() {
       return showT >= 0;
     },
-    update(dt, camera, playing) {
+    update(dt, camera, playing, showDt = dt) {
       lights?.update(camera);
       let moved = false;
       if (playing && animated) {
@@ -629,7 +634,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
         moved = true;
       }
       if (showT >= 0) {
-        showT += dt;
+        showT += Math.max(0, showDt);
         if (showT > showLength) showT = -1;
         moved = true;
       }
@@ -647,17 +652,9 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       applyPoses();
     },
     pick(raycaster) {
-      for (const hit of raycaster.intersectObjects(pickables, false)) {
-        let i = -1;
-        if ((hit.object as BatchedMesh).isBatchedMesh)
-          i = partOf.get(`${hit.object.uuid}:${(hit as { batchId?: number }).batchId}`) ?? -1;
-        else if (hit.face)
-          i = ((hit.object as Mesh).geometry.getAttribute('tag')?.getX(hit.face.a) ?? -1) | 0;
-        if (hidden.has(i)) continue;
-        const n = nodes[i];
-        if (n) return { id: n.id, point: hit.point.clone() };
-      }
-      return null;
+      const hit = picker.pick(raycaster, hidden);
+      const n = hit ? nodes[hit.node] : undefined;
+      return n && hit ? { id: n.id, point: hit.point } : null;
     },
     hide(ids) {
       const set = new Set<number>();

@@ -408,9 +408,11 @@ async function main() {
   const clock = new THREE.Timer();
   void renderer.setAnimationLoop(() => {
     clock.update();
-    // Real time, capped only against long gaps (a hidden tab): a slow device draws fewer
-    // frames but the show and the motion keep their real pace.
-    const dt = Math.min(0.25, clock.getDelta());
+    // Looping motion and spin step by real time, capped so a long gap (a hidden tab, a very
+    // slow frame) does not make them jump. The poke show is a timeline in real seconds and
+    // gets the uncapped time: on a slow device it draws fewer frames, it does not play slower.
+    const real = clock.getDelta();
+    const dt = Math.min(0.25, real);
     if (state.spin && planet) {
       planet.object.rotation.y += dt * 0.08;
       dirty = true;
@@ -420,7 +422,7 @@ async function main() {
     if (planet && ((playing && planet.animated) || planet.showing)) dirty = true;
     if (!dirty) return;
     dirty = false;
-    planet?.update(dt, camera, playing);
+    planet?.update(dt, camera, playing, real);
     renderer.render(scene, camera);
     frames++;
     framesTotal++;
