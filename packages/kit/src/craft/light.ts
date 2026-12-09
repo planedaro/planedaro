@@ -5,10 +5,11 @@
  */
 import {
   AdditiveBlending,
-  CanvasTexture,
   Color,
+  DataTexture,
   DoubleSide,
   InstancedMesh,
+  LinearFilter,
   Matrix4,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -22,27 +23,43 @@ import {
   type Material,
 } from 'three';
 
-let haloTex: CanvasTexture | null = null;
+let haloTex: DataTexture | null = null;
 
-/** A soft round glow texture (shared). */
-export function haloTexture(): CanvasTexture {
+/**
+ * A soft round glow texture (shared). Computed directly instead of drawn on a canvas, so it
+ * also works where there is no canvas (Node tests, workers without OffscreenCanvas).
+ * Same falloff as a radial gradient with stops 1 → 0.55 (25 %) → 0.12 (60 %) → 0.
+ */
+export function haloTexture(): DataTexture {
   if (haloTex) return haloTex;
   const size = 64;
-  const c =
-    typeof OffscreenCanvas !== 'undefined'
-      ? new OffscreenCanvas(size, size)
-      : document.createElement('canvas');
-  c.width = size;
-  c.height = size;
-  const ctx = c.getContext('2d') as CanvasRenderingContext2D;
-  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.25, 'rgba(255,255,255,0.55)');
-  g.addColorStop(0.6, 'rgba(255,255,255,0.12)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, size, size);
-  haloTex = new CanvasTexture(c as HTMLCanvasElement);
+  const data = new Uint8Array(size * size * 4);
+  const stops: [number, number][] = [
+    [0, 1],
+    [0.25, 0.55],
+    [0.6, 0.12],
+    [1, 0],
+  ];
+  const alphaAt = (t: number) => {
+    for (let i = 1; i < stops.length; i++) {
+      const [t1, a1] = stops[i]!;
+      const [t0, a0] = stops[i - 1]!;
+      if (t <= t1) return a0 + ((a1 - a0) * (t - t0)) / (t1 - t0);
+    }
+    return 0;
+  };
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const t = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2);
+      const i = (y * size + x) * 4;
+      data[i] = data[i + 1] = data[i + 2] = 255;
+      data[i + 3] = Math.round(alphaAt(t) * 255);
+    }
+  }
+  haloTex = new DataTexture(data, size, size);
+  haloTex.magFilter = LinearFilter;
+  haloTex.minFilter = LinearFilter;
+  haloTex.needsUpdate = true;
   return haloTex;
 }
 

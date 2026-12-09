@@ -1,6 +1,8 @@
 // Enforces the package boundaries described in packages/kit/src/README.md.
 //  - packages/kit never imports from apps/ (the library must stay independent of its users)
 //  - three.js-free entries (core, mixer, card, locales) never import three
+//  - recipe code (core, mixer) uses only exact maths, so a seed gives the same recipe in every
+//    browser: Math.sin, cos, atan2, hypot, pow, ** ... differ between engines (use core/dmath)
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join, resolve, sep, relative } from 'node:path';
 
@@ -8,6 +10,9 @@ const root = resolve('.');
 const kitSrc = resolve('packages/kit/src');
 const threeFree = ['core', 'mixer', 'card', 'locales'];
 const problems = [];
+const exactOnly = ['core', 'mixer'];
+const inexactRe =
+  /\bMath\.(sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|asinh|acosh|atanh|exp|expm1|log|log1p|log2|log10|pow|cbrt|hypot)\b|[\w)\]]\s*\*\*\s*[\w(]/;
 
 function walk(dir, fn) {
   for (const name of readdirSync(dir)) {
@@ -22,6 +27,14 @@ const importRe = /(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]|import\(\s*[
 walk(kitSrc, (file) => {
   const src = readFileSync(file, 'utf8');
   const area = relative(kitSrc, file).split(sep)[0];
+  if (exactOnly.includes(area) && !file.endsWith(`${sep}dmath.ts`)) {
+    src.split('\n').forEach((line, i) => {
+      const code = line.replace(/\/\/.*$/, '');
+      if (/^\s*\*/.test(code)) return; // doc comment line
+      if (inexactRe.test(code))
+        problems.push(`${relative(root, file)}:${i + 1}: inexact maths in ${area}/ — use core/dmath`);
+    });
+  }
   for (const m of src.matchAll(importRe)) {
     const spec = m[1] ?? m[2];
     if (spec.startsWith('.')) {

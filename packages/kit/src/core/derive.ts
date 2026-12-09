@@ -6,6 +6,8 @@
  * numbers and the temperament depend on the seed and the mixer cards alone, so they can be
  * shown live while the planet is still being built.
  */
+
+import { dhypot } from './dmath';
 import { TRAITS, TRAIT_WEIGHTS, type Trait } from './catalog';
 import type { PlanetRecipe } from './recipe';
 import { hash32, makeRng, mix32, subSeed } from './rng';
@@ -98,11 +100,11 @@ export function constellation(seed: number, words = 24): Constellation {
   for (let tries = 0; stars.length < want && tries < 400; tries++) {
     const x = rng.range(90, 910);
     const y = rng.range(90, 910);
-    if (stars.every((s) => Math.hypot(s.x - x, s.y - y) >= minDist)) stars.push({ x, y, mag: 3 });
+    if (stars.every((s) => dhypot(s.x - x, s.y - y) >= minDist)) stars.push({ x, y, mag: 3 });
   }
   // Prim's minimum spanning tree: short, natural-looking lines.
   const dist = (i: number, j: number): number =>
-    Math.hypot((stars[i] as Star).x - (stars[j] as Star).x, (stars[i] as Star).y - (stars[j] as Star).y);
+    dhypot((stars[i] as Star).x - (stars[j] as Star).x, (stars[i] as Star).y - (stars[j] as Star).y);
   const inTree = [0];
   const edges: [number, number][] = [];
   while (inTree.length < stars.length) {

@@ -1,0 +1,16 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`mixer: same cards, same planet > keeps the sample planet stable (a change here changes every shared link) 1`] = `
+{
+  "body": "copper-plates",
+  "families": {
+    "clock": 2,
+    "house": 8,
+    "lantern": 7,
+    "pipe": 3,
+    "tower": 3,
+    "tree": 12,
+  },
+  "hash": 4259319712,
+}
+`;

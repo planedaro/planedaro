@@ -13,6 +13,7 @@ export * from './catalog';
 export * from './registry';
 export * from './rng';
 export * from './noise';
+export * from './dmath';
 export * from './recipe';
 export * from './validate';
 export * from './migrate';

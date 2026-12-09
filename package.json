@@ -16,7 +16,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:boundaries": "node scripts/check-boundaries.mjs",
-    "check": "pnpm format:check && pnpm lint && pnpm check:boundaries && pnpm build && pnpm typecheck && pnpm test",
+    "check": "pnpm format:check && pnpm build && pnpm lint && pnpm check:boundaries && pnpm typecheck && pnpm test",
     "changeset": "changeset"
   },
   "devDependencies": {

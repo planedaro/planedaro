@@ -6,7 +6,14 @@ export default defineConfig({
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1200,
-    rollupOptions: { input: { main: 'index.html', craft: 'craft.html' } },
+    rollupOptions: {
+      input: {
+        main: 'index.html',
+        craft: 'craft.html',
+        mixer: 'mixer.html',
+        fingerprint: 'fingerprint.html',
+      },
+    },
   },
   // manifold-3d ships its own .wasm next to the JS; let Vite serve it as an asset.
   optimizeDeps: { exclude: ['manifold-3d'] },

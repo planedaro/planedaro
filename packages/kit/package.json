@@ -38,6 +38,14 @@
       "types": "./dist/craft/index.d.ts",
       "import": "./dist/craft.js"
     },
+    "./mixer": {
+      "types": "./dist/mixer/index.d.ts",
+      "import": "./dist/mixer.js"
+    },
+    "./planet": {
+      "types": "./dist/planet/index.d.ts",
+      "import": "./dist/planet.js"
+    },
     "./paint-worker": {
       "types": "./dist/materials/paint-worker.d.ts",
       "import": "./dist/paint-worker.js"

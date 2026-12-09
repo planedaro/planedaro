@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Planedaro lab · determinism fingerprint</title>
+    <style>
+      body {
+        font:
+          16px/1.5 ui-monospace,
+          monospace;
+        background: #0b0d14;
+        color: #e8e2d4;
+        padding: 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Determinism fingerprint</h1>
+    <p>
+      Every browser must show the same code as Node. If it differs, recipes made from a seed would differ
+      here.
+    </p>
+    <p>Code: <strong id="out" data-state="loading">…</strong></p>
+    <script type="module" src="./src/fingerprint.ts"></script>
+  </body>
+</html>

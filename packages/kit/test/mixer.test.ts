@@ -1,0 +1,180 @@
+import { describe, expect, it } from 'vitest';
+import { hash32, validatePlanet, type PlanetRecipe } from '../src/core/index';
+import {
+  CARDS,
+  EXAMPLE_SEED,
+  HULL_RADIUS,
+  PALETTES,
+  angle,
+  towards,
+  availableFamilies,
+  cardChoices,
+  examplePlanet,
+  familySpec,
+  mixPlanet,
+  readParams,
+  rollCards,
+  toLonLat,
+  toVec,
+  type CardName,
+  type Cards,
+} from '../src/mixer/index';
+
+const base = examplePlanet();
+const cards: Cards = { mix: base.mix, palette: base.palette };
+const mixed = (seed: number, c: Cards = cards) => mixPlanet({ seed, ...c }).recipe;
+
+/** A short, stable summary for the snapshot: what was built, and a hash of everything. */
+function summary(r: PlanetRecipe) {
+  const families: Record<string, number> = {};
+  for (const n of r.nodes) families[n.family!] = (families[n.family!] ?? 0) + 1;
+  return { families, body: r.body.material, hash: hash32(JSON.stringify(r)) };
+}
+
+describe('mixer: same cards, same planet', () => {
+  it('is deterministic', () => {
+    expect(mixed(42)).toEqual(mixed(42));
+    expect(mixed(42)).not.toEqual(mixed(43));
+  });
+  it('keeps the sample planet stable (a change here changes every shared link)', () => {
+    expect(base.seed).toBe(EXAMPLE_SEED);
+    expect(base.name).toBe('Buhar Dairesi');
+    expect(summary(base)).toMatchSnapshot();
+  });
+});
+
+describe('mixer: output is a valid recipe', () => {
+  it('passes the validator unchanged, for 2,000 random card sets', () => {
+    let c = cards;
+    for (let i = 0; i < 2000; i++) {
+      c = rollCards(c, new Set(), i * 2654435761);
+      const r = mixed((i * 40503) >>> 0, c);
+      const v = validatePlanet(r);
+      expect(v.warnings, `seed ${r.seed}`).toEqual([]);
+      expect(v.recipe).toEqual(r);
+    }
+  }, 60_000);
+});
+
+describe('mixer: placement', () => {
+  it('stands every object on free ground, outside the polar caps', () => {
+    for (let s = 0; s < 150; s++) {
+      const r = mixed(s * 7919 + 1);
+      const solid = r.nodes.filter((n) => n.family !== 'pipe');
+      const spots = solid.map((n) => {
+        const spec = familySpec(n.family!)!;
+        return { v: toVec(n.at![0], n.at![1]), r: spec.footprint(readParams(spec, n.params)) * n.scale, n };
+      });
+      for (const a of spots) {
+        expect(a.n.at![1]).toBeGreaterThanOrEqual(0.1);
+        expect(a.n.at![1]).toBeLessThanOrEqual(0.93);
+      }
+      for (let i = 0; i < spots.length; i++)
+        for (let j = i + 1; j < spots.length; j++) {
+          const a = spots[i]!;
+          const b = spots[j]!;
+          expect(angle(a.v, b.v) * HULL_RADIUS, `${a.n.id}/${b.n.id} seed ${r.seed}`).toBeGreaterThan(
+            a.r + b.r,
+          );
+        }
+    }
+  });
+
+  it('puts the hero at the front centre, facing the viewer', () => {
+    const hero = base.nodes[0]!;
+    expect(hero.family).toBe('clock');
+    expect(hero.params.kind).toBe('tower');
+    expect(hero.rot).toBe(0);
+    const [lon, lat] = toLonLat(toVec(hero.at![0], hero.at![1]));
+    expect(Math.min(lon, 1 - lon)).toBeLessThan(0.001);
+    expect(lat).toBeCloseTo(0.78, 3);
+  });
+
+  it('runs pipes between two buildings without crossing a third', () => {
+    let pipes = 0;
+    for (let s = 0; s < 80; s++) {
+      const r = mixed(s * 104729 + 3);
+      const solid = r.nodes.filter((n) => n.family !== 'pipe');
+      for (const p of r.nodes.filter((n) => n.family === 'pipe')) {
+        pipes++;
+        const a = toVec(p.at![0], p.at![1]);
+        const b = toVec(p.params.toLon as number, p.params.toLat as number);
+        // Each end sits inside a building's footprint (where the pipe goes in).
+        const owner = (v: ReturnType<typeof toVec>) =>
+          solid.filter((n) => {
+            if (n.family !== 'house' && n.family !== 'tower') return false;
+            const spec = familySpec(n.family)!;
+            return (
+              angle(v, toVec(n.at![0], n.at![1])) * HULL_RADIUS <=
+              spec.footprint(readParams(spec, n.params)) + 0.002
+            );
+          });
+        expect(owner(a).length, `pipe ${p.id} start, seed ${r.seed}`).toBeGreaterThan(0);
+        expect(owner(b).length, `pipe ${p.id} end, seed ${r.seed}`).toBeGreaterThan(0);
+        expect(owner(a)[0]).not.toBe(owner(b)[0]);
+        // ...and the path between them stays clear of every other object.
+        const ends = new Set([...owner(a), ...owner(b)]);
+        const radius = p.params.radius as number;
+        for (let k = 0; k <= 20; k++) {
+          const pt = towards(a, b, (angle(a, b) * k) / 20);
+          for (const n of solid) {
+            if (ends.has(n)) continue;
+            const spec = familySpec(n.family!)!;
+            const fp = spec.footprint(readParams(spec, n.params)) * n.scale;
+            expect(
+              angle(pt, toVec(n.at![0], n.at![1])) * HULL_RADIUS,
+              `pipe ${p.id} crosses ${n.id}, seed ${r.seed}`,
+            ).toBeGreaterThan(fp + radius);
+          }
+        }
+      }
+    }
+    expect(pipes).toBeGreaterThan(80 * 2); // most planets get their pipes
+  });
+
+  it('only uses families that can be built', () => {
+    for (let s = 0; s < 50; s++)
+      for (const n of mixed(s).nodes) expect(availableFamilies()).toContain(n.family);
+  });
+});
+
+describe('mixer: cards', () => {
+  it('lists only built values as choices', () => {
+    expect(cardChoices('topic')).toEqual(['clockwork']);
+    expect(cardChoices('style')).toEqual(['steam-copper']);
+    expect(cardChoices('mood')).toEqual(['calm-morning', 'busy-noon', 'golden-dusk', 'night-lamp']);
+    for (const c of ['dweller', 'action', 'secret'] as const) expect(cardChoices(c)).toEqual([]);
+  });
+
+  it('keeps locked cards and leaves cards that are not built alone', () => {
+    const locks = new Set<CardName>(['climate', 'palette']);
+    let changed = 0;
+    for (let s = 1; s < 60; s++) {
+      const next = rollCards(cards, locks, s);
+      expect(next.mix.climate).toBe(cards.mix.climate);
+      expect(next.palette).toEqual(cards.palette);
+      expect(next.mix.dweller).toBe(cards.mix.dweller);
+      expect(next.mix.secret).toBe(cards.mix.secret);
+      if (next.mix.mood !== cards.mix.mood || next.mix.tempo !== cards.mix.tempo) changed++;
+    }
+    expect(changed).toBeGreaterThan(40);
+  });
+
+  it('gives the other cards the same values whatever is locked', () => {
+    const free = rollCards(cards, new Set(), 99);
+    const oneLocked = rollCards(cards, new Set<CardName>(['mood']), 99);
+    expect(oneLocked.mix.climate).toBe(free.mix.climate);
+    expect(oneLocked.mix.tempo).toBe(free.mix.tempo);
+    expect(oneLocked.palette).toEqual(free.palette);
+    expect(oneLocked.mix.mood).toBe(cards.mix.mood);
+    expect(CARDS).toHaveLength(9);
+    expect(PALETTES.length).toBeGreaterThan(4);
+  });
+
+  it('falls back to a built topic and says so', () => {
+    const r = mixPlanet({ seed: 5, mix: { ...cards.mix, topic: 'music' }, palette: cards.palette });
+    expect(r.notes.join(' ')).toContain('topic "music" is not built yet');
+    expect(r.recipe.mix.topic).toBe('music'); // the card keeps its value
+    expect(r.recipe.nodes[0]!.family).toBe('clock');
+  });
+});

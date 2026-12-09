@@ -1,0 +1,31 @@
+/**
+ * Family builders by id. Each pairs with a parameter schema in `mixer/families.ts`.
+ */
+import type { FamilyBuilder } from './parts';
+import { buildHouse } from './house';
+import { buildTower } from './tower';
+import { buildPipe } from './pipe';
+import { buildClock } from './clock';
+import { buildLantern } from './lantern';
+import { buildTree } from './tree';
+
+export * from './parts';
+export { buildHouse, buildTower, buildPipe, buildClock, buildLantern, buildTree };
+
+const BUILDERS = new Map<string, FamilyBuilder>([
+  ['house', buildHouse],
+  ['tower', buildTower],
+  ['pipe', buildPipe],
+  ['clock', buildClock],
+  ['lantern', buildLantern],
+  ['tree', buildTree],
+]);
+
+export function familyBuilder(id: string): FamilyBuilder | undefined {
+  return BUILDERS.get(id);
+}
+
+/** Adds or replaces a builder (pair it with `registerFamilySpec` and `register({ families })`). */
+export function registerFamilyBuilder(id: string, build: FamilyBuilder): void {
+  BUILDERS.set(id, build);
+}

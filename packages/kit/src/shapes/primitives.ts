@@ -41,6 +41,8 @@ export interface CylinderOptions {
   radial?: number;
   /** Leave the top open (pipes, cups). */
   openTop?: boolean;
+  /** Leave the bottom open: for a part whose base is hidden against another (a clock face). */
+  openBottom?: boolean;
 }
 
 /** A cylinder or cone with rounded rims, built as a lathe so the rims catch light. */
@@ -56,7 +58,7 @@ export function roundedCylinder(o: CylinderOptions): BufferGeometry {
       prof.push(cx + Math.cos(a) * b, cy + Math.sin(a) * b);
     }
   };
-  prof.push(0, -h / 2);
+  if (!o.openBottom) prof.push(0, -h / 2);
   arc(rb - b, -h / 2 + b, -Math.PI / 2, 0);
   arc(rt - b, h / 2 - b, 0, Math.PI / 2);
   if (!o.openTop) prof.push(0, h / 2);

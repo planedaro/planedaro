@@ -2,7 +2,7 @@
 
 Seeded, framework-free planet and galaxy builder for [three.js](https://threejs.org).
 
-> Status: early development (milestone K2: craft layer). Nothing is published yet and the API will change.
+> Status: early development (milestone K3: first style and the mixer). Nothing is published yet and the API will change.
 
 The same recipe always gives the same planet, on every device. Planets are built from a small JSON recipe: a mixer of cards (topic, style, dweller, ...), objects placed on the surface, and your own drawings turned into 3D objects. The library adds the craft layer (bevels, painted materials, wear, lights) so every planet looks detailed.
 
@@ -15,9 +15,11 @@ The same recipe always gives the same planet, on every device. Planets are built
 | `@planedaro/kit/materials`    | Material painters (worn copper, cut stone, paper collage, knit, …) and `makeMaterial`                       | painting no, material yes |
 | `@planedaro/kit/shapes`       | Bevelled primitives, extrude, lathe, inflate, tube, paper cut-out, carve (manifold-3d)                      | yes                       |
 | `@planedaro/kit/craft`        | Surface placement, rivet and window rows, warm lights and night glow, weathering, baker, studio environment | yes                       |
+| `@planedaro/kit/mixer`        | Cards → recipe: styles, object families, topics, placement, triangle budget, the sample planet              | no                        |
+| `@planedaro/kit/planet`       | `buildPlanet(recipe)`: hull, objects, rivets, lights, steam, moods; `dispose()` frees everything            | yes                       |
 | `@planedaro/kit/paint-worker` | Worker entry for painting off the main thread                                                               | no                        |
 
-More entry points (`planet`, `sketch`, `galaxy`, `card`, `export`, `element`, ...) arrive with later milestones.
+More entry points (`sketch`, `galaxy`, `card`, `export`, `element`, ...) arrive with later milestones.
 
 ## Core in short
 
@@ -56,6 +58,29 @@ const material = makeMaterial(maps); // MeshStandardMaterial: WebGPU, WebGL 2 an
 ```
 
 Every painter derives its shadows, highlights, grime and patina from the colours you pick, so any colour works.
+
+## Mixer and planet in short
+
+```ts
+import { examplePlanet, mixPlanet, rollCards } from '@planedaro/kit/mixer';
+import { buildPlanet, paintedMaterials } from '@planedaro/kit/planet';
+
+// Cards in, a valid recipe out. Locked cards keep their value when you roll again.
+const sample = examplePlanet(); // "Buhar Dairesi"
+const cards = rollCards({ mix: sample.mix, palette: sample.palette }, new Set(['climate']), 42);
+const { recipe, notes } = mixPlanet({ seed: 42, ...cards, name: 'My planet' });
+
+// Build it (painter from the materials example above). Still by default: pass playing = true
+// to update() only while the planet spins, so an idle page draws nothing.
+const planet = await buildPlanet(recipe, { materials: paintedMaterials(painter) });
+scene.add(planet.object);
+planet.update(dt, camera, playing);
+planet.dispose(); // before building the next one
+```
+
+Every planet stays within 150,000 triangles, whatever recipe it comes from. The mixer plans with each family's upper bound and leaves out what would not fit (listed in `notes`); `buildPlanet` validates the recipe it gets and counts each object as it builds it, leaving out any that would go over (`stats.overBudget`), so a hostile share link cannot build a planet too heavy to draw.
+
+The same seed gives the same recipe in every browser: recipe code uses only exact arithmetic (`dsin`, `dcos`, `datan2`, … in `@planedaro/kit/core` instead of `Math.sin`, which engines round differently). `fingerprint()` from `@planedaro/kit/mixer` returns a short code that must be the same everywhere; the lab checks it against Node. Style notes: [docs/styles/steam-copper.md](../../docs/styles/steam-copper.md).
 
 ## License
 

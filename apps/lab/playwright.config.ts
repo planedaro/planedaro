@@ -1,6 +1,9 @@
 import { defineConfig } from '@playwright/test';
 
 const realGpu = Boolean(process.env.PLANEDARO_REAL_GPU);
+// Firefox and WebKit (Safari's engine) run the determinism check only: it needs no GPU. Set
+// PLANEDARO_ALL_BROWSERS=1 after `playwright install firefox webkit` (CI does both).
+const allBrowsers = Boolean(process.env.PLANEDARO_ALL_BROWSERS);
 // Without a real GPU (CI, cloud), force software rendering so WebGL 2 works headless.
 const gpuFlags = realGpu
   ? ['--enable-unsafe-webgpu']
@@ -23,6 +26,20 @@ export default defineConfig({
   projects: [
     { name: 'webgpu', use: { browserName: 'chromium' } },
     { name: 'webgl2-fallback', use: { browserName: 'chromium' }, metadata: { query: '?webgl' } },
+    ...(allBrowsers
+      ? [
+          {
+            name: 'firefox',
+            testMatch: 'fingerprint.spec.ts',
+            use: { browserName: 'firefox' as const, launchOptions: {} },
+          },
+          {
+            name: 'webkit',
+            testMatch: 'fingerprint.spec.ts',
+            use: { browserName: 'webkit' as const, launchOptions: {} },
+          },
+        ]
+      : []),
   ],
   webServer: {
     command: 'pnpm build && pnpm preview',
