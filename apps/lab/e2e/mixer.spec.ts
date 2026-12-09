@@ -82,6 +82,9 @@ test('K3 mixer builds a planet, keeps locked cards and frees what it replaces', 
   await page.evaluate(() => (window as unknown as W).labMixer.build(101));
   await page.evaluate(() => (window as unknown as W).labMixer.build(202));
   const base = await page.evaluate(() => (window as unknown as W).labMixer.memory());
+  // The count must include the planet itself (hull, baked parts, instances), or the comparison
+  // below would compare two empty scenes and prove nothing.
+  expect(base.geometries, 'geometries counted for the planet').toBeGreaterThanOrEqual(10);
   for (let i = 0; i < 3; i++) {
     await page.evaluate(() => (window as unknown as W).labMixer.build(101));
     await page.evaluate(() => (window as unknown as W).labMixer.build(202));

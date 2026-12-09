@@ -378,7 +378,15 @@ async function main() {
       state.seed = seed;
       return rebuild();
     },
-    memory: () => ({ ...renderer.info.memory }),
+    /**
+     * GPU objects in use. three.js counts a geometry only once it has been drawn, and this page
+     * draws only when something changed, so draw one frame first: the count then always matches
+     * the scene as it is now, not as it was at the last frame.
+     */
+    memory: () => {
+      renderer.render(scene, camera);
+      return { ...renderer.info.memory };
+    },
     /** Renders once off-screen and returns how much of the picture is planet, and its contrast. */
     pixels: async () => {
       const w = 192;
