@@ -159,6 +159,7 @@ export const FAMILIES = [
   'birdhouse',
   'lantern',
   'clock',
+  'crate',
 ] as const;
 
 /** How a sketch becomes a 3D object. */

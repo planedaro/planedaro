@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BatchedMesh,
   Box3,
   InstancedMesh,
+  Matrix4,
   Vector3,
   type BufferAttribute,
   Mesh,
@@ -57,6 +59,24 @@ function drawables(root: Object3D): number {
     n += Array.isArray(m.material) ? Math.max(1, m.geometry.groups.length) : 1;
   });
   return n;
+}
+
+function batchesOf(root: Object3D): BatchedMesh[] {
+  const out: BatchedMesh[] = [];
+  root.traverse((o) => {
+    if ((o as BatchedMesh).isBatchedMesh) out.push(o as BatchedMesh);
+  });
+  return out;
+}
+
+/** Every instance matrix of the batches, in order. */
+function* matrices(batches: BatchedMesh[]): Generator<number> {
+  const m = new Matrix4();
+  for (const b of batches)
+    for (let i = 0; i < b.instanceCount; i++) {
+      b.getMatrixAt(i, m);
+      yield* m.elements;
+    }
 }
 
 const childNames = (o: Object3D) => o.children.map((c) => c.name).join(',');
@@ -172,6 +192,8 @@ describe('families', () => {
     clock: 9000,
     lantern: 2500,
     tree: 4000,
+    crate: 1500,
+    pot: 1500,
   };
 
   for (const id of availableFamilies()) {
@@ -286,7 +308,8 @@ describe('buildPlanet', () => {
       id: `h${i}`,
       family: 'tower',
       params: { shape: 'round', top: 'tank', bands: 4, height: 9, radius: 9 },
-      at: [(i * 0.618) % 1, 0.5] as [number, number],
+      // Spread over the sphere: the validator's per-cell cap would otherwise cut the pile first.
+      at: [(i * 0.618034) % 1, Math.acos(1 - (2 * (i + 0.5)) / 2000) / Math.PI] as [number, number],
       rot: 0,
       scale: 99,
       colors: {},
@@ -377,16 +400,18 @@ describe('buildPlanet', () => {
     const p = await buildPlanet(examplePlanet(), { materials: plain });
     expect(p.animated).toBe(true);
     const cam = new PerspectiveCamera();
-    const spinners: Object3D[] = [];
-    p.object.traverse((o) => {
-      if (o.userData.spin) spinners.push(o);
-    });
-    expect(spinners.length).toBeGreaterThan(0);
-    const before = spinners.map((o) => o.rotation.z);
+    // Moving parts are drawn batched (K4): their instance matrices are what moves.
+    const batches = batchesOf(p.object);
+    expect(batches.length).toBeGreaterThan(0);
+    const steam = p.object.getObjectByName('steam') as InstancedMesh;
+    const before = [...matrices(batches)];
+    const puffs = [...steam.instanceMatrix.array];
     expect(p.update(0.5, cam, false)).toBe(false);
-    expect(spinners.map((o) => o.rotation.z)).toEqual(before);
+    expect([...matrices(batches)]).toEqual(before);
+    expect([...steam.instanceMatrix.array]).toEqual(puffs);
     expect(p.update(0.5, cam, true)).toBe(true);
-    expect(spinners.map((o) => o.rotation.z)).not.toEqual(before);
+    expect([...matrices(batches)]).not.toEqual(before);
+    expect([...steam.instanceMatrix.array]).not.toEqual(puffs);
     p.dispose();
   });
 

@@ -8,9 +8,11 @@ import { buildPipe } from './pipe';
 import { buildClock } from './clock';
 import { buildLantern } from './lantern';
 import { buildTree } from './tree';
+import { buildCrate } from './crate';
+import { buildPot } from './pot';
 
 export * from './parts';
-export { buildHouse, buildTower, buildPipe, buildClock, buildLantern, buildTree };
+export { buildHouse, buildTower, buildPipe, buildClock, buildLantern, buildTree, buildCrate, buildPot };
 
 const BUILDERS = new Map<string, FamilyBuilder>([
   ['house', buildHouse],
@@ -19,6 +21,8 @@ const BUILDERS = new Map<string, FamilyBuilder>([
   ['clock', buildClock],
   ['lantern', buildLantern],
   ['tree', buildTree],
+  ['crate', buildCrate],
+  ['pot', buildPot],
 ]);
 
 export function familyBuilder(id: string): FamilyBuilder | undefined {

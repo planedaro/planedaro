@@ -1,16 +1,16 @@
 // Enforces the package boundaries described in packages/kit/src/README.md.
 //  - packages/kit never imports from apps/ (the library must stay independent of its users)
-//  - three.js-free entries (core, mixer, card, locales) never import three
-//  - recipe code (core, mixer) uses only exact maths, so a seed gives the same recipe in every
+//  - three.js-free entries (core, mixer, edit, card, locales) never import three
+//  - recipe code (core, mixer, edit) uses only exact maths, so a seed gives the same recipe in every
 //    browser: Math.sin, cos, atan2, hypot, pow, ** ... differ between engines (use core/dmath)
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join, resolve, sep, relative } from 'node:path';
 
 const root = resolve('.');
 const kitSrc = resolve('packages/kit/src');
-const threeFree = ['core', 'mixer', 'card', 'locales'];
+const threeFree = ['core', 'mixer', 'edit', 'card', 'locales'];
 const problems = [];
-const exactOnly = ['core', 'mixer'];
+const exactOnly = ['core', 'mixer', 'edit'];
 const inexactRe =
   /\bMath\.(sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|asinh|acosh|atanh|exp|expm1|log|log1p|log2|log10|pow|cbrt|hypot)\b|[\w)\]]\s*\*\*\s*[\w(]/;
 

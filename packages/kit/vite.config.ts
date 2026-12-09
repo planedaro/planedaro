@@ -17,6 +17,7 @@ export default defineConfig({
         shapes: 'src/shapes/index.ts',
         craft: 'src/craft/index.ts',
         mixer: 'src/mixer/index.ts',
+        edit: 'src/edit/index.ts',
         planet: 'src/planet/index.ts',
         'paint-worker': 'src/materials/paint-worker.ts',
       },

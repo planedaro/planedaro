@@ -42,6 +42,10 @@
       "types": "./dist/mixer/index.d.ts",
       "import": "./dist/mixer.js"
     },
+    "./edit": {
+      "types": "./dist/edit/index.d.ts",
+      "import": "./dist/edit.js"
+    },
     "./planet": {
       "types": "./dist/planet/index.d.ts",
       "import": "./dist/planet.js"

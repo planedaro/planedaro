@@ -5,10 +5,10 @@
 import { Group, Mesh, SphereGeometry, Vector3, type Material } from 'three';
 import { extrudeOutline, boxUV, roundedCylinder } from '../shapes/index';
 import { box, cyl, dome, mark, pyramid, rivetStep, type FamilyBuilder, type FamilyContext } from './parts';
+// Shared with the slot layout in mixer/families.ts, so sills and slots line up.
+import { HOUSE_FLOOR as FLOOR, HOUSE_PLINTH as PLINTH } from '../mixer/families';
 
-const FLOOR = 0.072;
 const flatRoof = () => 0.012;
-const PLINTH = 0.016;
 
 interface Face {
   /** Turn around y that maps face space (z out) to house space. */

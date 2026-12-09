@@ -1,15 +1,17 @@
 /**
- * Planedaro Lab, milestone K3: the mixer.
+ * Planedaro Lab, milestones K3 and K4: the mixer, and touch-and-edit (see edit-ui.ts).
  *
  * Cards on the left (🎲 roll one card, 🔒 keep it on "Mix again"), the planet on the right.
  * Only the cards that are built in this version can change; the rest are shown greyed.
- * "Example" opens the sample planet "Buhar Dairesi".
+ * "Example" opens the sample planet "Buhar Dairesi". "Edit" turns on touch-and-edit; objects you
+ * change are kept when you mix again.
  *
  * `?webgl` forces the WebGL 2 backend. `?seed=123` opens a seed.
  */
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { onTap } from './tap';
+import { editUI } from './edit-ui';
 import {
   ACTIONS,
   CLIMATES,
@@ -32,24 +34,38 @@ import {
   EXAMPLE_SEED,
   cardChoices,
   examplePlanet,
+  keptSubset,
   mixPlanet,
   rollCards,
   type CardName,
   type Cards,
+  HULL_RADIUS,
+  toVec,
 } from '@planedaro/kit/mixer';
 import { buildPlanet, moodLight, paintedMaterials, type BuiltPlanet } from '@planedaro/kit/planet';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
+const LONG_LINK = 2000;
 const inputEl = (id: string) => $(id) as HTMLInputElement;
 const params = new URLSearchParams(location.search);
 
 const example = examplePlanet();
-const state: { seed: number; cards: Cards; name: string; locks: Set<CardName>; spin: boolean } = {
+const state: {
+  seed: number;
+  cards: Cards;
+  name: string;
+  locks: Set<CardName>;
+  spin: boolean;
+  play: boolean;
+} = {
   seed: Number(params.get('seed')) >>> 0 || EXAMPLE_SEED,
   cards: { mix: { ...example.mix }, palette: { ...example.palette } },
   name: example.name,
   locks: new Set<CardName>(),
   spin: false,
+  // The planet is a design: it stands still until asked. Looping motion (bobbing, swaying,
+  // gears, steam) plays while it spins (as in K3) or with the "motion" box ticked.
+  play: false,
 };
 
 const painter = createPainter(
@@ -148,13 +164,21 @@ async function main() {
     planet?.setNight(m.night);
   }
 
-  async function rebuild(next?: PlanetRecipe) {
+  /** Mixes (no `next`) or shows a given recipe. `fromEdit` keeps the editor's own notes. */
+  async function rebuild(next?: PlanetRecipe, fromEdit = false) {
     const id = ++building;
     status('building…', 'loading');
     const t0 = performance.now();
     const mixed = next
       ? { recipe: next, notes: [] as string[] }
-      : mixPlanet({ seed: state.seed, mix: state.cards.mix, palette: state.cards.palette, name: state.name });
+      : mixPlanet({
+          seed: state.seed,
+          mix: state.cards.mix,
+          palette: state.cards.palette,
+          name: state.name,
+          // Objects changed by hand stay where they are; the rest is mixed around them.
+          keep: ed ? keptSubset(ed.editor.recipe.nodes) : [],
+        });
     let built: BuiltPlanet;
     try {
       built = await buildPlanet(mixed.recipe, { materials });
@@ -194,12 +218,43 @@ async function main() {
     $('catalog').textContent = derive(recipe, en).catalog;
     $('objects').textContent =
       `${planet.stats.built} (${planet.stats.rivets} rivets, ${planet.stats.lights} lights)`;
-    $('notes').textContent = mixed.notes.join('\n');
+    if (!fromEdit) $('notes').textContent = mixed.notes.join('\n');
+    if (ed && !next) ed.replace(recipe);
+    ed?.syncPanel();
     syncCards();
     const { code } = await encodePlanet(recipe);
-    if (id === building) ($('code') as HTMLTextAreaElement).value = `${code.length} chars · ${code}`;
+    if (id === building) {
+      ($('code') as HTMLTextAreaElement).value = `${code.length} chars · ${code}`;
+      // Chat apps and browsers start cutting links around 2,000 characters.
+      $('long').hidden = code.length <= LONG_LINK;
+      $('long').textContent =
+        `This share link is long (${code.length} characters): some apps cut links over ${LONG_LINK.toLocaleString('en')}.`;
+    }
     status('ready', 'ready');
   }
+
+  // ------------------------------------------------------------ edit (K4)
+
+  let ed: ReturnType<typeof editUI> | null = null;
+  const startEditing = (r: PlanetRecipe) => {
+    ed = editUI(
+      {
+        canvas,
+        camera,
+        controls,
+        planet: () => planet,
+        show: (next) => rebuild(next, true),
+        requestRender,
+        note: (t) => ($('notes').textContent = t),
+      },
+      r,
+    );
+  };
+  $('edit-mode').addEventListener('click', () => {
+    if (!ed) return;
+    ed.on = !ed.on;
+    $('edit-mode').setAttribute('aria-pressed', String(ed.on));
+  });
 
   // ------------------------------------------------------------ cards
 
@@ -312,7 +367,8 @@ async function main() {
     state.seed = r.seed;
     state.cards = { mix: { ...r.mix }, palette: { ...r.palette } };
     state.name = r.name;
-    void rebuild();
+    ed?.reset(r);
+    void rebuild(r);
   });
   inputEl('name').addEventListener('change', (e) => {
     state.name = (e.target as HTMLInputElement).value;
@@ -321,12 +377,18 @@ async function main() {
   inputEl('spin').addEventListener('change', (e) => {
     state.spin = (e.target as HTMLInputElement).checked;
   });
+  inputEl('play').checked = state.play;
+  inputEl('play').addEventListener('change', (e) => {
+    state.play = (e.target as HTMLInputElement).checked;
+    requestRender();
+  });
   // The planet is a design: it stays still until you tap it. Dragging turns it by hand.
   onTap(
     canvas,
     camera,
     () => planet?.object ?? scene,
     () => {
+      if (ed?.on) return; // in edit mode a tap selects
       state.spin = !state.spin;
       inputEl('spin').checked = state.spin;
     },
@@ -346,15 +408,19 @@ async function main() {
   const clock = new THREE.Timer();
   void renderer.setAnimationLoop(() => {
     clock.update();
-    const dt = Math.min(0.05, clock.getDelta());
+    // Real time, capped only against long gaps (a hidden tab): a slow device draws fewer
+    // frames but the show and the motion keep their real pace.
+    const dt = Math.min(0.25, clock.getDelta());
     if (state.spin && planet) {
       planet.object.rotation.y += dt * 0.08;
       dirty = true;
     }
     controls.update();
+    const playing = state.play || state.spin;
+    if (planet && ((playing && planet.animated) || planet.showing)) dirty = true;
     if (!dirty) return;
     dirty = false;
-    planet?.update(dt, camera, state.spin);
+    planet?.update(dt, camera, playing);
     renderer.render(scene, camera);
     frames++;
     framesTotal++;
@@ -367,8 +433,30 @@ async function main() {
     requestRender();
   });
 
+  /** Where a node's object stands on screen (client pixels), for the e2e test. */
+  const screenOf = (id: string) => {
+    const n = recipe.nodes.find((x) => x.id === id);
+    if (!n?.at || !planet) return null;
+    const v = new THREE.Vector3(...toVec(n.at[0], n.at[1])).multiplyScalar(HULL_RADIUS + 0.02);
+    v.applyMatrix4(planet.object.matrixWorld).project(camera);
+    const r = canvas.getBoundingClientRect();
+    return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
+  };
+
   /** Hooks for the e2e test. */
   (window as unknown as { labMixer: unknown }).labMixer = {
+    edit: {
+      on: (v: boolean) => {
+        if (ed && ed.on !== v) $('edit-mode').click();
+      },
+      selected: () => $('edit').dataset.selected ?? '',
+      recipe: () => ed?.editor.recipe,
+      screenOf,
+      pickTimes: () => ed?.pickTimes ?? [],
+      canUndo: () => ed?.editor.canUndo ?? false,
+      showing: () => planet?.showing ?? false,
+      stats: () => planet?.stats,
+    },
     frames: () => framesTotal,
     recipe: () => recipe,
     locks: () => [...state.locks],
@@ -423,6 +511,7 @@ async function main() {
 
   syncCards();
   await rebuild(params.has('seed') ? undefined : example);
+  startEditing(recipe);
 }
 
 main().catch((err: unknown) => {

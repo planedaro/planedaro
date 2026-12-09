@@ -1,11 +1,12 @@
 /**
- * Pipe line between two buildings, built in planet space: it rises from the ground at one
+ * Pipe line between two buildings (the ends come from `ctx.ends`, worked out from the
+ * buildings it links, so it follows them), built in planet space: it rises from the ground at one
  * end, runs along the surface on brass-clamped supports, and drops at the other end. A hand
  * wheel valve and a pressure gauge are optional.
  */
 import { BufferAttribute, Group, Mesh, SphereGeometry, TorusGeometry, Vector3 } from 'three';
 import { tube } from '../shapes/index';
-import { placeOnSurface, surfacePoint } from '../craft/place';
+import { placeOnSurface } from '../craft/place';
 import { box, circle, cyl, mark, type FamilyBuilder } from './parts';
 
 /** Recipe coordinates of a unit vector. */
@@ -18,9 +19,9 @@ function lonLat(v: Vector3): [number, number] {
 export const buildPipe: FamilyBuilder = (p, c) => {
   const g = new Group();
   const R = c.radius;
-  const [lon0, lat0] = c.node.at ?? [0, 0.5];
-  const a = surfacePoint(lon0, lat0, 1);
-  const b = surfacePoint(p.toLon as number, p.toLat as number, 1);
+  if (!c.ends) return g;
+  const a = c.ends[0].clone().normalize();
+  const b = c.ends[1].clone().normalize();
   const radius = p.radius as number;
   const lift = p.lift as number;
   const { metal, trim, stone } = c.mats;

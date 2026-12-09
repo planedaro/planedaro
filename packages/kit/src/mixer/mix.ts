@@ -22,10 +22,11 @@ import {
 } from '../core/recipe';
 import { makeRng, subSeed, type Rng } from '../core/rng';
 import { cleanName, quant } from '../core/validate';
-import { angle, offset, toLonLat, toVec, towards, type Vec3 } from './geo';
-import { PIPE, familySpec, readParams, rollParams, type Params } from './families';
+import { angle, arcDistance, offset, toLonLat, toVec, towards, type Vec3 } from './geo';
+import { PIPE, PIPE_MAX, PIPE_MIN, familySpec, readParams, rollParams, type Params } from './families';
 import { availableStyles, styleSpec } from './styles';
 import { availableTopics, topicRule, type Zone } from './topics';
+import { defaultShow } from './show';
 
 /** Hull radius in planet units. Every size in the kit is relative to it. */
 export const HULL_RADIUS = 0.95;
@@ -45,6 +46,12 @@ export interface MixInput {
   palette: Palette;
   name?: string;
   by?: string;
+  /**
+   * Nodes to keep as they are ("mix again" after editing by hand): every node marked `kept`
+   * in this list stays, with whatever sits in its slots and the kept connectors between kept
+   * nodes. New objects are placed around them and get ids that do not clash.
+   */
+  keep?: readonly PlanetNode[];
 }
 
 export interface MixResult {
@@ -54,8 +61,9 @@ export interface MixResult {
 }
 
 /** Same rounding as the validator, so a mixed recipe passes validation unchanged. */
-const grid = (x: number, step: number) => Math.round(quant(x, step) * 1e6) / 1e6 + 0;
-const AT_STEP = 0.0005;
+export const grid = (x: number, step: number) => Math.round(quant(x, step) * 1e6) / 1e6 + 0;
+/** Grid of recipe positions (same as the validator's). */
+export const AT_STEP = 0.0005;
 
 /** Moods the viewer can light in this version. */
 export const AVAILABLE_MOODS = ['calm-morning', 'busy-noon', 'golden-dusk', 'night-lamp'] as const;
@@ -85,7 +93,8 @@ interface Placed {
 // its buildings from the side (a town at the centre of the view would be seen from straight above).
 const FRONT: Vec3 = toVec(0, 0.78);
 const BACK: Vec3 = toVec(0.5, 0.45);
-const GAP = 0.006;
+/** Clear ground left between two objects' footprints, in planet units. */
+export const GAP = 0.006;
 
 export function mixPlanet(input: MixInput): MixResult {
   const notes: string[] = [];
@@ -111,6 +120,29 @@ export function mixPlanet(input: MixInput): MixResult {
   };
   let next = 1;
   const newId = () => `n${next++}`;
+
+  // Kept nodes go in first, so everything new is placed around them.
+  const keptNodes = keptSubset(input.keep ?? []);
+  for (const k of keptNodes) {
+    const num = /^n(\d+)$/.exec(k.id);
+    if (num) next = Math.max(next, Number(num[1]) + 1);
+  }
+  for (const k of keptNodes) {
+    nodes.push(structuredClone(k));
+    const spec = k.family ? familySpec(k.family) : undefined;
+    if (spec && k.at && !k.link) {
+      const r = spec.footprint(readParams(spec, k.params)) * k.scale;
+      placed.push({ id: k.id, family: k.family!, v: toVec(k.at[0], k.at[1]), r, pipes: 0 });
+    }
+    if (spec) spent += spec.cost(readParams(spec, k.params));
+  }
+  for (const k of keptNodes) {
+    if (!k.link) continue;
+    for (const end of k.link) {
+      const o = placed.find((x) => x.id === end);
+      if (o) o.pipes++;
+    }
+  }
 
   const fits = (v: Vec3, r: number) => {
     const [, lat] = toLonLat(v);
@@ -184,7 +216,14 @@ export function mixPlanet(input: MixInput): MixResult {
     const rng = makeRng(subSeed(seed, 'hero'));
     const spec = familySpec(rule.hero.family);
     // The hero faces the viewer squarely.
-    if (spec) add(spec.id, FRONT, rollParams(spec, rng, rule.hero.fixed), rng, 'front', 1, 0);
+    if (spec) {
+      const params = rollParams(spec, rng, rule.hero.fixed);
+      const r = spec.footprint(readParams(spec, params));
+      // With kept objects around the front centre, the hero looks for the nearest free spot.
+      const v = fits(FRONT, r) ? FRONT : spot('front', r, rng);
+      if (v) add(spec.id, v, params, rng, 'front', 1, 0);
+      else notes.push('the hero found no free ground');
+    }
   }
 
   // Pipes are placed last but tie the town together, so their share of the budget is kept aside
@@ -232,9 +271,16 @@ export function mixPlanet(input: MixInput): MixResult {
         const s = towards(a.v, b.v, (a.r * 0.8) / R);
         const e = towards(b.v, a.v, (b.r * 0.8) / R);
         const len = angle(s, e) * R;
-        if (len < 0.03 || len > 0.3) continue;
+        if (len < PIPE_MIN || len > PIPE_MAX) continue;
         pairs.push({ a, b, s, e, len });
       }
+    }
+    const linked = new Set(
+      keptNodes.filter((k) => k.link).map((k) => [...k.link!].sort((x, y) => (x < y ? -1 : 1)).join('|')),
+    );
+    for (let i = pairs.length - 1; i >= 0; i--) {
+      const key = [pairs[i]!.a.id, pairs[i]!.b.id].sort((x, y) => (x < y ? -1 : 1)).join('|');
+      if (linked.has(key)) pairs.splice(i, 1);
     }
     pairs.sort((x, y) => x.len - y.len || (x.a.id < y.a.id ? -1 : 1));
     const order = rng.shuffle(pairs.slice(0, 12));
@@ -245,27 +291,13 @@ export function mixPlanet(input: MixInput): MixResult {
       const params = rollParams(PIPE, rng);
       if (!affordable(PIPE.cost(readParams(PIPE, params)))) break;
       const radius = params.radius as number;
-      let clear = true;
-      for (let k = 0; k <= 10 && clear; k++) {
-        const p = towards(pr.s, pr.e, (angle(pr.s, pr.e) * k) / 10);
-        for (const o of placed) {
-          if (o === pr.a || o === pr.b) continue;
-          if (angle(p, o.v) * R < o.r + radius + 0.004) {
-            clear = false;
-            break;
-          }
-        }
-      }
-      if (!clear) continue;
-      const [sLon, sLat] = toLonLat(pr.s);
-      const [eLon, eLat] = toLonLat(pr.e);
-      params.toLon = grid(eLon, 0.001);
-      params.toLat = grid(eLat, 0.001);
+      if (placed.some((o) => o !== pr.a && o !== pr.b && pipeBlockedBy(pr.s, pr.e, radius, o.v, o.r)))
+        continue;
       nodes.push({
         id: newId(),
         family: 'pipe',
         params,
-        at: [grid(sLon, AT_STEP), grid(sLat, AT_STEP)],
+        link: [pr.a.id, pr.b.id],
         rot: 0,
         scale: 1,
         colors: {},
@@ -298,8 +330,65 @@ export function mixPlanet(input: MixInput): MixResult {
       wear: grid(bodyRng.float(0.3, 0.55), 0.01),
     },
     nodes,
+    show: defaultShow(nodes, seed),
   };
   return { recipe, notes };
+}
+
+/**
+ * The kept part of a node list: roots marked `kept` with everything in their slots, and kept
+ * connectors whose two ends are kept. Input order is preserved.
+ */
+export function keptSubset(nodes: readonly PlanetNode[]): PlanetNode[] {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const take = new Set<string>();
+  const childIds = new Set<string>();
+  for (const n of nodes)
+    for (const k of Object.keys(n.slots)) for (const c of n.slots[k] ?? []) childIds.add(c);
+  const addTree = (id: string) => {
+    if (take.has(id)) return;
+    const n = byId.get(id);
+    if (!n) return;
+    take.add(id);
+    for (const k of Object.keys(n.slots)) for (const c of n.slots[k] ?? []) addTree(c);
+  };
+  for (const n of nodes) if (n.kept && !n.link && !childIds.has(n.id)) addTree(n.id);
+  for (const n of nodes) if (n.kept && n.link && take.has(n.link[0]) && take.has(n.link[1])) take.add(n.id);
+  return nodes.filter((n) => take.has(n.id));
+}
+
+/** Clear ground a pipe keeps from the objects it passes (planet units). */
+export const PIPE_CLEARANCE = 0.004;
+
+/** Whether an object at `v` with footprint `r` stands in the way of a pipe from `s` to `e`. */
+export function pipeBlockedBy(s: Vec3, e: Vec3, radius: number, v: Vec3, r: number): boolean {
+  return arcDistance(v, s, e) * HULL_RADIUS < r + radius + PIPE_CLEARANCE;
+}
+
+/**
+ * Where a connector meets its two ends: a little inside each end's footprint, on the line
+ * between them. Null when an end is missing or the ends are closer than `PIPE_MIN` or further
+ * than `PIPE_MAX` apart (such a pipe is not built; its triangle bound assumes `PIPE_MAX`).
+ */
+export function connectorEnds(
+  nodes: readonly PlanetNode[],
+  link: readonly [string, string],
+): { s: Vec3; e: Vec3; len: number } | null {
+  const end = (id: string) => {
+    const n = nodes.find((x) => x.id === id);
+    const spec = n?.family ? familySpec(n.family) : undefined;
+    if (!n || !n.at || !spec || spec.span) return null;
+    return { v: toVec(n.at[0], n.at[1]), r: spec.footprint(readParams(spec, n.params)) * n.scale };
+  };
+  const a = end(link[0]);
+  const b = end(link[1]);
+  if (!a || !b) return null;
+  const R = HULL_RADIUS;
+  const s = towards(a.v, b.v, (a.r * 0.8) / R);
+  const e = towards(b.v, a.v, (b.r * 0.8) / R);
+  const len = angle(s, e) * R;
+  if (len < PIPE_MIN || len > PIPE_MAX) return null;
+  return { s, e, len };
 }
 
 /** Card names, in the order the mixer shows them. */

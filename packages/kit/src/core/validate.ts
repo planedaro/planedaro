@@ -7,6 +7,12 @@
  *  - replaces unknown ids with defaults (cards) or drops the item (nodes, motions),
  *  - cleans names (invisible and bidi characters, combining-mark stacks, length),
  *  - checks the node tree: unique ids, one parent per child, no cycles, valid references,
+ *    at most `LIMITS.stackDepth` levels of slots,
+ *  - caps the objects standing in one surface cell (`LIMITS.cellCap`), so no recipe can pile
+ *    hundreds of objects onto one spot,
+ *  - checks connectors: both ends exist, stand on the surface, differ, one connector per pair,
+ *    at most `LIMITS.linksPerNode` per node,
+ *  - counts nodes that move or take part in the poke show against `LIMITS.movingNodes`,
  *  - enforces size limits so a hostile recipe cannot freeze the page,
  *  - keeps unknown top-level fields in `extra` (size-limited) for forward compatibility.
  */
@@ -14,6 +20,7 @@ import { LIMITS, RECIPE_VERSION, defaultPlanet } from './recipe';
 import type { Hex, Moon, ParamValue, PlanetNode, PlanetRecipe, Ring, ShowCue, Sketch } from './recipe';
 import { ID_PATTERN, isKnown, type IdListName } from './registry';
 import { migrate } from './migrate';
+import { cellAt } from './cells';
 
 export interface ValidationResult {
   recipe: PlanetRecipe;
@@ -251,13 +258,21 @@ function validateInner(input: unknown, warn: (w: string) => void): PlanetRecipe 
   // --- nodes
   const nodes = validNodes(raw.nodes, sketches, warn);
 
-  // --- show
+  // --- show. Nodes in the show move during it, so they share the moving-node limit.
   const nodeIds = new Set(nodes.map((n) => n.id));
+  const animated = new Set(nodes.filter((n) => n.motion.length).map((n) => n.id));
   const show: ShowCue[] = [];
   for (const c of Array.isArray(raw.show) ? raw.show.slice(0, 200) : []) {
     if (show.length >= LIMITS.showCues) break;
     if (!isObj(c) || typeof c.node !== 'string' || !nodeIds.has(c.node)) continue;
     if (typeof c.do !== 'string' || !ACTION.test(c.do)) continue;
+    if (!animated.has(c.node)) {
+      if (animated.size >= LIMITS.movingNodes) {
+        warn(`show cue for "${c.node}" dropped: too many moving nodes`);
+        continue;
+      }
+      animated.add(c.node);
+    }
     show.push({ t: num(c.t, 0, LIMITS.showSeconds, 0, 0.05), node: c.node, do: c.do });
   }
   show.sort((x, y) => x.t - y.t);
@@ -399,7 +414,7 @@ function validNodes(
       id: x.id,
       params: validParams(x.params),
       rot: num(x.rot, 0, 1, 0),
-      scale: num(x.scale, 0.1, 4, 1),
+      scale: num(x.scale, LIMITS.scaleMin, LIMITS.scaleMax, 1),
       colors,
       motion,
       slots,
@@ -415,6 +430,17 @@ function validNodes(
       node.at = [num(x.at[0], 0, 1, 0, 0.0005), num(x.at[1], 0, 1, 0.5, 0.0005)];
     }
     if (isKnown('bodyMaterials', x.material)) node.material = x.material;
+    if (x.kept === true) node.kept = true;
+    if (
+      Array.isArray(x.link) &&
+      x.link.length === 2 &&
+      x.link.every((e) => typeof e === 'string' && NODE_ID.test(e))
+    ) {
+      node.link = [x.link[0] as string, x.link[1] as string];
+      // A connector holds nothing and sits nowhere: its ends decide where it goes.
+      node.slots = {};
+      delete node.at;
+    }
     out.push(node);
   }
 
@@ -424,7 +450,7 @@ function validNodes(
   for (const n of out) {
     for (const key of Object.keys(n.slots)) {
       n.slots[key] = (n.slots[key] ?? []).filter((c) => {
-        if (c === n.id || !byId.has(c)) return false;
+        if (c === n.id || !byId.has(c) || byId.get(c)!.link) return false;
         if (parentOf.has(c)) {
           warn(`node "${c}" had two parents; extra link removed`);
           return false;
@@ -458,10 +484,78 @@ function validNodes(
       cur = parentOf.get(cur);
     }
   }
-  // Children sit in a slot, so they have no surface position. Roots need one.
+  // Removing a node takes everything in its slots with it.
+  const dropped = new Set<string>();
+  const drop = (id: string) => {
+    if (dropped.has(id)) return;
+    dropped.add(id);
+    const n = byId.get(id);
+    if (!n) return;
+    for (const key of Object.keys(n.slots)) for (const c of n.slots[key] ?? []) drop(c);
+  };
+
+  // Stack depth: count slot levels above each node.
+  for (const n of out) {
+    let depth = 0;
+    for (let cur = parentOf.get(n.id); cur !== undefined; cur = parentOf.get(cur)) depth++;
+    if (depth > LIMITS.stackDepth) {
+      warn(`node "${n.id}" is stacked too deep, dropped`);
+      drop(n.id);
+    }
+  }
+
+  // Children sit in a slot, so they have no surface position. Roots need one (connectors excepted).
   for (const n of out) {
     if (parentOf.has(n.id)) delete n.at;
-    else n.at ??= [0, 0.5];
+    else if (!n.link) n.at ??= [0, 0.5];
   }
-  return out;
+
+  // Objects per surface cell, in recipe order: later ones over the cap are dropped.
+  const perCell = new Map<number, number>();
+  for (const n of out) {
+    if (!n.at || dropped.has(n.id)) continue;
+    const c = cellAt(n.at);
+    const k = (perCell.get(c) ?? 0) + 1;
+    if (k > LIMITS.cellCap) {
+      warn(`node "${n.id}": too many objects in one place, dropped`);
+      drop(n.id);
+    } else perCell.set(c, k);
+  }
+
+  // Connectors: both ends alive, on the surface, different, not connectors themselves.
+  const pairs = new Set<string>();
+  const ends = new Map<string, number>();
+  for (const n of out) {
+    if (!n.link || dropped.has(n.id)) continue;
+    const [a, b] = n.link;
+    const ok = (id: string) => {
+      const e = byId.get(id);
+      return e !== undefined && !dropped.has(id) && !e.link && e.at !== undefined && id !== n.id;
+    };
+    const pair = a < b ? `${a}|${b}` : `${b}|${a}`;
+    if (a === b || !ok(a) || !ok(b)) {
+      warn(`connector "${n.id}" has a missing end, dropped`);
+      drop(n.id);
+    } else if (pairs.has(pair)) {
+      warn(`connector "${n.id}" repeats a pair, dropped`);
+      drop(n.id);
+    } else if ((ends.get(a) ?? 0) >= LIMITS.linksPerNode || (ends.get(b) ?? 0) >= LIMITS.linksPerNode) {
+      warn(`connector "${n.id}": too many connectors at one end, dropped`);
+      drop(n.id);
+    } else {
+      pairs.add(pair);
+      ends.set(a, (ends.get(a) ?? 0) + 1);
+      ends.set(b, (ends.get(b) ?? 0) + 1);
+    }
+  }
+
+  if (!dropped.size) return out;
+  const kept = out.filter((n) => !dropped.has(n.id));
+  for (const n of kept) {
+    for (const key of Object.keys(n.slots)) {
+      n.slots[key] = (n.slots[key] ?? []).filter((c) => !dropped.has(c));
+      if (!n.slots[key]?.length) delete n.slots[key];
+    }
+  }
+  return kept;
 }

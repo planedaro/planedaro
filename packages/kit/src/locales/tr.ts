@@ -149,6 +149,7 @@ export const tr: Locale = {
       birdhouse: 'Kuş evi',
       lantern: 'Fener',
       clock: 'Saat',
+      crate: 'Sandık',
     },
     conversions: { extrude: 'Kalınlaştır', lathe: 'Döndür', inflate: 'Şişir', paper: 'Kâğıttan kesme' },
     motions: {

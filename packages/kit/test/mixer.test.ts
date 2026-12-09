@@ -9,6 +9,7 @@ import {
   towards,
   availableFamilies,
   cardChoices,
+  connectorEnds,
   examplePlanet,
   familySpec,
   mixPlanet,
@@ -97,28 +98,30 @@ describe('mixer: placement', () => {
       const solid = r.nodes.filter((n) => n.family !== 'pipe');
       for (const p of r.nodes.filter((n) => n.family === 'pipe')) {
         pipes++;
-        const a = toVec(p.at![0], p.at![1]);
-        const b = toVec(p.params.toLon as number, p.params.toLat as number);
-        // Each end sits inside a building's footprint (where the pipe goes in).
-        const owner = (v: ReturnType<typeof toVec>) =>
-          solid.filter((n) => {
-            if (n.family !== 'house' && n.family !== 'tower') return false;
-            const spec = familySpec(n.family)!;
-            return (
-              angle(v, toVec(n.at![0], n.at![1])) * HULL_RADIUS <=
-              spec.footprint(readParams(spec, n.params)) + 0.002
-            );
-          });
-        expect(owner(a).length, `pipe ${p.id} start, seed ${r.seed}`).toBeGreaterThan(0);
-        expect(owner(b).length, `pipe ${p.id} end, seed ${r.seed}`).toBeGreaterThan(0);
-        expect(owner(a)[0]).not.toBe(owner(b)[0]);
+        // A pipe is tied to two buildings by id and has no position of its own.
+        expect(p.at).toBeUndefined();
+        expect(p.link).toHaveLength(2);
+        const [ia, ib] = p.link!;
+        expect(ia).not.toBe(ib);
+        const owners = [ia, ib].map((id) => solid.find((n) => n.id === id)!);
+        for (const o of owners) expect(['house', 'tower']).toContain(o.family);
+        const ends = connectorEnds(r.nodes, p.link!)!;
+        expect(ends, `pipe ${p.id}, seed ${r.seed}`).not.toBeNull();
+        const { s: a, e: b } = ends;
+        // Each end sits inside its building's footprint (where the pipe goes in).
+        owners.forEach((o, i) => {
+          const spec = familySpec(o.family!)!;
+          expect(
+            angle(i === 0 ? a : b, toVec(o.at![0], o.at![1])) * HULL_RADIUS,
+            `pipe ${p.id} end ${i}, seed ${r.seed}`,
+          ).toBeLessThanOrEqual(spec.footprint(readParams(spec, o.params)) * o.scale + 1e-9);
+        });
         // ...and the path between them stays clear of every other object.
-        const ends = new Set([...owner(a), ...owner(b)]);
         const radius = p.params.radius as number;
         for (let k = 0; k <= 20; k++) {
           const pt = towards(a, b, (angle(a, b) * k) / 20);
           for (const n of solid) {
-            if (ends.has(n)) continue;
+            if (owners.includes(n)) continue;
             const spec = familySpec(n.family!)!;
             const fp = spec.footprint(readParams(spec, n.params)) * n.scale;
             expect(

@@ -7,18 +7,24 @@
  * your own scene; call `update()` before each render and `dispose()` when the planet goes.
  */
 import {
+  BatchedMesh,
+  Euler,
   Group,
   IcosahedronGeometry,
+  Matrix4,
   Mesh,
   MeshStandardMaterial,
   Object3D,
+  Quaternion,
   SphereGeometry,
   Vector3,
   type BufferGeometry,
   type Camera,
+  type InstancedMesh,
   type Material,
+  type Raycaster,
 } from 'three';
-import type { PlanetRecipe } from '../core/recipe';
+import type { PlanetNode, PlanetRecipe } from '../core/recipe';
 import { validatePlanet } from '../core/validate';
 import { hash32, makeRng, subSeed } from '../core/rng';
 import { mix, parseHex, toHex } from '../materials/color';
@@ -29,7 +35,11 @@ import { bake, type BakeStats } from '../craft/bake';
 import { bulbs, glowMaterial, setNight as applyNight, type Bulbs } from '../craft/light';
 import { instances } from '../craft/repeat';
 import { placeOnSurface, sinkFor } from '../craft/place';
-import { MARKER_COST, familySpec, readParams } from '../mixer/families';
+import { MARKER_COST, familySpec, readParams, slotPosition } from '../mixer/families';
+import { ACTION_SECONDS } from '../mixer/show';
+import { misfitSlotChildren, slotsOf, subtree } from '../edit/rules';
+import { PLAYED_MOTIONS, actionU, addAction, addMotion, restPose } from './motion';
+import { connectorEnds } from '../mixer/mix';
 import { HULL_RADIUS, TRIANGLE_BUDGET } from '../mixer/mix';
 import { MATERIAL_ROLES, styleSpec, type MaterialRole, type RoleSpec } from '../mixer/styles';
 import { familyBuilder, type FamilyContext, type MarkKind } from '../families/index';
@@ -64,7 +74,7 @@ export interface BuildOptions {
 }
 
 export interface BuildStats {
-  /** Nodes built and nodes skipped (unknown family, or in a slot: slots arrive in K4). */
+  /** Nodes built (slot children included) and nodes skipped (unknown family, a slot child that does not fit its slot, a pipe whose ends are missing or too far apart). */
   built: number;
   skipped: number;
   /** Nodes left out because they would have taken the planet over `TRIANGLE_BUDGET`. */
@@ -76,8 +86,17 @@ export interface BuildStats {
   rivets: number;
   lights: number;
   vents: number;
+  /** Nodes posed every frame (looping motion or a part in the poke show). */
+  moving: number;
   bake: BakeStats;
   ms: number;
+}
+
+export interface Ghost {
+  object: Object3D;
+  /** Stands the ghost at a surface position (recipe coordinates), turned and scaled. */
+  place(at: readonly [number, number], rot?: number, scale?: number): void;
+  dispose(): void;
 }
 
 export interface BuiltPlanet {
@@ -86,16 +105,55 @@ export interface BuiltPlanet {
   /** True when the planet has moving parts (gears, hands, steam). */
   animated: boolean;
   /**
-   * Call before each render. Halos turn to the camera; with `playing` the moving parts advance
-   * by `dt` seconds (scaled by the tempo card). Returns true when something moved.
+   * Call before each render. Halos turn to the camera; with `playing` the planet clock
+   * advances by `dt` seconds (scaled by the tempo card); a running poke show advances by `dt`
+   * whether playing or not (it was asked for). Returns true when something moved.
    */
   update(dt: number, camera: Camera, playing: boolean): boolean;
+  /** Seconds the poke show lasts (0 when the recipe has no show). */
+  showLength: number;
+  /** True while the poke show plays. */
+  readonly showing: boolean;
+  /** Starts the poke show from the beginning; returns its length in seconds. */
+  poke(): number;
+  /**
+   * Jumps the planet clock and/or the show to a moment (for a timeline slider). Poses are
+   * computed from time, so any moment looks the same however it was reached. `show < 0` stops it.
+   */
+  seek(t: { clock?: number; show?: number }): void;
+  /** The object under a ray (a slot child before what it sits on), or null. */
+  pick(raycaster: Raycaster): { id: string; point: Vector3 } | null;
+  /**
+   * Hides objects (with what sits in their slots and the pipes that end at them) without a
+   * rebuild, e.g. while one is dragged. `null` or an empty list shows everything again.
+   */
+  hide(ids: readonly string[] | null): void;
+  /**
+   * A free-standing copy of an object (and its slot children) to drag around; add
+   * `ghost.object` to `planet.object` and move it with `place`. Null for unknown ids.
+   */
+  ghost(id: string): Ghost | null;
   /** 0 = day, 1 = night. */
   setNight(t: number): void;
   /** Frees every geometry, material and texture the planet made. */
   dispose(): void;
   stats: BuildStats;
 }
+
+/** The material role that an object's "main" colour and its material choice change. */
+export const FAMILY_MAIN_ROLE: Record<string, MaterialRole> = {
+  house: 'wall',
+  tower: 'metal',
+  clock: 'wall',
+  lantern: 'trim',
+  tree: 'foliage',
+  crate: 'wood',
+  pot: 'stone',
+  pipe: 'metal',
+};
+
+/** Different per-object looks one planet may have (each is one more material). */
+export const MAX_LOOKS = 8;
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
@@ -175,6 +233,46 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     Material
   >;
 
+  // --- per-object colour and material (the editor's colour and material buttons): the
+  // object's main role gets its own painted material. At most MAX_LOOKS different looks, so a
+  // recipe cannot ask for hundreds of materials (draw calls); further ones keep the style's.
+  const lookKey = (n: PlanetNode) => {
+    const role = n.family ? FAMILY_MAIN_ROLE[n.family] : undefined;
+    if (!role || (!n.material && !n.colors.main)) return null;
+    return `${role}|${n.material ?? style.roles[role].material}|${n.colors.main ?? roleColor(style.roles[role], palette)}`;
+  };
+  const looks = new Map<string, Material>();
+  {
+    const wanted: string[] = [];
+    for (const n of recipe.nodes) {
+      const k = lookKey(n);
+      if (k && !wanted.includes(k) && wanted.length < MAX_LOOKS) wanted.push(k);
+    }
+    const madeLooks = await Promise.all(
+      wanted.map((k) => {
+        const [role, material, color] = k.split('|') as [MaterialRole, string, string];
+        return opts.materials({
+          key: role,
+          object: true,
+          repeat: [1, 1],
+          paint: {
+            material,
+            main: color,
+            accent: palette.accent,
+            wear: recipe.body.wear * 0.8,
+            seed: hash32(`${style.id}:${role}`),
+            width: objSize,
+            height: objSize,
+          },
+        });
+      }),
+    );
+    wanted.forEach((k, i) => {
+      looks.set(k, madeLooks[i]!);
+      painted.add(madeLooks[i]!);
+    });
+  }
+
   const glass = glowMaterial(style.light, 0.08, 2.6);
   const darkGlass = new MeshStandardMaterial({ color: '#1d2433', roughness: 0.15, metalness: 0.2 });
   const face = new MeshStandardMaterial({ color: '#efe6d0', roughness: 0.6, emissive: '#ffd89a' });
@@ -193,45 +291,58 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
   let spent = countTriangles(hull);
   let overBudget = 0;
 
-  // --- objects
+  // --- objects: each surface object with everything in its slots is one tree
+  const nodes = recipe.nodes;
+  const indexOf = new Map(nodes.map((n, i) => [n.id, i]));
+  const misfits = misfitSlotChildren(nodes);
+  const showNodes = new Set(recipe.show.map((c) => c.node));
+  const isAnimated = (n: PlanetNode) =>
+    showNodes.has(n.id) || n.motion.some((m) => (PLAYED_MOTIONS as readonly string[]).includes(m));
+  const nodeObj = new Map<number, Object3D>();
+  const builtIds = new Set<number>();
+  const lostIds = new Set<number>();
+
   const site = new Group();
   site.name = 'site';
   root.add(site);
-  let built = 0;
-  let skipped = 0;
-  for (const node of recipe.nodes) {
+  // Trees with something moving are posed every frame and drawn batched (see below); they
+  // live outside the scene, only their matrices are used.
+  const animRoot = new Group();
+  animRoot.name = 'moving';
+
+  const ctxFor = (node: PlanetNode, ends?: [Vector3, Vector3]): FamilyContext => ({
+    mats: (() => {
+      const k = lookKey(node);
+      const look = k ? looks.get(k) : undefined;
+      return look ? { ...mats, [FAMILY_MAIN_ROLE[node.family!]!]: look } : mats;
+    })(),
+    glass,
+    darkGlass,
+    face,
+    ink,
+    style,
+    rng: makeRng(subSeed(seed, `node:${node.id}`)),
+    radius: R,
+    node,
+    ends,
+  });
+
+  /** Builds a node and, in its own frame, what sits in its slots. Null when it cannot be built. */
+  const buildNode = (node: PlanetNode, track: boolean): Object3D | null => {
     const spec = node.family ? familySpec(node.family) : undefined;
     const build = node.family ? familyBuilder(node.family) : undefined;
-    if (!spec || !build || (!spec.span && !node.at)) {
-      skipped++;
-      continue;
+    if (!spec || !build || (spec.span && !node.link)) return null;
+    let ends: [Vector3, Vector3] | undefined;
+    if (spec.span) {
+      const e = connectorEnds(nodes, node.link!);
+      if (!e) return null;
+      ends = [new Vector3(...e.s), new Vector3(...e.e)];
     }
     const p = readParams(spec, node.params);
-    const ctx: FamilyContext = {
-      mats,
-      glass,
-      darkGlass,
-      face,
-      ink,
-      style,
-      rng: makeRng(subSeed(seed, `node:${node.id}`)),
-      radius: R,
-      node,
-    };
-    const obj = build(p, ctx);
+    const obj = build(p, ctxFor(node, ends));
     obj.name = `${node.family}:${node.id}`;
-    if (!spec.span) {
-      const [lon, lat] = node.at!;
-      placeOnSurface(
-        obj,
-        lon,
-        lat,
-        R,
-        node.rot,
-        sinkFor(spec.footprint(p) * node.scale, R) - 0.002,
-        node.scale,
-      );
-    }
+    const idx = indexOf.get(node.id)!;
+    obj.userData.node = idx;
     // Motions the recipe did not ask for are switched off (and the parts can be baked).
     const spins = node.motion.includes('spin');
     const steams = node.motion.includes('steam');
@@ -244,58 +355,180 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       if (o.userData.mark?.kind === 'steam' && !steams) drop.push(o);
     });
     for (const o of drop) o.removeFromParent();
+    if (track) nodeObj.set(idx, obj);
+    const specs = slotsOf(node);
+    for (const key of Object.keys(node.slots)) {
+      const slot = specs.find((x) => x.name === key);
+      (node.slots[key] ?? []).forEach((cid, i) => {
+        const child = nodes[indexOf.get(cid) ?? -1];
+        if (!slot || !child || misfits.has(cid)) return;
+        const c = buildNode(child, track);
+        if (!c) return;
+        c.position.set(...slotPosition(slot, i));
+        c.rotation.set(0, (slot.turn ?? 0) + child.rot * Math.PI * 2, 0);
+        c.scale.setScalar(child.scale);
+        obj.add(c);
+      });
+    }
+    return obj;
+  };
+
+  for (const node of nodes) {
+    if (!node.at && !node.link) continue; // in a slot: built with its parent
+    const obj = buildNode(node, true);
+    if (!obj) continue;
+    const spec = familySpec(node.family!)!;
+    if (!spec.span) {
+      const [lon, lat] = node.at!;
+      const p = readParams(spec, node.params);
+      placeOnSurface(
+        obj,
+        lon,
+        lat,
+        R,
+        node.rot,
+        sinkFor(spec.footprint(p) * node.scale, R) - 0.002,
+        node.scale,
+      );
+    }
+    const ids = treeIds(obj);
     const cost = countTriangles(obj);
     if (spent + cost > TRIANGLE_BUDGET) {
-      // Shared materials stay; only this object's own geometry goes.
+      // Shared materials stay; only this tree's own geometry goes.
       obj.traverse((o) => (o as Mesh).geometry?.dispose());
+      for (const i of ids) {
+        lostIds.add(i);
+        nodeObj.delete(i);
+      }
       overBudget++;
       continue;
     }
     spent += cost;
-    site.add(obj);
-    built++;
+    for (const i of ids) builtIds.add(i);
+    (ids.some((i) => isAnimated(nodes[i]!)) ? animRoot : site).add(obj);
   }
+  const built = builtIds.size;
+  const skipped = nodes.length - built - lostIds.size;
+  // Only nodes in moving trees need their object later.
+  for (const [i, o] of nodeObj) if (!isUnder(o, animRoot)) nodeObj.delete(i);
 
-  // --- gather markers into planet space
+  // --- gather markers into planet space; markers on moving trees are followed every frame
   root.updateMatrixWorld(true);
+  animRoot.updateMatrixWorld(true);
   const marks: Record<MarkKind, Vector3[]> = { rivet: [], light: [], steam: [] };
-  const markers: Object3D[] = [];
-  site.traverse((o) => {
-    const m = o.userData.mark as { kind: MarkKind; points: Vector3[] } | undefined;
-    if (!m) return;
-    for (const pt of m.points) marks[m.kind].push(pt.clone().applyMatrix4(o.matrixWorld));
-    markers.push(o);
-  });
-  for (const o of markers) o.removeFromParent();
+  const owners: Record<MarkKind, number[]> = { rivet: [], light: [], steam: [] };
+  const follow: { kind: MarkKind; i: number; o: Object3D; local: Vector3 }[] = [];
+  const staticMarkers: Object3D[] = [];
+  for (const tree of [site, animRoot]) {
+    tree.traverse((o) => {
+      const m = o.userData.mark as { kind: MarkKind; points: Vector3[] } | undefined;
+      if (!m) return;
+      const owner = ownerOf(o);
+      for (const pt of m.points) {
+        if (tree === animRoot) follow.push({ kind: m.kind, i: marks[m.kind].length, o, local: pt.clone() });
+        marks[m.kind].push(pt.clone().applyMatrix4(o.matrixWorld));
+        owners[m.kind].push(owner);
+      }
+      if (tree === site) staticMarkers.push(o);
+    });
+  }
+  for (const o of staticMarkers) o.removeFromParent();
 
-  // --- moving parts
-  const movers: { o: Object3D; axis: 'x' | 'y' | 'z'; speed: number }[] = [];
-  site.traverse((o) => {
-    const s = o.userData.spin as { axis: 'x' | 'y' | 'z'; speed: number } | undefined;
-    if (s) movers.push({ o, ...s });
+  // --- spinning parts (clock hands, gears) and the rest pose of every moving node
+  const spinners: { o: Object3D; axis: 'x' | 'y' | 'z'; speed: number; base: number }[] = [];
+  animRoot.traverse((o) => {
+    const sp = o.userData.spin as { axis: 'x' | 'y' | 'z'; speed: number } | undefined;
+    if (sp) spinners.push({ o, ...sp, base: o.rotation[sp.axis] });
   });
+  const ownSpin = new Set(spinners.map((x) => ownerOf(x.o)));
+  const posed = [...nodeObj].map(([i, o]) => ({
+    i,
+    o,
+    node: nodes[i]!,
+    phase: (hash32(`phase:${nodes[i]!.id}`) % 1000) / 1000,
+    position: o.position.clone(),
+    quaternion: o.quaternion.clone(),
+    scale: o.scale.clone(),
+    cues: recipe.show.filter((c) => c.node === nodes[i]!.id),
+  }));
 
-  // --- bake static parts; free the source geometries the baker copied
+  // --- bake static trees; every baked triangle remembers its node (for picking)
   const before = new Set<BufferGeometry>();
   site.traverse((o) => {
     if ((o as Mesh).isMesh) before.add((o as Mesh).geometry);
   });
-  const bakeStats = bake(site);
+  const bakeStats = bake(site, { tag: (m) => ownerOf(m) });
   const after = new Set<BufferGeometry>();
   site.traverse((o) => {
     if ((o as Mesh).isMesh) after.add((o as Mesh).geometry);
   });
   for (const g of before) if (!after.has(g)) g.dispose();
 
+  // --- moving trees: one BatchedMesh per material, one instance per part
+  const parts: { batch: BatchedMesh; id: number; mesh: Mesh; node: number }[] = [];
+  const batches: BatchedMesh[] = [];
+  {
+    const byMat = new Map<Material, Mesh[]>();
+    animRoot.traverse((o) => {
+      const m = o as Mesh;
+      if (!m.isMesh || Array.isArray(m.material)) return;
+      const list = byMat.get(m.material) ?? [];
+      list.push(m);
+      byMat.set(m.material, list);
+    });
+    for (const [mat, meshes] of byMat) {
+      const names = ['position', 'normal', 'uv', 'color'].filter((n) =>
+        meshes.every((m) => m.geometry.getAttribute(n)),
+      );
+      const geos = new Map<BufferGeometry, BufferGeometry>();
+      for (const m of meshes) {
+        if (geos.has(m.geometry)) continue;
+        const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+        for (const a of Object.keys(g.attributes)) if (!names.includes(a)) g.deleteAttribute(a);
+        g.clearGroups();
+        geos.set(m.geometry, g);
+      }
+      let verts = 0;
+      for (const g of geos.values()) verts += g.getAttribute('position').count;
+      const batch = new BatchedMesh(meshes.length, verts, 0, mat);
+      batch.name = 'moving';
+      batch.sortObjects = false;
+      batch.perObjectFrustumCulled = false;
+      const gid = new Map<BufferGeometry, number>();
+      for (const [src, g] of geos) gid.set(src, batch.addGeometry(g));
+      for (const m of meshes) {
+        const id = batch.addInstance(gid.get(m.geometry)!);
+        batch.setMatrixAt(id, m.matrixWorld);
+        parts.push({ batch, id, mesh: m, node: ownerOf(m) });
+      }
+      for (const g of geos.values()) g.dispose();
+      root.add(batch);
+      batches.push(batch);
+    }
+    // The batches hold copies; the source parts keep only their place in the moving trees.
+    const srcGeos = new Set<BufferGeometry>();
+    animRoot.traverse((o) => {
+      if ((o as Mesh).isMesh) srcGeos.add((o as Mesh).geometry);
+    });
+    for (const g of srcGeos) g.dispose();
+  }
+
   // --- craft pass: one instanced mesh per marker kind
   const rng = makeRng(subSeed(seed, 'craft'));
+  let rivets: InstancedMesh | null = null;
+  const rivetBase: Matrix4[] = [];
   if (marks.rivet.length) {
-    const rivets = instances(new IcosahedronGeometry(0.0034, 0), mats.trim, marks.rivet, {
+    rivets = instances(new IcosahedronGeometry(0.0034, 0), mats.trim, marks.rivet, {
       rng,
       scaleJitter: 0.1,
       colorJitter: 0.15,
     });
     rivets.name = 'rivets';
+    for (let i = 0; i < marks.rivet.length; i++) {
+      const m = new Matrix4();
+      rivets.getMatrixAt(i, m);
+      rivetBase.push(m);
+    }
     root.add(rivets);
   }
   let lights: Bulbs | null = null;
@@ -316,19 +549,173 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     if (m) for (const x of Array.isArray(m) ? m : [m]) if (!painted.has(x)) own.add(x);
   });
 
+  // --- time: looping motion on the planet clock, the poke show on its own clock
   const speed = tempoSpeed(recipe.mix.tempo);
-  const animated = movers.length > 0 || steam !== null;
+  const animated = spinners.length > 0 || steam !== null || posed.some((x) => x.node.motion.length > 0);
+  const showLength = recipe.show.length ? Math.max(...recipe.show.map((c) => c.t)) + ACTION_SECONDS : 0;
+  let clock = 0;
+  let showT = -1; // < 0: no show running
+  let hidden = new Set<number>();
+  const pose = restPose();
+  const up = new Vector3();
+  const q = new Quaternion();
+  const e = new Euler();
+  const zero = new Matrix4().makeScale(0, 0, 0);
+  const tmp = new Vector3();
+
+  /** Poses every moving node for the current clocks and pushes the matrices to the batches. */
+  const applyPoses = () => {
+    for (const s of spinners) s.o.rotation[s.axis] = s.base + s.speed * clock;
+    for (const x of posed) {
+      Object.assign(pose, restPose());
+      addMotion(x.node.motion, clock, x.phase, ownSpin.has(x.i), pose);
+      if (showT >= 0) for (const c of x.cues) addAction(c.do, actionU(showT, c.t), pose);
+      up.set(0, 1, 0).applyQuaternion(x.quaternion);
+      x.o.position.copy(x.position).addScaledVector(up, pose.lift * x.scale.y);
+      e.set(pose.tiltX, pose.turn, pose.tiltZ, 'YXZ');
+      x.o.quaternion.copy(x.quaternion).multiply(q.setFromEuler(e));
+      x.o.scale.copy(x.scale).multiplyScalar(pose.scale);
+      x.o.scale.y *= pose.squash;
+    }
+    animRoot.updateMatrixWorld(true);
+    for (const pt of parts) pt.batch.setMatrixAt(pt.id, pt.mesh.matrixWorld);
+    for (const f of follow) {
+      const v = marks[f.kind][f.i]!;
+      v.copy(tmp.copy(f.local).applyMatrix4(f.o.matrixWorld));
+      if (f.kind === 'rivet' && rivets && !hidden.has(owners.rivet[f.i]!))
+        rivets.setMatrixAt(f.i, rivetBase[f.i]!.clone().setPosition(v));
+    }
+    if (rivets && follow.length) rivets.instanceMatrix.needsUpdate = true;
+    if (follow.some((f) => f.kind === 'light')) lights?.refresh(hiddenMarks('light'));
+  };
+
+  const hiddenMarks = (kind: MarkKind) => {
+    const out = new Set<number>();
+    owners[kind].forEach((o, i) => {
+      if (hidden.has(o)) out.add(i);
+    });
+    return out;
+  };
+
+  // Static triangles of hidden nodes are folded to a point (kept positions restore them).
+  const baked: { mesh: Mesh; tag: Float32Array; rest: Float32Array }[] = [];
+  site.traverse((o) => {
+    const m = o as Mesh;
+    const tag = m.isMesh ? m.geometry.getAttribute('tag') : undefined;
+    if (tag) baked.push({ mesh: m, tag: tag.array as Float32Array, rest: new Float32Array(0) });
+  });
+
+  // The first frame already shows moment 0, so a still planet and a seek to 0 look the same.
+  if (posed.length + spinners.length) applyPoses();
+
+  const pickables: Object3D[] = [...baked.map((b) => b.mesh), ...batches];
+  const partOf = new Map(parts.map((p) => [`${p.batch.uuid}:${p.id}`, p.node]));
   let disposed = false;
+  const ghosts = new Set<Object3D>();
+
   return {
     object: root,
     animated,
+    showLength,
+    get showing() {
+      return showT >= 0;
+    },
     update(dt, camera, playing) {
       lights?.update(camera);
-      if (!playing || !animated) return false;
-      const k = dt * speed;
-      for (const m of movers) m.o.rotation[m.axis] += m.speed * k;
-      steam?.update(k);
-      return true;
+      let moved = false;
+      if (playing && animated) {
+        clock += dt * speed;
+        steam?.update(dt * speed);
+        moved = true;
+      }
+      if (showT >= 0) {
+        showT += dt;
+        if (showT > showLength) showT = -1;
+        moved = true;
+      }
+      if (moved && posed.length + spinners.length) applyPoses();
+      return moved;
+    },
+    poke() {
+      if (!showLength) return 0;
+      showT = 0;
+      return showLength;
+    },
+    seek(t) {
+      if (t.clock !== undefined) clock = Math.max(0, t.clock);
+      if (t.show !== undefined) showT = t.show < 0 ? -1 : Math.min(showLength, t.show);
+      applyPoses();
+    },
+    pick(raycaster) {
+      for (const hit of raycaster.intersectObjects(pickables, false)) {
+        let i = -1;
+        if ((hit.object as BatchedMesh).isBatchedMesh)
+          i = partOf.get(`${hit.object.uuid}:${(hit as { batchId?: number }).batchId}`) ?? -1;
+        else if (hit.face)
+          i = ((hit.object as Mesh).geometry.getAttribute('tag')?.getX(hit.face.a) ?? -1) | 0;
+        if (hidden.has(i)) continue;
+        const n = nodes[i];
+        if (n) return { id: n.id, point: hit.point.clone() };
+      }
+      return null;
+    },
+    hide(ids) {
+      const set = new Set<number>();
+      for (const id of ids ?? []) for (const x of subtree(nodes, id)) set.add(indexOf.get(x) ?? -1);
+      // A pipe goes with either of its ends (it is rebuilt where they end up).
+      nodes.forEach((n, i) => {
+        if (n.link && (set.has(indexOf.get(n.link[0])!) || set.has(indexOf.get(n.link[1])!))) set.add(i);
+      });
+      hidden = set;
+      for (const b of baked) {
+        const pos = b.mesh.geometry.getAttribute('position');
+        const arr = pos.array as Float32Array;
+        if (!b.rest.length) b.rest = arr.slice();
+        for (let v = 0; v < b.tag.length; v++) {
+          const off = hidden.has(b.tag[v]!);
+          arr[v * 3] = off ? 0 : b.rest[v * 3]!;
+          arr[v * 3 + 1] = off ? 0 : b.rest[v * 3 + 1]!;
+          arr[v * 3 + 2] = off ? 0 : b.rest[v * 3 + 2]!;
+        }
+        pos.needsUpdate = true;
+      }
+      for (const p of parts) p.batch.setVisibleAt(p.id, !hidden.has(p.node));
+      if (rivets) {
+        const rv = rivets;
+        owners.rivet.forEach((o, i) => {
+          if (hidden.has(o)) rv.setMatrixAt(i, zero);
+          else rv.setMatrixAt(i, rivetBase[i]!.clone().setPosition(marks.rivet[i]!));
+        });
+        rv.instanceMatrix.needsUpdate = true;
+      }
+      lights?.refresh(hiddenMarks('light'));
+      steam?.update(0, hiddenMarks('steam'));
+    },
+    ghost(id) {
+      const n = nodes.find((x) => x.id === id);
+      const obj = n ? buildNode(n, false) : null;
+      if (!n || !obj) return null;
+      // Markers become nothing in a ghost; it shows the shape while dragging.
+      const marksIn: Object3D[] = [];
+      obj.traverse((o) => {
+        if (o.userData.mark) marksIn.push(o);
+      });
+      for (const o of marksIn) o.removeFromParent();
+      obj.name = `ghost:${id}`;
+      ghosts.add(obj);
+      const spec = familySpec(n.family!)!;
+      const fp = spec.footprint(readParams(spec, n.params));
+      return {
+        object: obj,
+        place(at, rot = n.rot, scale = n.scale) {
+          placeOnSurface(obj, at[0], at[1], R, rot, sinkFor(fp * scale, R) - 0.002, scale);
+        },
+        dispose() {
+          obj.traverse((o) => (o as Mesh).geometry?.dispose());
+          obj.removeFromParent();
+          ghosts.delete(obj);
+        },
+      };
     },
     setNight(t) {
       applyNight(root, t);
@@ -336,7 +723,9 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     dispose() {
       if (disposed) return;
       disposed = true;
+      for (const g of ghosts) g.traverse((o) => (o as Mesh).geometry?.dispose());
       root.traverse((o) => (o as Mesh).geometry?.dispose());
+      for (const b of batches) b.dispose();
       for (const m of painted) {
         if (m instanceof MeshStandardMaterial) disposeMaterial(m);
         else m.dispose();
@@ -353,8 +742,30 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       rivets: marks.rivet.length,
       lights: marks.light.length,
       vents: marks.steam.length,
+      moving: posed.length,
       bake: bakeStats,
       ms: now() - t0,
     },
   };
+}
+
+/** Indices of the nodes in an object tree (each node object carries `userData.node`). */
+function treeIds(o: Object3D): number[] {
+  const out: number[] = [];
+  o.traverse((x) => {
+    if (typeof x.userData.node === 'number') out.push(x.userData.node);
+  });
+  return out;
+}
+
+/** The node a part belongs to: the nearest node object above it (-1 for none). */
+function ownerOf(o: Object3D): number {
+  for (let x: Object3D | null = o; x; x = x.parent)
+    if (typeof x.userData.node === 'number') return x.userData.node;
+  return -1;
+}
+
+function isUnder(o: Object3D, top: Object3D): boolean {
+  for (let p: Object3D | null = o; p; p = p.parent) if (p === top) return true;
+  return false;
 }

@@ -37,8 +37,10 @@ export interface FamilyContext {
   rng: Rng;
   /** Hull radius. */
   radius: number;
-  /** The node being built (span families read their end point from it). */
+  /** The node being built. */
   node: PlanetNode;
+  /** For connectors: where the two ends meet the ground, as unit vectors (see `connectorEnds`). */
+  ends?: [Vector3, Vector3];
 }
 
 /** Builds one object from read parameters. Standing families build in local space (y up, front +z). */

@@ -14,8 +14,11 @@ import {
 
 export interface Steam {
   object: InstancedMesh;
-  /** Moves the puffs on by `dt` seconds of steam time. */
-  update(dt: number): void;
+  /**
+   * Moves the puffs on by `dt` seconds of steam time. Vents are read again (move them in
+   * place to follow a moving chimney); vents whose index is in `hidden` puff nothing.
+   */
+  update(dt: number, hidden?: ReadonlySet<number>): void;
 }
 
 export function steamVents(vents: Vector3[], perVent = 4, size = 0.012, rate = 1): Steam {
@@ -41,9 +44,14 @@ export function steamVents(vents: Vector3[], perVent = 4, size = 0.012, rate = 1
   const p = new Vector3();
   const s = new Vector3();
   let t = 0;
+  let off: ReadonlySet<number> = new Set();
   const place = () => {
     vents.forEach((v, vi) => {
       for (let i = 0; i < perVent; i++) {
+        if (off.has(vi)) {
+          mesh.setMatrixAt(vi * perVent + i, m.makeScale(0, 0, 0));
+          continue;
+        }
         const phase = (i / perVent + t * rate * 0.25) % 1;
         const k = size * (0.5 + phase * 1.6) * Math.sin(Math.PI * Math.min(1, phase * 1.15));
         p.copy(v)
@@ -58,8 +66,9 @@ export function steamVents(vents: Vector3[], perVent = 4, size = 0.012, rate = 1
   mesh.computeBoundingSphere();
   return {
     object: mesh,
-    update(dt) {
+    update(dt, hidden) {
       t += dt;
+      if (hidden) off = hidden;
       place();
     },
   };

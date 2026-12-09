@@ -127,7 +127,13 @@ describe('limits', () => {
   });
 
   it('caps nodes and moving nodes', () => {
-    const nodes = Array.from({ length: 500 }, (_, i) => ({ id: `n${i}`, family: 'tree', motion: ['sway'] }));
+    // Spread over the sphere (golden-angle spiral), so the per-cell cap does not cut them first.
+    const nodes = Array.from({ length: 500 }, (_, i) => ({
+      id: `n${i}`,
+      family: 'tree',
+      motion: ['sway'],
+      at: [(i * 0.618034) % 1, Math.acos(1 - (2 * (i + 0.5)) / 500) / Math.PI],
+    }));
     const { recipe } = v({ nodes });
     expect(recipe.nodes).toHaveLength(LIMITS.nodes);
     expect(recipe.nodes.filter((n) => n.motion.length).length).toBe(LIMITS.movingNodes);
@@ -258,5 +264,110 @@ describe('registry', () => {
     register({ motions: ['wobble'] });
     resetRegistry();
     expect(isKnown('motions', 'wobble')).toBe(false);
+  });
+});
+
+describe('validatePlanet: K4 placement rules', () => {
+  const node = (id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    family: 'crate',
+    params: {},
+    at: [0.5, 0.5],
+    rot: 0,
+    scale: 1,
+    colors: {},
+    motion: [],
+    slots: {},
+    ...extra,
+  });
+  const planet = (nodes: unknown[], more: Record<string, unknown> = {}) => ({
+    ...defaultPlanet(3),
+    nodes,
+    ...more,
+  });
+
+  it('keeps at most three objects in one surface cell, first come first kept', () => {
+    const nodes = Array.from({ length: 400 }, (_, i) => node(`n${i + 1}`));
+    const { recipe, warnings } = v(planet(nodes));
+    expect(recipe.nodes.map((n) => n.id)).toEqual(['n1', 'n2', 'n3']);
+    expect(warnings.length).toBeGreaterThan(0);
+  });
+
+  it('slot children and pipes do not count towards the cell cap', () => {
+    const nodes = [
+      node('n1', { slots: { top: ['n4'] } }),
+      node('n2'),
+      node('n3', { family: 'tower', at: [0.5, 0.5] }),
+      node('n4', { at: undefined }),
+      node('n5', { family: 'pipe', at: undefined, link: ['n1', 'n2'] }),
+    ];
+    const { recipe } = v(planet(nodes));
+    expect(recipe.nodes.map((n) => n.id).sort()).toEqual(['n1', 'n2', 'n3', 'n4', 'n5']);
+  });
+
+  it('drops stacks deeper than four levels (with everything above)', () => {
+    const nodes = Array.from({ length: 7 }, (_, i) =>
+      node(
+        `n${i + 1}`,
+        i === 0 ? { slots: { top: ['n2'] } } : { at: undefined, slots: i < 6 ? { top: [`n${i + 2}`] } : {} },
+      ),
+    );
+    const { recipe, warnings } = v(planet(nodes));
+    expect(recipe.nodes.map((n) => n.id)).toEqual(['n1', 'n2', 'n3', 'n4', 'n5']);
+    expect(recipe.nodes.find((n) => n.id === 'n5')!.slots).toEqual({});
+    expect(warnings.length).toBeGreaterThan(0);
+  });
+
+  it('checks connectors: live distinct ends on the surface, one per pair, at most four per end', () => {
+    const ends = Array.from({ length: 6 }, (_, i) =>
+      node(`e${i}`, { family: 'house', at: [0.1 + i * 0.1, 0.5] }),
+    );
+    const pipe = (id: string, link: unknown) => node(id, { family: 'pipe', at: undefined, link });
+    const nodes = [
+      ...ends,
+      pipe('p1', ['e0', 'e1']),
+      pipe('p2', ['e1', 'e0']), // same pair again
+      pipe('p3', ['e0', 'e0']), // to itself
+      pipe('p4', ['e0', 'ghost']), // missing end
+      pipe('p5', ['e0', 'p1']), // to a pipe
+      pipe('p6', ['e0', 'e2']),
+      pipe('p7', ['e0', 'e3']),
+      pipe('p8', ['e0', 'e4']),
+      pipe('p9', ['e0', 'e5']), // fifth at e0
+      pipe('p10', 'e1'), // not a pair
+    ];
+    const { recipe } = v(planet(nodes));
+    const kept = recipe.nodes.filter((n) => n.link).map((n) => n.id);
+    expect(kept).toEqual(['p1', 'p6', 'p7', 'p8']);
+    for (const n of recipe.nodes.filter((x) => x.link)) expect(n.at).toBeUndefined();
+  });
+
+  it('clamps scale to 0.5..2 and keeps the kept flag only when true', () => {
+    const { recipe } = v(
+      planet([
+        node('n1', { scale: 9, kept: true }),
+        node('n2', { at: [0.2, 0.5], scale: 0.01, kept: 'yes' }),
+      ]),
+    );
+    expect(recipe.nodes.map((n) => n.scale)).toEqual([LIMITS.scaleMax, LIMITS.scaleMin]);
+    expect(recipe.nodes[0]!.kept).toBe(true);
+    expect('kept' in recipe.nodes[1]!).toBe(false);
+  });
+
+  it('moving objects and show cues share one limit of 60 animated objects', () => {
+    const nodes = Array.from({ length: 80 }, (_, i) =>
+      node(`n${i + 1}`, {
+        at: [(i * 0.618034) % 1, 0.1 + ((i * 0.381966) % 1) * 0.8],
+        motion: i < 50 ? ['bob'] : [],
+      }),
+    );
+    const show = Array.from({ length: 30 }, (_, i) => ({ t: i * 0.3, node: `n${51 + i}`, do: 'jump' }));
+    const { recipe } = v(planet(nodes, { show }));
+    const animated = new Set([
+      ...recipe.nodes.filter((n) => n.motion.length).map((n) => n.id),
+      ...recipe.show.map((c) => c.node),
+    ]);
+    expect(animated.size).toBe(LIMITS.movingNodes);
+    expect(recipe.show).toHaveLength(10);
   });
 });

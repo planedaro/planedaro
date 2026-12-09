@@ -9,3 +9,4 @@ export * from './families';
 export * from './topics';
 export * from './mix';
 export * from './fingerprint';
+export * from './show';

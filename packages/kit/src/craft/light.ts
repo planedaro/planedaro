@@ -79,6 +79,11 @@ export interface Bulbs {
   object: Object3D;
   /** Turns the halos to face the camera; call once per frame (cheap). */
   update(camera: Camera): void;
+  /**
+   * Re-reads the points (after moving them in place) and hides the bulbs whose index is in
+   * `hidden`. Halos follow on the next `update`.
+   */
+  refresh(hidden?: ReadonlySet<number>): void;
 }
 
 /** Glowing bulbs with soft halos at the given local positions. */
@@ -109,14 +114,23 @@ export function bulbs(points: Vector3[], color: ColorRepresentation, size = 0.00
   const q = new Quaternion();
   const parentQ = new Quaternion();
   const one = new Vector3(1, 1, 1);
+  const none = new Vector3(0, 0, 0);
+  let off: ReadonlySet<number> = new Set();
   return {
     object: root,
     update(camera) {
       // Halo quads face the camera: undo the parent's world rotation, then apply the camera's.
       root.getWorldQuaternion(parentQ).invert();
       q.copy(parentQ).multiply(camera.quaternion);
-      points.forEach((p, i) => halo.setMatrixAt(i, m.compose(p, q, one)));
+      points.forEach((p, i) => halo.setMatrixAt(i, m.compose(p, q, off.has(i) ? none : one)));
       halo.instanceMatrix.needsUpdate = true;
+    },
+    refresh(hidden = new Set()) {
+      off = hidden;
+      const still = new Quaternion();
+      points.forEach((p, i) => bulb.setMatrixAt(i, m.compose(p, still, hidden.has(i) ? none : one)));
+      bulb.instanceMatrix.needsUpdate = true;
+      bulb.computeBoundingSphere();
     },
   };
 }

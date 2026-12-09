@@ -89,6 +89,7 @@ export interface PlanetNode {
   at?: [number, number];
   /** Rotation around the surface normal, in turns 0..1. */
   rot: number;
+  /** Size factor, `LIMITS.scaleMin`..`LIMITS.scaleMax`. */
   scale: number;
   /** Named colour slots, e.g. { main: "#B5673A", trim: "#C9A24E" }. */
   colors: Record<string, Hex>;
@@ -96,6 +97,16 @@ export interface PlanetNode {
   motion: string[];
   /** Child nodes placed in this node's slots, e.g. { top: ["n4", "n5"] }. */
   slots: Record<string, string[]>;
+  /**
+   * Set when the user changed this node by hand. "Mix again" keeps such nodes exactly as they
+   * are and places the new ones around them.
+   */
+  kept?: boolean;
+  /**
+   * For connectors (pipes): the ids of the two nodes this one joins. A connector has no `at`;
+   * its path is worked out from its two ends, so it follows them when they move.
+   */
+  link?: [string, string];
 }
 
 export interface Sketch {
@@ -159,6 +170,15 @@ export const LIMITS = {
   pointsPerSketch: 2000,
   showCues: 32,
   showSeconds: 12,
+  /** Size factor range of a node. */
+  scaleMin: 0.5,
+  scaleMax: 2,
+  /** Objects standing in one surface cell (see `core/cells.ts`); slot children and connectors do not count. */
+  cellCap: 3,
+  /** Levels of slots: a table holding a crate holding a pot is depth 2 (the table is 0). */
+  stackDepth: 4,
+  /** Connectors that may end at one node. */
+  linksPerNode: 4,
 } as const;
 
 /** The recipe a brand-new, unmixed planet starts from. */

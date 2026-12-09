@@ -146,6 +146,7 @@ export const en: Locale = {
       birdhouse: 'Birdhouse',
       lantern: 'Lantern',
       clock: 'Clock',
+      crate: 'Crate',
     },
     conversions: { extrude: 'Extrude', lathe: 'Lathe', inflate: 'Inflate', paper: 'Paper cut-out' },
     motions: {

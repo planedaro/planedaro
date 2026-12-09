@@ -3,7 +3,7 @@
  * hundreds of parts costs a handful of draw calls. Moving parts and instanced repeats are
  * left alone (mark moving parts with `userData.moving = true`).
  */
-import { BufferGeometry, Matrix4, Mesh, Object3D, type Material } from 'three';
+import { BufferAttribute, BufferGeometry, Matrix4, Mesh, Object3D, type Material } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export interface BakeStats {
@@ -19,7 +19,15 @@ function normalise(g: BufferGeometry, names: string[]): BufferGeometry {
   return out;
 }
 
-export function bake(root: Object3D): BakeStats {
+export interface BakeOptions {
+  /**
+   * A number to remember per mesh (e.g. which object it belongs to). It is written into a
+   * `tag` vertex attribute, so after merging a hit triangle still tells where it came from.
+   */
+  tag?: (mesh: Mesh) => number;
+}
+
+export function bake(root: Object3D, opts: BakeOptions = {}): BakeStats {
   root.updateMatrixWorld(true);
   const inv = new Matrix4().copy(root.matrixWorld).invert();
   const byMat = new Map<Material, { geos: BufferGeometry[]; meshes: Mesh[] }>();
@@ -30,6 +38,10 @@ export function bake(root: Object3D): BakeStats {
     if (o.userData.moving || Array.isArray(o.material) || isUnderMoving(o, root)) return;
     const mat = o.material as Material;
     const g = o.geometry.clone().applyMatrix4(new Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    if (opts.tag) {
+      const n = g.getAttribute('position').count;
+      g.setAttribute('tag', new BufferAttribute(new Float32Array(n).fill(opts.tag(o)), 1));
+    }
     const entry = byMat.get(mat) ?? { geos: [], meshes: [] };
     entry.geos.push(g);
     entry.meshes.push(o);
@@ -37,8 +49,11 @@ export function bake(root: Object3D): BakeStats {
   });
   let merged = 0;
   for (const [mat, { geos, meshes }] of byMat) {
-    if (meshes.length < 2) continue;
-    const names = ['position', 'normal', 'uv', 'color'].filter((n) => geos.every((g) => g.getAttribute(n)));
+    // A lone mesh is merged too when tagging, so every static triangle carries its tag.
+    if (meshes.length < 2 && !opts.tag) continue;
+    const names = ['position', 'normal', 'uv', 'color', 'tag'].filter((n) =>
+      geos.every((g) => g.getAttribute(n)),
+    );
     const geo = mergeGeometries(
       geos.map((g) => normalise(g, names)),
       false,
