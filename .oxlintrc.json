@@ -1,0 +1,34 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "import"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "ignorePatterns": ["**/dist/**", "**/node_modules/**", "docs/plan/**", "brand/**", "**/test-results/**"],
+  "rules": {
+    "no-restricted-properties": [
+      "error",
+      {
+        "object": "Math",
+        "property": "random",
+        "message": "Use the seeded RNG from @planedaro/kit/core."
+      },
+      {
+        "property": "innerHTML",
+        "message": "Use textContent; never inject HTML."
+      },
+      {
+        "property": "outerHTML",
+        "message": "Use textContent; never inject HTML."
+      }
+    ],
+    "no-eval": "error",
+    "no-new-func": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-unsafe-type-assertion": "off",
+    "typescript/no-unsafe-class-instance-assignment": "off",
+    "unicorn/require-post-message-target-origin": "off"
+  }
+}

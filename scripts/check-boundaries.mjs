@@ -1,0 +1,60 @@
+// Enforces the package boundaries described in packages/kit/src/README.md.
+//  - packages/kit never imports from apps/ (the library must stay independent of its users)
+//  - three.js-free entries (core, mixer, card, locales) never import three
+import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
+import { join, resolve, sep, relative } from 'node:path';
+
+const root = resolve('.');
+const kitSrc = resolve('packages/kit/src');
+const threeFree = ['core', 'mixer', 'card', 'locales'];
+const problems = [];
+
+function walk(dir, fn) {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) walk(p, fn);
+    else if (/\.(ts|mts|js|mjs)$/.test(name)) fn(p);
+  }
+}
+
+const importRe = /(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
+
+walk(kitSrc, (file) => {
+  const src = readFileSync(file, 'utf8');
+  const area = relative(kitSrc, file).split(sep)[0];
+  for (const m of src.matchAll(importRe)) {
+    const spec = m[1] ?? m[2];
+    if (spec.startsWith('.')) {
+      const target = resolve(join(file, '..'), spec);
+      if (!(target + sep).startsWith(kitSrc + sep))
+        problems.push(`${relative(root, file)}: "${spec}" leaves packages/kit/src`);
+    }
+    if (/(^|\/)apps\//.test(spec) || spec.startsWith('@planedaro/lab') || spec.startsWith('@planedaro/web')) {
+      problems.push(`${relative(root, file)}: "${spec}" imports an app`);
+    }
+    if (threeFree.includes(area) && /^three(\/|$)/.test(spec)) {
+      problems.push(`${relative(root, file)}: "${spec}" — ${area}/ must not import three`);
+    }
+  }
+});
+
+// Apps may only use the public entry points of the kit.
+for (const app of existsSync('apps') ? readdirSync('apps') : []) {
+  const dir = resolve('apps', app, 'src');
+  if (!existsSync(dir)) continue;
+  walk(dir, (file) => {
+    const src = readFileSync(file, 'utf8');
+    for (const m of src.matchAll(importRe)) {
+      const spec = m[1] ?? m[2];
+      if (/packages\/kit\//.test(spec) || /^@planedaro\/kit\/(src|dist)\//.test(spec)) {
+        problems.push(`${relative(root, file)}: "${spec}" reaches into the kit; use @planedaro/kit/<entry>`);
+      }
+    }
+  });
+}
+
+if (problems.length) {
+  console.error('Boundary check failed:\n  ' + problems.join('\n  '));
+  process.exit(1);
+}
+console.log('Boundary check passed.');
