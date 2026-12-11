@@ -8,31 +8,15 @@
  *  - metal   metalness 0..1
  *  - glow    emissive colour (black = none)
  *
- * Works with OffscreenCanvas (also in a Web Worker) or a DOM canvas. No three.js.
+ * Pure JavaScript (K6): shapes are rasterised by `raster.ts` into plain RGBA byte arrays, not
+ * by a browser canvas. The same request therefore gives the same bytes in every browser, on
+ * every GPU, in a Web Worker and in Node (tested with texture hashes). No three.js, no DOM.
  */
-import { css, type Rgb } from './color';
+import { type Rgb, parseHex } from './color';
 import { fbm, makeNoise3, type Noise3 } from '../core/noise';
 import { makeRng, type Rng } from '../core/rng';
-
-type Ctx = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
-type AnyCanvas = OffscreenCanvas | HTMLCanvasElement;
-
-export function makeCanvas(w: number, h: number): AnyCanvas {
-  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
-  if (typeof document !== 'undefined') {
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    return c;
-  }
-  throw new Error('planedaro: no canvas available (needs OffscreenCanvas or a DOM)');
-}
-
-function context(c: AnyCanvas): Ctx {
-  const ctx = c.getContext('2d', { willReadFrequently: true });
-  if (!ctx) throw new Error('planedaro: 2d context unavailable');
-  return ctx;
-}
+import { dcos, dhypot, dsin } from '../core/dmath';
+import { Path, fillCoverage, strokeCoverage, type Coverage } from './raster';
 
 /** What one paint operation writes. Missing channels are left alone. */
 export interface Ink {
@@ -54,7 +38,8 @@ export interface Ink {
   ga?: number;
 }
 
-export type ShapeFn = (ctx: Ctx) => void;
+/** Draws a shape into a path (the canvas-like subset in `raster.ts`). */
+export type ShapeFn = (path: Path) => void;
 
 export interface PaintedMaps {
   width: number;
@@ -67,6 +52,47 @@ export interface PaintedMaps {
   emissive: Uint8ClampedArray | null;
 }
 
+type Channel = Uint8ClampedArray;
+
+const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+/** Colours are quantised to whole bytes first, as the canvas version did with CSS colours. */
+const byte = (x: number) => Math.round(clamp01(x) * 255);
+const rgbBytes = (c: Rgb | string): [number, number, number] => {
+  const [r, g, b] = typeof c === 'string' ? parseHex(c) : c;
+  return [byte(r), byte(g), byte(b)];
+};
+
+const grey = (x: number): [number, number, number] => [byte(x), byte(x), byte(x)];
+
+function channel(w: number, h: number, v: [number, number, number]): Channel {
+  const d = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < d.length; i += 4) {
+    d[i] = v[0];
+    d[i + 1] = v[1];
+    d[i + 2] = v[2];
+    d[i + 3] = 255;
+  }
+  return d;
+}
+
+/** source-over: dst += (src - dst) · alpha · coverage, rounded to bytes by the array. */
+function blend(d: Channel, cov: Coverage, W: number, v: [number, number, number], alpha: number): void {
+  const { x0, y0, w, h, a } = cov;
+  for (let y = 0; y < h; y++) {
+    const row = (y0 + y) * W + x0;
+    for (let x = 0; x < w; x++) {
+      let k = a[y * w + x]!;
+      if (k <= 0) continue;
+      if (k > 1) k = 1;
+      k *= alpha;
+      const i = (row + x) * 4;
+      d[i] = d[i]! + (v[0] - d[i]!) * k;
+      d[i + 1] = d[i + 1]! + (v[1] - d[i + 1]!) * k;
+      d[i + 2] = d[i + 2]! + (v[2] - d[i + 2]!) * k;
+    }
+  }
+}
+
 export class Surface {
   readonly w: number;
   readonly h: number;
@@ -76,7 +102,7 @@ export class Surface {
   readonly noise: Noise3;
   /** Scale factor: 1 at 1024 px wide. Painters size their details with it. */
   readonly k: number;
-  private readonly ctx: { c: Ctx; h: Ctx; r: Ctx; m: Ctx; g: Ctx };
+  private readonly ch: { c: Channel; h: Channel; r: Channel; m: Channel; g: Channel };
   private glowUsed = false;
 
   constructor(
@@ -91,65 +117,55 @@ export class Surface {
     this.rng = makeRng(seed);
     this.noise = makeNoise3(seed ^ 0x5bd1e995);
     this.k = w / 1024;
-    this.ctx = {
-      c: context(makeCanvas(w, h)),
-      h: context(makeCanvas(w, h)),
-      r: context(makeCanvas(w, h)),
-      m: context(makeCanvas(w, h)),
-      g: context(makeCanvas(w, h)),
+    this.ch = {
+      c: channel(w, h, [128, 128, 128]),
+      h: channel(w, h, grey(0.5)),
+      r: channel(w, h, grey(opts.rough ?? 0.8)),
+      m: channel(w, h, grey(opts.metal ?? 0)),
+      g: channel(w, h, [0, 0, 0]),
     };
-    const fill = (ctx: Ctx, style: string) => {
-      ctx.fillStyle = style;
-      ctx.fillRect(0, 0, w, h);
-    };
-    fill(this.ctx.c, '#808080');
-    fill(this.ctx.h, css([0.5, 0.5, 0.5]));
-    fill(this.ctx.r, css([opts.rough ?? 0.8, opts.rough ?? 0.8, opts.rough ?? 0.8]));
-    fill(this.ctx.m, css([opts.metal ?? 0, opts.metal ?? 0, opts.metal ?? 0]));
-    fill(this.ctx.g, '#000000');
   }
 
   /**
-   * Paints a shape into every channel the ink names. `minX`/`maxX` (optional) bound the
-   * shape horizontally, so the wrap copies are only drawn when the shape crosses an edge.
+   * Paints a shape into every channel the ink names. The shape is recorded once, then
+   * rasterised; with `wrapX` it is drawn again one width to the left or right when it crosses
+   * an edge, so textures wrap around a sphere without a seam. (`minX`/`maxX` are kept for
+   * compatibility; the recorded path knows its own extent.)
    */
   paint(
     shape: ShapeFn,
     ink: Ink,
     mode: 'fill' | 'stroke' = 'fill',
     lineWidth = 1,
-    minX = -Infinity,
-    maxX = Infinity,
+    _minX = -Infinity,
+    _maxX = Infinity,
   ): void {
-    const jobs: [Ctx, string, number][] = [];
-    if (ink.c !== undefined) jobs.push([this.ctx.c, css(ink.c), ink.a ?? 1]);
-    if (ink.h !== undefined) jobs.push([this.ctx.h, css([ink.h, ink.h, ink.h]), ink.ha ?? 1]);
-    if (ink.r !== undefined) jobs.push([this.ctx.r, css([ink.r, ink.r, ink.r]), 1]);
-    if (ink.m !== undefined) jobs.push([this.ctx.m, css([ink.m, ink.m, ink.m]), 1]);
+    const path = new Path();
+    shape(path);
+    const b = path.bounds();
+    if (!b) return;
+    const pad = mode === 'stroke' ? lineWidth / 2 + 1 : 0;
+    const offsets = !this.wrapX
+      ? [0]
+      : [0, ...(b[2] + pad > this.w ? [-this.w] : []), ...(b[0] - pad < 0 ? [this.w] : [])];
+    const jobs: [Channel, [number, number, number], number][] = [];
+    if (ink.c !== undefined) jobs.push([this.ch.c, rgbBytes(ink.c), clamp01(ink.a ?? 1)]);
+    if (ink.h !== undefined)
+      jobs.push([this.ch.h, [byte(ink.h), byte(ink.h), byte(ink.h)], clamp01(ink.ha ?? 1)]);
+    if (ink.r !== undefined) jobs.push([this.ch.r, [byte(ink.r), byte(ink.r), byte(ink.r)], 1]);
+    if (ink.m !== undefined) jobs.push([this.ch.m, [byte(ink.m), byte(ink.m), byte(ink.m)], 1]);
     if (ink.g !== undefined) {
-      jobs.push([this.ctx.g, css(ink.g), ink.ga ?? 1]);
+      jobs.push([this.ch.g, rgbBytes(ink.g), clamp01(ink.ga ?? 1)]);
       this.glowUsed = true;
     }
-    for (const [ctx, style, alpha] of jobs) {
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = style;
-      ctx.strokeStyle = style;
-      ctx.lineWidth = lineWidth;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      const offsets = !this.wrapX
-        ? [0]
-        : [0, ...(maxX > this.w ? [-this.w] : []), ...(minX < 0 ? [this.w] : [])];
-      for (const ox of offsets) {
-        ctx.save();
-        ctx.translate(ox, 0);
-        ctx.beginPath();
-        shape(ctx);
-        if (mode === 'fill') ctx.fill();
-        else ctx.stroke();
-        ctx.restore();
-      }
-      ctx.globalAlpha = 1;
+    if (!jobs.length) return;
+    for (const ox of offsets) {
+      const cov =
+        mode === 'fill'
+          ? fillCoverage(path, ox, this.w, this.h)
+          : strokeCoverage(path, ox, lineWidth, this.w, this.h);
+      if (!cov) continue;
+      for (const [d, v, alpha] of jobs) blend(d, cov, this.w, v, alpha);
     }
   }
 
@@ -219,7 +235,7 @@ export class Surface {
     const pts: number[] = [];
     const nx = -(y1 - y0);
     const ny = x1 - x0;
-    const len = Math.hypot(nx, ny) || 1;
+    const len = dhypot(nx, ny) || 1;
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
       const o = i === 0 || i === steps ? 0 : (this.rng.next() - 0.5) * 2 * amp;
@@ -232,7 +248,7 @@ export class Surface {
   fbmAt(x: number, y: number, scale: number, octaves = 4, salt = 0): number {
     const a = (x / this.w) * Math.PI * 2;
     const R = scale / (Math.PI * 2);
-    return fbm(this.noise, Math.cos(a) * R + salt, (y / this.w) * scale, Math.sin(a) * R - salt, octaves);
+    return fbm(this.noise, dcos(a) * R + salt, (y / this.w) * scale, dsin(a) * R - salt, octaves);
   }
 
   private fields = new Map<string, { gw: number; gh: number; grid: Float32Array }>();
@@ -281,16 +297,8 @@ export class Surface {
     step = 1,
   ): void {
     const { w, h } = this;
-    const ic = this.ctx.c.getImageData(0, 0, w, h);
-    const ih = this.ctx.h.getImageData(0, 0, w, h);
-    const ir = this.ctx.r.getImageData(0, 0, w, h);
-    const im = this.ctx.m.getImageData(0, 0, w, h);
-    const ch = { c: ic.data, h: ih.data, r: ir.data, m: im.data };
+    const ch = { c: this.ch.c, h: this.ch.h, r: this.ch.r, m: this.ch.m };
     for (let y = 0; y < h; y += step) for (let x = 0; x < w; x += step) fn(x, y, (y * w + x) * 4, ch);
-    this.ctx.c.putImageData(ic, 0, 0);
-    this.ctx.h.putImageData(ih, 0, 0);
-    this.ctx.r.putImageData(ir, 0, 0);
-    this.ctx.m.putImageData(im, 0, 0);
   }
 
   /**
@@ -349,9 +357,8 @@ export class Surface {
    */
   glowFrom(fn: (r: number, g: number, b: number) => number, color: Rgb): void {
     const { w, h } = this;
-    const c = this.ctx.c.getImageData(0, 0, w, h).data;
-    const g = this.ctx.g.getImageData(0, 0, w, h);
-    const d = g.data;
+    const c = this.ch.c;
+    const d = this.ch.g;
     for (let i = 0; i < w * h * 4; i += 4) {
       const k = fn(c[i]!, c[i + 1]!, c[i + 2]!);
       if (k <= 0) continue;
@@ -359,7 +366,6 @@ export class Surface {
       d[i + 1] = Math.max(d[i + 1]!, color[1] * 255 * k);
       d[i + 2] = Math.max(d[i + 2]!, color[2] * 255 * k);
     }
-    this.ctx.g.putImageData(g, 0, 0);
     this.glowUsed = true;
   }
 
@@ -369,7 +375,7 @@ export class Surface {
    */
   finish(normalStrength = 2, bevel = 2): PaintedMaps {
     const { w, h } = this;
-    const hd = this.ctx.h.getImageData(0, 0, w, h).data;
+    const hd = this.ch.h;
     let height: Float32Array = new Float32Array(w * h);
     for (let i = 0; i < w * h; i++) height[i] = hd[i * 4]! / 255;
     // No forced minimum: on a small texture a 1 px blur would already wipe out fine detail
@@ -387,7 +393,7 @@ export class Surface {
         const xp = x < w - 1 ? x + 1 : this.wrapX ? 0 : w - 1;
         const dx = (height[y * w + xp]! - height[y * w + xm]!) * s;
         const dy = (height[yp * w + x]! - height[ym * w + x]!) * s;
-        const len = Math.hypot(dx, dy, 1);
+        const len = dhypot(dx, dy, 1);
         const o = (y * w + x) * 4;
         // Tangent-space normal, OpenGL convention (green up), as three.js and glTF expect.
         normal[o] = (-dx / len) * 127.5 + 127.5;
@@ -397,8 +403,8 @@ export class Surface {
       }
     }
 
-    const rd = this.ctx.r.getImageData(0, 0, w, h).data;
-    const md = this.ctx.m.getImageData(0, 0, w, h).data;
+    const rd = this.ch.r;
+    const md = this.ch.m;
     const orm = new Uint8ClampedArray(w * h * 4);
     for (let i = 0; i < w * h; i++) {
       orm[i * 4] = 255;
@@ -409,10 +415,10 @@ export class Surface {
     return {
       width: w,
       height: h,
-      color: this.ctx.c.getImageData(0, 0, w, h).data,
+      color: this.ch.c,
       normal,
       orm,
-      emissive: this.glowUsed ? this.ctx.g.getImageData(0, 0, w, h).data : null,
+      emissive: this.glowUsed ? this.ch.g : null,
     };
   }
 }

@@ -5,8 +5,11 @@
  *
  * Painters are registered by material id. Add your own with `registerPainter()`.
  */
+import { dcos, dsin } from '../core/dmath';
 import { jitter, mix, shift, type Rgb, type Tones } from './color';
 import type { ShapeFn, Surface } from './surface';
+
+const sq = (x: number) => x * x;
 
 export interface PaintOptions {
   /** Wear, grime and patina, 0..1. */
@@ -92,7 +95,7 @@ function scratches(s: Surface, n: number, color: Rgb, alpha: number, maxLen: num
     const y = s.rng.next() * s.h;
     const a = s.rng.next() * Math.PI;
     const l = maxLen * (0.2 + s.rng.next() * 0.8);
-    s.line([x, y, x + Math.cos(a) * l, y + Math.sin(a) * l], 0.8 * s.k + 0.4, {
+    s.line([x, y, x + dcos(a) * l, y + dsin(a) * l], 0.8 * s.k + 0.4, {
       c: color,
       a: alpha,
       h: 0.46,
@@ -110,7 +113,7 @@ function scatter(s: Surface, n: number, minDist: number): [number, number][] {
     const ok = pts.every(([px, py]) => {
       let dx = Math.abs(px - x);
       if (s.wrapX) dx = Math.min(dx, s.w - dx);
-      return dx * dx + (py - y) ** 2 >= minDist * minDist;
+      return dx * dx + (py - y) * (py - y) >= minDist * minDist;
     });
     if (ok) pts.push([x, y]);
   }
@@ -153,7 +156,7 @@ function voronoi(
         }
         for (const k of buckets[yy * gw + xx]!) {
           const [sx, sy] = seeds[k]!;
-          const d = (sx + shiftX - x) ** 2 + (sy - y) ** 2;
+          const d = (sx + shiftX - x) * (sx + shiftX - x) + (sy - y) * (sy - y);
           if (d < d1) {
             d2 = d1;
             d1 = d;
@@ -329,12 +332,12 @@ const rock: Painter = (s, t, { wear }) => {
   // strata bands
   s.pixels((x, y, i, ch) => {
     const n = s.noiseAt(x, y, 3, 3, 9.1);
-    const band = Math.sin((y / s.h) * Math.PI * 18 + n * 6) * 0.5 + 0.5;
+    const band = dsin((y / s.h) * Math.PI * 18 + n * 6) * 0.5 + 0.5;
     setC(ch, i, band > 0.7 ? t.light : t.shade, 0.12 * Math.abs(band - 0.5) * 2);
   });
   // craters
   for (const [x, y] of scatter(s, Math.round(26 * s.k + 6), 60 * s.k)) {
-    const r = (6 + s.rng.next() ** 2 * 34) * s.k;
+    const r = (6 + sq(s.rng.next()) * 34) * s.k;
     s.circle(x, y, r * 1.25, { c: t.light, a: 0.25, h: 0.62, ha: 0.7 });
     s.circle(x, y, r, { c: t.shade, a: 0.55, h: 0.3 });
     s.circle(x + r * 0.2, y + r * 0.2, r * 0.7, { c: t.deep, a: 0.2, h: 0.28 });
@@ -345,7 +348,7 @@ const rock: Painter = (s, t, { wear }) => {
     const y = s.rng.next() * s.h;
     const a = s.rng.next() * Math.PI * 2;
     const l = (40 + s.rng.next() * 120) * s.k;
-    s.line(s.wobble(x, y, x + Math.cos(a) * l, y + Math.sin(a) * l, 10, 8 * s.k), 1.4 * s.k + 0.4, {
+    s.line(s.wobble(x, y, x + dcos(a) * l, y + dsin(a) * l, 10, 8 * s.k), 1.4 * s.k + 0.4, {
       c: t.deep,
       a: 0.7,
       h: 0.3,
@@ -390,7 +393,7 @@ const paper: Painter = (s, t, { wear }) => {
         const jy = (s.rng.next() - 0.5) * 5 * s.k;
         const px = ax + (bx - ax) * tt + jx;
         const py = ay + (by - ay) * tt + jy;
-        pts.push(x + px * Math.cos(a) - py * Math.sin(a), y + px * Math.sin(a) + py * Math.cos(a));
+        pts.push(x + px * dcos(a) - py * dsin(a), y + px * dsin(a) + py * dcos(a));
       }
     }
     const tone = jitter(s.rng.pick(swatches), 0.08, s.rng.next(), s.rng.next());
@@ -435,7 +438,7 @@ const inkPaper: Painter = (s, t, { wear }) => {
     const y = s.rng.next() * s.h;
     const a = (s.rng.next() - 0.5) * 1.2;
     const l = (6 + s.rng.next() * 14) * s.k + 2;
-    s.line([x, y, x + Math.cos(a) * l, y + Math.sin(a) * l], 0.8 * s.k + 0.5, {
+    s.line([x, y, x + dcos(a) * l, y + dsin(a) * l], 0.8 * s.k + 0.5, {
       c: shift(cream, s.rng.next() > 0.5 ? 0.03 : -0.03),
       a: 0.25,
       h: s.rng.next() > 0.5 ? 0.6 : 0.4,
@@ -463,7 +466,7 @@ const inkPaper: Painter = (s, t, { wear }) => {
     for (let l = -r; l < r; l += 4 * s.k + 1) {
       const len = Math.sqrt(Math.max(0, r * r - l * l));
       s.line(
-        [x + l - len * Math.cos(a) * 0.3, y - len * 0.6, x + l + len * Math.cos(a) * 0.3, y + len * 0.6],
+        [x + l - len * dcos(a) * 0.3, y - len * 0.6, x + l + len * dcos(a) * 0.3, y + len * 0.6],
         1 * s.k + 0.3,
         {
           c: ink,
@@ -523,7 +526,7 @@ const sand: Painter = (s, t, { wear }) => {
   s.rect(0, 0, s.w, s.h, { c: t.base, h: 0.5, r: 0.95 });
   s.pixels((x, y, i, ch) => {
     const n = s.noiseAt(x, y, 3, 3, 1.7);
-    const ripple = Math.sin((y / s.w) * 150 + n * 14 + s.noiseAt(x, y, 10, 2) * 2);
+    const ripple = dsin((y / s.w) * 150 + n * 14 + s.noiseAt(x, y, 10, 2) * 2);
     const r = ripple * 0.5 + 0.5;
     setH(ch, i, 0.42 + r * 0.16);
     setC(ch, i, r > 0.5 ? t.light : t.shade, Math.abs(r - 0.5) * 0.35);
@@ -650,7 +653,7 @@ const knit: Painter = (s, t, { wear }) => {
     const y = s.rng.next() * s.h;
     const a = s.rng.next() * Math.PI * 2;
     const l = (2 + s.rng.next() * 5) * s.k;
-    s.line([x, y, x + Math.cos(a) * l, y + Math.sin(a) * l], 0.5 * s.k + 0.2, { c: t.light, a: 0.25 });
+    s.line([x, y, x + dcos(a) * l, y + dsin(a) * l], 0.5 * s.k + 0.2, { c: t.light, a: 0.25 });
   }
   s.mottle(6, 0.08, 0.02);
   grimeWash(s, t, wear * 0.3);

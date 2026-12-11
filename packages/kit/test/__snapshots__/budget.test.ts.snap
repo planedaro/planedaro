@@ -1,0 +1,26 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`golden planets > build inside the budget, with every object built 1`] = `
+[
+  "Buhar Dairesi: 94186 tris, 29 draws",
+  "Golden 02: 91852 tris, 29 draws",
+  "Golden 03: 106096 tris, 28 draws",
+  "Golden 04: 92486 tris, 29 draws",
+  "Golden 05: 83650 tris, 29 draws",
+  "Golden 06: 91676 tris, 29 draws",
+  "Golden 07: 89196 tris, 29 draws",
+  "Golden 08: 94888 tris, 29 draws",
+  "Golden 09: 99252 tris, 29 draws",
+  "Golden 10: 90592 tris, 29 draws",
+  "Golden 11: 97432 tris, 28 draws",
+  "Golden 12: 87904 tris, 29 draws",
+  "Golden 13: 99550 tris, 29 draws",
+  "Golden 14: 88914 tris, 29 draws",
+  "Golden 15: 90080 tris, 27 draws",
+  "Golden 16: 85094 tris, 29 draws",
+  "Golden 17: 82170 tris, 28 draws",
+  "Golden 18: 93510 tris, 28 draws",
+  "Golden 19: 88954 tris, 29 draws",
+  "Golden 20: 106608 tris, 29 draws",
+]
+`;

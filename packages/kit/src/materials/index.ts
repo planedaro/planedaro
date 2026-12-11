@@ -9,3 +9,5 @@ export * from './painters';
 export * from './paint';
 export * from './client';
 export * from './material';
+export * from './raster';
+export * from './fingerprint';

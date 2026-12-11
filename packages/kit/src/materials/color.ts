@@ -4,9 +4,12 @@
  * looks flat.
  */
 
+import { dcbrt, dcos, dhypot, datan2, dpow, dsin } from '../core/dmath';
+
 export type Rgb = [number, number, number];
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+const cube = (x: number) => x * x * x;
 
 /** "#rrggbb" or "#rgb" → [r, g, b] in 0..1. Invalid input gives mid grey. */
 export function parseHex(hex: string): Rgb {
@@ -34,15 +37,15 @@ export function css(c: Rgb | string, alpha = 1): string {
   return alpha >= 1 ? `rgb(${v(r)},${v(g)},${v(b)})` : `rgba(${v(r)},${v(g)},${v(b)},${clamp01(alpha)})`;
 }
 
-const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-const toSrgb = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : dpow((c + 0.055) / 1.055, 2.4));
+const toSrgb = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * dpow(c, 1 / 2.4) - 0.055);
 
 /** sRGB → OKLab [L, a, b]. */
 export function toOklab(rgb: Rgb): Rgb {
   const [r, g, b] = rgb.map(toLinear) as Rgb;
-  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const l = dcbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = dcbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = dcbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
   return [
     0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
     1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
@@ -52,9 +55,9 @@ export function toOklab(rgb: Rgb): Rgb {
 
 /** OKLab → sRGB (clamped). */
 export function fromOklab([L, A, B]: Rgb): Rgb {
-  const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
-  const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
-  const s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+  const l = cube(L + 0.3963377774 * A + 0.2158037573 * B);
+  const m = cube(L - 0.1055613458 * A - 0.0638541728 * B);
+  const s = cube(L - 0.0894841775 * A - 1.291485548 * B);
   return [
     4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
     -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
@@ -65,9 +68,9 @@ export function fromOklab([L, A, B]: Rgb): Rgb {
 /** Changes lightness, chroma and hue (radians) in OKLCH. */
 export function shift(c: Rgb, dL: number, chroma = 1, dHue = 0): Rgb {
   const [L, A, B] = toOklab(c);
-  const C = Math.hypot(A, B) * chroma;
-  const h = Math.atan2(B, A) + dHue;
-  return fromOklab([Math.min(0.98, Math.max(0.03, L + dL)), C * Math.cos(h), C * Math.sin(h)]);
+  const C = dhypot(A, B) * chroma;
+  const h = datan2(B, A) + dHue;
+  return fromOklab([Math.min(0.98, Math.max(0.03, L + dL)), C * dcos(h), C * dsin(h)]);
 }
 
 /** Mixes two colours in OKLab, t = 0 → a, t = 1 → b. */

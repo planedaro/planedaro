@@ -12,6 +12,7 @@ export default defineConfig({
         craft: 'craft.html',
         mixer: 'mixer.html',
         fingerprint: 'fingerprint.html',
+        golden: 'golden.html',
       },
     },
   },

@@ -29,3 +29,27 @@ jobs:
       - run: pnpm e2e
         env:
           PLANEDARO_ALL_BROWSERS: '1'
+
+  visual:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm --filter @planedaro/lab exec playwright install --with-deps chromium
+      - run: pnpm --filter @planedaro/lab exec playwright test --project=visual
+        env:
+          PLANEDARO_VISUAL: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual-results
+          path: |
+            apps/lab/e2e/visual.spec.ts-snapshots/
+            apps/lab/test-results/
+          retention-days: 7

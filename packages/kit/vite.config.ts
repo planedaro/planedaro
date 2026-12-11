@@ -30,5 +30,9 @@ export default defineConfig({
   },
   test: {
     include: ['test/**/*.test.ts', 'src/**/*.test.ts'],
+    // Vitest's default is 5 s per test. Our property tests run 20,000-100,000 cases and take
+    // 2-4 s on a CI machine but 5-11 s on a busy desktop (measured, K6a); the limit only guards
+    // against a test that hangs, so it fits the slowest machine. Never raise it to hide a slowdown.
+    testTimeout: 30_000,
   },
 });

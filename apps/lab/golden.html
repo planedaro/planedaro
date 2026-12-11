@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Planedaro lab · golden planets</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #0b0d14;
+        color: #e8e2d4;
+        font:
+          14px/1.4 ui-monospace,
+          monospace;
+      }
+      #stage {
+        display: block;
+        width: 640px;
+        height: 640px;
+      }
+      #bar {
+        padding: 8px 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage" width="640" height="640"></canvas>
+    <div id="bar">
+      <button id="prev" type="button">◀</button>
+      <span id="label">…</span>
+      <button id="next" type="button">▶</button>
+      · draw calls <span id="calls">–</span> · <span id="status" data-state="loading">loading</span>
+    </div>
+    <script type="module" src="./src/golden.ts"></script>
+  </body>
+</html>

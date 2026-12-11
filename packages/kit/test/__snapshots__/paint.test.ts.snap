@@ -1,0 +1,32 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`material textures > gives a fixed texture fingerprint (the lab e2e test checks every browser gives the same) 1`] = `"nrczhf"`;
+
+exports[`material textures > gives fixed bytes for every material (hash per material) 1`] = `
+{
+  "brass": "1bp6710",
+  "brick": "3o56lu",
+  "canvas-cloth": "gs1jhj",
+  "copper-plates": "jl96ge",
+  "crystal": "cw3sva",
+  "gas-bands": "ft14qf",
+  "ice-glass": "y5n16d",
+  "ink-paper": "1pw5la4",
+  "knit": "rd6oh8",
+  "lava-crust": "rvz9bc",
+  "moss": "1scd0yj",
+  "paper": "eouw3b",
+  "plaster": "1p7st1z",
+  "rock": "1f62hjk",
+  "roof-tiles": "ois84d",
+  "sand": "1pizuzp",
+  "stone-plates": "18fjidv",
+  "wood": "19hgmf5",
+}
+`;
+
+exports[`material textures > only fills the glow map when something glows 1`] = `
+[
+  "lava-crust",
+]
+`;

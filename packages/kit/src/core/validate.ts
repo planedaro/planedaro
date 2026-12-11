@@ -66,6 +66,8 @@ const PARAM_KEY = /^[a-z][a-zA-Z0-9]{0,23}$/;
 /** Rounds to a fixed grid so tiny float differences never change a planet or its code. */
 export const quant = (x: number, step = 0.01) => Math.round(x / step) * step;
 
+const isNum = (x: unknown) => typeof x === 'number' && Number.isFinite(x);
+
 function num(x: unknown, min: number, max: number, fallback: number, step = 0.01): number {
   if (typeof x !== 'number' || !Number.isFinite(x)) return fallback;
   const q = quant(Math.min(max, Math.max(min, x)), step);
@@ -167,6 +169,38 @@ function validateInner(input: unknown, warn: (w: string) => void): PlanetRecipe 
   if (raw.seed !== undefined && seed !== raw.seed) warn('seed was invalid');
   const d = defaultPlanet(seed);
 
+  // Wrong-typed fields are still replaced by safe values, but no longer silently (K6): the
+  // warning says which field was wrong. Out-of-range numbers are clamped without a warning.
+  const typeWarn = (label: string, x: unknown, ok: boolean) => {
+    if (x !== undefined && !ok) warn(`${label} has the wrong type (${brief(x)}), default used`);
+  };
+  const numW = (label: string, x: unknown, min: number, max: number, fallback: number, step = 0.01) => {
+    typeWarn(label, x, isNum(x));
+    return num(x, min, max, fallback, step);
+  };
+  const hexW = (label: string, x: unknown, nullable = false): Hex | null => {
+    const h = hex(x);
+    if (x !== undefined && h === null && !(nullable && x === null))
+      warn(`${label} is not a colour (${brief(x)})`);
+    return h;
+  };
+  typeWarn('mix', raw.mix, isObj(raw.mix));
+  typeWarn('palette', raw.palette, isObj(raw.palette));
+  typeWarn('body', raw.body, isObj(raw.body));
+  typeWarn('atmosphere', raw.atmosphere, isObj(raw.atmosphere));
+  typeWarn('sketches', raw.sketches, isObj(raw.sketches));
+  typeWarn('extra', raw.extra, isObj(raw.extra));
+  for (const k of ['rings', 'moons', 'nodes', 'show'] as const) typeWarn(k, raw[k], Array.isArray(raw[k]));
+  for (const k of ['name', 'by'] as const) typeWarn(k, raw[k], typeof raw[k] === 'string');
+  if (raw.born !== undefined && raw.born !== null && validBorn(raw.born) === null)
+    warn('born is not a valid date, removed');
+  if (
+    raw.from !== undefined &&
+    raw.from !== null &&
+    !(typeof raw.from === 'string' && CATALOG_PATTERN.test(raw.from))
+  )
+    warn('from is not a catalogue number, removed');
+
   const pickId = (list: IdListName, x: unknown, fallback: string, label: string): string => {
     if (x === undefined) return fallback;
     if (isKnown(list, x)) return x;
@@ -184,14 +218,14 @@ function validateInner(input: unknown, warn: (w: string) => void): PlanetRecipe 
     mood: pickId('moods', m.mood, d.mix.mood, 'mood'),
     climate: pickId('climates', m.climate, d.mix.climate, 'climate'),
     secret: pickId('secrets', m.secret, d.mix.secret, 'secret'),
-    tempo: num(m.tempo, 0, 1, d.mix.tempo),
+    tempo: numW('mix.tempo', m.tempo, 0, 1, d.mix.tempo),
   };
 
   // --- palette
   const p = isObj(raw.palette) ? raw.palette : {};
   const palette = {
-    main: hex(p.main) ?? d.palette.main,
-    accent: hex(p.accent) ?? d.palette.accent,
+    main: hexW('palette.main', p.main) ?? d.palette.main,
+    accent: hexW('palette.accent', p.accent) ?? d.palette.accent,
     extra: (Array.isArray(p.extra) ? p.extra : [])
       .map(hex)
       .filter((c): c is Hex => c !== null)
@@ -203,13 +237,13 @@ function validateInner(input: unknown, warn: (w: string) => void): PlanetRecipe 
   const body = {
     material: pickId('bodyMaterials', b.material, d.body.material, 'body material'),
     size: pickId('sizes', b.size, d.body.size, 'size'),
-    wear: num(b.wear, 0, 1, d.body.wear),
+    wear: numW('body.wear', b.wear, 0, 1, d.body.wear),
   };
   const a = isObj(raw.atmosphere) ? raw.atmosphere : {};
   const atmosphere = {
-    glow: num(a.glow, 0, 1, d.atmosphere.glow),
-    clouds: num(a.clouds, 0, 1, d.atmosphere.clouds),
-    tint: hex(a.tint),
+    glow: numW('atmosphere.glow', a.glow, 0, 1, d.atmosphere.glow),
+    clouds: numW('atmosphere.clouds', a.clouds, 0, 1, d.atmosphere.clouds),
+    tint: hexW('atmosphere.tint', a.tint, true),
   };
 
   // --- rings and moons
