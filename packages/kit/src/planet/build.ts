@@ -42,7 +42,13 @@ import { PLAYED_MOTIONS, actionU, addAction, addMotion, restPose } from './motio
 import { connectorEnds } from '../mixer/mix';
 import { HULL_RADIUS, TRIANGLE_BUDGET } from '../mixer/mix';
 import { MATERIAL_ROLES, styleSpec, type MaterialRole, type RoleSpec } from '../mixer/styles';
-import { familyBuilder, type FamilyContext, type MarkKind } from '../families/index';
+import {
+  applyForm,
+  familyBuilder,
+  outlineMaterial,
+  type FamilyContext,
+  type MarkKind,
+} from '../families/index';
 import { steamVents, type Steam } from './steam';
 import { tempoSpeed } from './mood';
 import { makePicker } from './pick';
@@ -276,19 +282,31 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     });
   }
 
-  const glass = glowMaterial(style.light, 0.08, 2.6);
+  const glass = glowMaterial(style.light, style.form.glass.day, style.form.glass.night);
   const darkGlass = new MeshStandardMaterial({ color: '#1d2433', roughness: 0.15, metalness: 0.2 });
   const face = new MeshStandardMaterial({ color: '#efe6d0', roughness: 0.6, emissive: '#ffd89a' });
   face.emissiveIntensity = 0;
   face.userData.nightGlow = { day: 0, night: 0.85 };
   const ink = new MeshStandardMaterial({ color: '#211b16', roughness: 0.5, metalness: 0.3 });
-  for (const m of [glass, darkGlass, face, ink]) own.add(m);
+  const outline = style.form.outline > 0 ? outlineMaterial(style) : undefined;
+  for (const m of [glass, darkGlass, face, ink, outline]) if (m) own.add(m);
 
   // --- hull
   const root = new Group();
   root.name = 'planet';
-  const segs = Math.min(128, Math.max(16, Math.round(opts.hullSegments ?? 128)));
-  const hull = new Mesh(new SphereGeometry(R, segs, Math.round(segs / 2)), hullMat);
+  // The style may draw the hull with fewer, flat facets (a folded-paper or cut-crystal ball).
+  const segs = Math.min(
+    128,
+    Math.max(16, Math.round(Math.min(opts.hullSegments ?? 128, style.hull.segments))),
+  );
+  let hullGeo: BufferGeometry = new SphereGeometry(R, segs, Math.round(segs / 2));
+  if (style.hull.shading === 'flat') {
+    const flatGeo = hullGeo.toNonIndexed();
+    hullGeo.dispose();
+    flatGeo.computeVertexNormals();
+    hullGeo = flatGeo;
+  }
+  const hull = new Mesh(hullGeo, hullMat);
   hull.name = 'hull';
   root.add(hull);
   let spent = countTriangles(hull);
@@ -343,6 +361,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     }
     const p = readParams(spec, node.params);
     const obj = build(p, ctxFor(node, ends));
+    applyForm(obj, style, outline, { cost: spec.cost(p), reach: spec.span ? Infinity : spec.footprint(p) });
     obj.name = `${node.family}:${node.id}`;
     const idx = indexOf.get(node.id)!;
     obj.userData.node = idx;

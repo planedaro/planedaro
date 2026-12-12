@@ -924,6 +924,437 @@ const canvasCloth: Painter = (s, t, { wear }) => {
   return { normal: 1.6, bevel: 0.6 };
 };
 
+// ---------------------------------------------------------------- K6b: painters of the new styles
+
+/** Ink hatching: cream paper drawn over with pen strokes, denser where the paper sits lower. */
+const inkHatch: Painter = (s, t, { wear }) => {
+  const cream = mix([0.95, 0.92, 0.85], t.base, 0.35);
+  const ink = mix([0.09, 0.08, 0.09], t.deep, 0.2);
+  s.rect(0, 0, s.w, s.h, { c: cream, h: 0.5, r: 0.9 });
+  s.mottle(4, 0.05, 0.03);
+  s.grain(0.05, 0.05);
+  // hatch fields: parallel strokes in patches, crossed where the noise is darkest
+  const step = 5 * s.k + 1.5;
+  for (const [angle, salt, th] of [
+    [0.75, 1.1, 0.05],
+    [-0.75, 2.3, 0.3],
+  ] as const) {
+    const ca = dcos(angle);
+    const sa = dsin(angle);
+    const span = s.w + s.h;
+    for (let d = -span; d < span; d += step) {
+      // walk along the stroke, drawing only where this field is dark enough
+      let run: number[] = [];
+      for (let u = -span; u < span; u += 6 * s.k + 2) {
+        const x = d * ca - u * sa + s.w / 2;
+        const y = d * sa + u * ca + s.h / 2;
+        const inside = x >= -4 && x <= s.w + 4 && y >= -4 && y <= s.h + 4;
+        const dark =
+          inside &&
+          s.noiseAt(Math.min(s.w - 1, Math.max(0, x)), Math.min(s.h - 1, Math.max(0, y)), 3, 3, salt) > th;
+        if (dark) run.push(x + (s.rng.next() - 0.5) * s.k, y);
+        else if (run.length) {
+          if (run.length >= 4) s.line(run, 0.9 * s.k + 0.35, { c: ink, a: 0.7, h: 0.42, ha: 0.5 });
+          run = [];
+        }
+      }
+      if (run.length >= 4) s.line(run, 0.9 * s.k + 0.35, { c: ink, a: 0.7, h: 0.42, ha: 0.5 });
+    }
+  }
+  // a few contour strokes, as if the pen went round a shape
+  for (let k = 0; k < 18 * s.k + 3; k++) {
+    const x = s.rng.next() * s.w;
+    const y = s.rng.next() * s.h;
+    const l = (40 + s.rng.next() * 90) * s.k;
+    s.line(
+      s.wobble(x, y, x + l, y + (s.rng.next() - 0.5) * l * 0.3, 6, 2 * s.k),
+      (1.4 + s.rng.next()) * s.k,
+      {
+        c: ink,
+        a: 0.85,
+        h: 0.38,
+      },
+    );
+  }
+  if (wear > 0)
+    for (let k = 0; k < 6 * wear; k++)
+      s.circle(s.rng.next() * s.w, s.rng.next() * s.h, (16 + s.rng.next() * 40) * s.k, {
+        c: [0.55, 0.42, 0.25],
+        a: 0.07,
+      });
+  return { normal: 1, bevel: 1 };
+};
+
+/** Folded paper: one flat colour, crease lines that catch the light, faint fibres. */
+const foldedPaper: Painter = (s, t, { wear }) => {
+  const sheet = mix(t.base, [0.97, 0.95, 0.9], 0.08);
+  s.rect(0, 0, s.w, s.h, { c: sheet, h: 0.5, r: 0.92 });
+  // big facets: the sheet is lit a little differently on each side of a fold
+  const seeds = scatter(s, Math.round(9 + 6 * s.k), 120 * s.k);
+  const tilt = seeds.map(() => s.rng.next() - 0.5);
+  voronoi(s, seeds, (cell, edge, i, ch) => {
+    const k = tilt[cell]!;
+    setC(ch, i, k > 0 ? shift(sheet, 0.04 * k * 2) : shift(sheet, 0.05 * k * 2), 1);
+    if (edge < 1.2 * s.k + 0.6) {
+      setC(ch, i, shift(sheet, -0.08), 0.6);
+      setH(ch, i, 0.44);
+    }
+  });
+  // straight creases right across (valley and mountain folds)
+  for (let k = 0; k < 5; k++) {
+    const y0 = s.rng.next() * s.h;
+    const y1 = s.rng.next() * s.h;
+    const up = s.rng.next() > 0.5;
+    s.line([0, y0, s.w, y1], 1.6 * s.k + 0.5, {
+      c: up ? shift(sheet, 0.08) : shift(sheet, -0.1),
+      a: 0.7,
+      h: up ? 0.58 : 0.42,
+    });
+  }
+  // fibres
+  for (let k = 0; k < 900 * s.k + 100; k++) {
+    const x = s.rng.next() * s.w;
+    const y = s.rng.next() * s.h;
+    const a = s.rng.next() * Math.PI;
+    const l = (4 + s.rng.next() * 8) * s.k + 1;
+    s.line([x, y, x + dcos(a) * l, y + dsin(a) * l], 0.6 * s.k + 0.3, {
+      c: shift(sheet, 0.03),
+      a: 0.2,
+      h: 0.53,
+      ha: 0.4,
+    });
+  }
+  s.grain(0.03, 0.04);
+  grimeWash(s, t, wear * 0.15, 4);
+  return { normal: 1.4, bevel: 0.8 };
+};
+
+/** Marble: veined stone, polished. */
+const marble: Painter = (s, t, { wear }) => {
+  const stone = mix(t.base, [0.93, 0.91, 0.87], 0.25);
+  const vein = mix(t.deep, t.accent, 0.25);
+  s.rect(0, 0, s.w, s.h, { c: stone, h: 0.5, r: 0.22 });
+  // veins: where folded noise crosses zero
+  s.pixels((x, y, i, ch) => {
+    const n = s.noiseAt(x, y, 3, 5, 4.2) + s.noiseAt(x, y, 9, 3, 1.7) * 0.35;
+    const v = Math.abs(n);
+    const k = 1 - smoothstep(0.0, 0.05, v);
+    const soft = 1 - smoothstep(0.0, 0.18, v);
+    if (soft > 0) setC(ch, i, shift(stone, -0.06), soft * 0.5);
+    if (k > 0) {
+      setC(ch, i, vein, k * 0.8);
+      setH(ch, i, 0.46); // veins are softer and wear in a little
+    }
+  });
+  // cut slabs
+  courses(s, 160 * s.k + 30, 220 * s.k + 40, (x, y, w, h) => {
+    // a sunken joint between slabs (polished faces stay flat, the joints give the relief)
+    s.line([x, y, x + w, y], 2.4 * s.k + 1, { c: shift(stone, -0.18), a: 0.7, h: 0.3 });
+    s.line([x, y, x, y + h], 2.4 * s.k + 1, { c: shift(stone, -0.18), a: 0.7, h: 0.3 });
+  });
+  s.mottle(5, 0.05, 0.01, 0.05);
+  if (wear > 0) s.mottle(7, -0.05 * wear, 0, 0.3 * wear, 2.2);
+  return { normal: 0.8, bevel: 0.8 };
+};
+
+/** Lacquer: deep glossy colour, with thin bright pin-lines. */
+const lacquer: Painter = (s, t, { wear }) => {
+  const deep = shift(t.base, -0.04, 1.1);
+  s.rect(0, 0, s.w, s.h, { c: deep, h: 0.5, r: 0.12 });
+  s.mottle(3, 0.06, 0.01, 0.04);
+  // panels framed by gold pin-lines
+  courses(
+    s,
+    120 * s.k + 30,
+    120 * s.k + 30,
+    (x, y, w, h) => {
+      const g = 8 * s.k + 2;
+      // each panel sits a little proud of its frame
+      s.rect(x + g, y + g, w - 2 * g, h - 2 * g, { h: 0.56, ha: 1 });
+      s.paint(
+        (c) => c.rect(x + g, y + g, w - 2 * g, h - 2 * g),
+        { c: t.accent, a: 0.85, h: 0.55, r: 0.3, m: 1 },
+        'stroke',
+        1.2 * s.k + 0.4,
+      );
+    },
+    0,
+  );
+  // the soft "orange peel" ripple every sprayed lacquer has
+  s.grain(0, 0.05);
+  scratches(s, Math.round(80 * s.k * (0.3 + wear)), shift(deep, 0.15), 0.25, 18 * s.k);
+  return { normal: 0.8, bevel: 0.6 };
+};
+
+/** Gold leaf: metal squares laid edge to edge, a little crinkled, worn through to red bole. */
+const goldLeaf: Painter = (s, t, { wear }) => {
+  const gold = mix(t.accent, [0.83, 0.66, 0.3], 0.45);
+  s.rect(0, 0, s.w, s.h, { c: shift(gold, -0.1), h: 0.5, r: 0.3, m: 1 });
+  courses(
+    s,
+    60 * s.k + 16,
+    60 * s.k + 16,
+    (x, y, w, h) => {
+      const tone = jitter(gold, 0.1, s.rng.next(), s.rng.next());
+      s.rect(x + 0.5, y + 0.5, w - 1, h - 1, { c: tone, h: 0.56, r: 0.2 + s.rng.next() * 0.15, m: 1 });
+      // where two leaves overlap, the upper edge stands up a little
+      s.line([x, y, x + w, y], 1.2 * s.k + 0.5, { c: shift(gold, 0.12), a: 0.6, h: 0.64 });
+      s.line([x, y + h, x + w, y + h], 0.8 * s.k + 0.4, { h: 0.42 });
+    },
+    0.5,
+  );
+  // crinkles: the thin sheet never lies flat, and fine creases cross it
+  s.mottle(3, 0, 0.12);
+  for (let k = 0; k < 400 * s.k; k++) {
+    const x = s.rng.next() * s.w;
+    const y = s.rng.next() * s.h;
+    const a = s.rng.next() * Math.PI;
+    const l = (3 + s.rng.next() * 10) * s.k;
+    s.line([x, y, x + dcos(a) * l, y + dsin(a) * l], 0.6 * s.k + 0.3, {
+      c: shift(gold, 0.1),
+      a: 0.4,
+      h: 0.6,
+      ha: 0.7,
+    });
+  }
+  if (wear > 0)
+    s.pixels((x, y, i, ch) => {
+      const k = smoothstep(0.6 - wear * 0.25, 0.75 - wear * 0.2, s.noiseAt(x, y, 6, 4, 8.8));
+      if (k > 0.01) {
+        setC(ch, i, [0.5, 0.2, 0.14], k * 0.8);
+        setM(ch, i, 1 - k);
+        setR(ch, i, 0.3 + k * 0.5);
+      }
+    });
+  return { normal: 1.6, bevel: 0.6 };
+};
+
+/** Frosted glass: milky panes with a cold inner light, bright where light gathers. */
+const frostedGlass: Painter = (s, t, { wear }) => {
+  const milk = mix(t.base, [0.9, 0.95, 1], 0.4);
+  s.rect(0, 0, s.w, s.h, { c: milk, h: 0.5, r: 0.35 });
+  const seeds = scatter(s, Math.round(40 * s.k + 10), 60 * s.k);
+  const lift = seeds.map(() => s.rng.next());
+  voronoi(s, seeds, (cell, edge, i, ch) => {
+    const e = Math.min(1, edge / (3 * s.k + 1));
+    const k = lift[cell]!;
+    setC(ch, i, e < 1 ? mix([1, 1, 1], milk, e) : shift(milk, (k - 0.5) * 0.08), 1);
+    setH(ch, i, 0.45 + k * 0.15 - (1 - e) * 0.1);
+    setR(ch, i, 0.25 + k * 0.2);
+  });
+  s.grain(0.04, 0.08);
+  // a faint glow from inside the brightest panes
+  s.glowFrom((r, g, b) => smoothstep(225, 250, (r + g + b) / 3) * 0.35, mix(t.accent, [0.7, 0.9, 1], 0.5));
+  if (wear > 0) s.mottle(6, -0.06 * wear, 0, 0.2 * wear);
+  return { normal: 1.2, bevel: 1 };
+};
+
+/** Terracotta: fired clay, hand-pressed, with kiln flashing and chipped edges. */
+const terracotta: Painter = (s, t, { wear }) => {
+  const clay = mix(t.base, [0.72, 0.4, 0.27], 0.3);
+  s.rect(0, 0, s.w, s.h, { c: clay, h: 0.5, r: 0.88 });
+  s.mottle(4, 0.12, 0.04);
+  s.mottle(14, 0.06, 0.03, 0, 2.1);
+  // thumb-pressed dimples and kiln flashing
+  for (let k = 0; k < 160 * s.k + 20; k++)
+    s.ellipse(
+      s.rng.next() * s.w,
+      s.rng.next() * s.h,
+      (5 + s.rng.next() * 9) * s.k,
+      (4 + s.rng.next() * 6) * s.k,
+      s.rng.next() * 3,
+      {
+        c: shift(clay, (s.rng.next() - 0.5) * 0.1),
+        a: 0.3,
+        h: 0.46,
+        ha: 0.35,
+      },
+    );
+  for (let k = 0; k < 6; k++)
+    s.ellipse(
+      s.rng.next() * s.w,
+      s.rng.next() * s.h,
+      (60 + s.rng.next() * 90) * s.k,
+      (30 + s.rng.next() * 40) * s.k,
+      s.rng.next() * 3,
+      {
+        c: shift(clay, -0.12, 0.8),
+        a: 0.12,
+      },
+    );
+  s.grain(0.07, 0.1);
+  grimeWash(s, t, wear * 0.35, 5);
+  return { normal: 1.8, bevel: 1.5 };
+};
+
+/** Glaze: glossy ceramic glaze, pooling darker, with fine crazing. */
+const glaze: Painter = (s, t, { wear }) => {
+  const g0 = shift(t.base, 0, 1.1);
+  s.rect(0, 0, s.w, s.h, { c: g0, h: 0.5, r: 0.12 });
+  // glaze runs: lighter where thin, darker where it pooled low
+  s.pixels((x, y, i, ch) => {
+    const n = s.noiseAt(x, y * 0.4, 5, 4, 3.9);
+    setC(ch, i, n > 0 ? shift(g0, -0.1) : shift(g0, 0.06, 0.9), Math.min(1, Math.abs(n) * 1.6));
+    setH(ch, i, 0.5 + n * 0.08); // glaze stands thicker where it pooled
+  });
+  // crazing: a fine net of thin dark lines
+  const seeds = scatter(s, Math.round(260 * s.k + 30), 22 * s.k);
+  voronoi(s, seeds, (_cell, edge, i, ch) => {
+    if (edge < 0.6 * s.k + 0.3) {
+      setC(ch, i, shift(g0, -0.2), 0.35);
+      setH(ch, i, 0.44);
+    }
+  });
+  s.grain(0.02, 0.02);
+  if (wear > 0) s.mottle(6, -0.05 * wear, 0, 0.3 * wear, 4.4);
+  return { normal: 0.7, bevel: 0.8 };
+};
+
+/** Adobe: sun-dried mud, smoothed by hand, with straw flecks and soft cracks. */
+const adobe: Painter = (s, t, { wear }) => {
+  const mud = mix(t.base, [0.78, 0.64, 0.47], 0.3);
+  s.rect(0, 0, s.w, s.h, { c: mud, h: 0.5, r: 0.95 });
+  // hand-smoothed swirls
+  for (let k = 0; k < 90 * s.k + 10; k++) {
+    const x = s.rng.next() * s.w;
+    const y = s.rng.next() * s.h;
+    const r = (18 + s.rng.next() * 36) * s.k;
+    s.paint(
+      (c) => c.arc(x, y, r, s.rng.next() * 6, s.rng.next() * 6 + 1.5),
+      { h: s.rng.next() > 0.5 ? 0.55 : 0.46, ha: 0.45, c: shift(mud, (s.rng.next() - 0.5) * 0.08), a: 0.25 },
+      'stroke',
+      (6 + s.rng.next() * 6) * s.k,
+    );
+  }
+  s.mottle(5, 0.08, 0.05);
+  s.mottle(2.5, 0, 0.14, 0, 3.1); // hand-laid lumps of mud
+  // straw
+  for (let k = 0; k < 500 * s.k + 50; k++) {
+    const x = s.rng.next() * s.w;
+    const y = s.rng.next() * s.h;
+    const a = s.rng.next() * Math.PI;
+    const l = (3 + s.rng.next() * 6) * s.k + 1;
+    s.line([x, y, x + dcos(a) * l, y + dsin(a) * l], 0.6 * s.k + 0.3, {
+      c: [0.84, 0.72, 0.42],
+      a: 0.55,
+      h: 0.53,
+    });
+  }
+  for (let k = 0; k < 5 * wear * s.k + 1; k++) {
+    const x = s.rng.next() * s.w;
+    const y = s.rng.next() * s.h;
+    s.line(
+      s.wobble(x, y, x + (s.rng.next() - 0.5) * 90 * s.k, y + s.rng.next() * 70 * s.k, 8, 5 * s.k),
+      1.1 * s.k,
+      {
+        c: t.deep,
+        a: 0.45,
+        h: 0.38,
+      },
+    );
+  }
+  s.grain(0.05, 0.08);
+  grimeWash(s, t, wear * 0.3, 4);
+  return { normal: 2, bevel: 2 };
+};
+
+/** Felt: pressed wool, soft and matte, with fuzz and a few running stitches. */
+const felt: Painter = (s, t, { wear }) => {
+  s.rect(0, 0, s.w, s.h, { c: t.base, h: 0.5, r: 1 });
+  s.mottle(6, 0.07, 0.04);
+  s.mottle(30, 0.05, 0.05, 0, 3.1);
+  for (let k = 0; k < 5000 * s.k; k++) {
+    const x = s.rng.next() * s.w;
+    const y = s.rng.next() * s.h;
+    const a = s.rng.next() * Math.PI * 2;
+    const l = (2 + s.rng.next() * 6) * s.k;
+    s.line([x, y, x + dcos(a) * l, y + dsin(a) * l], 0.5 * s.k + 0.2, {
+      c: s.rng.next() > 0.5 ? t.light : t.shade,
+      a: 0.25,
+      h: 0.54,
+      ha: 0.3,
+    });
+  }
+  // running stitches along a few seams, in the accent colour
+  for (let k = 0; k < 3; k++) {
+    const y = ((k + 0.5) / 3) * s.h + (s.rng.next() - 0.5) * 20 * s.k;
+    s.line([0, y + 2 * s.k, s.w, y + 2 * s.k], 2.5 * s.k, { c: t.shade, a: 0.5, h: 0.42 });
+    for (let x = 0; x < s.w; x += 16 * s.k + 4)
+      s.line([x, y, x + 8 * s.k + 2, y], 2 * s.k + 0.5, { c: t.accent, h: 0.62 });
+  }
+  grimeWash(s, t, wear * 0.25, 5);
+  return { normal: 1.8, bevel: 1.2 };
+};
+
+/** Wet asphalt: dark, rough grit with glossy puddles that mirror the lights. */
+const wetAsphalt: Painter = (s, t, { wear }) => {
+  const tar = mix(t.base, [0.12, 0.12, 0.14], 0.6);
+  s.rect(0, 0, s.w, s.h, { c: tar, h: 0.5, r: 0.85 });
+  s.grain(0.25, 0.25);
+  s.mottle(7, 0.1, 0.03);
+  // puddles: smooth, darker and mirror-glossy
+  s.pixels((x, y, i, ch) => {
+    const n = s.noiseAt(x, y, 4, 4, 9.3);
+    const k = smoothstep(0.1, 0.25, n);
+    if (k > 0) {
+      setC(ch, i, shift(tar, -0.05), k * 0.6);
+      setH(ch, i, 0.44);
+      setR(ch, i, 0.85 - k * 0.78);
+    }
+  });
+  // cracks and old paint marks
+  for (let k = 0; k < 10 * s.k + 2; k++) {
+    const x = s.rng.next() * s.w;
+    const y = s.rng.next() * s.h;
+    s.line(
+      s.wobble(x, y, x + (s.rng.next() - 0.5) * 120 * s.k, y + (s.rng.next() - 0.5) * 80 * s.k, 8, 5 * s.k),
+      1.2 * s.k,
+      {
+        c: [0.05, 0.05, 0.06],
+        a: 0.7,
+        h: 0.38,
+      },
+    );
+  }
+  if (s.rng.chance(0.8))
+    for (let k = 0; k < 4; k++) {
+      const y = s.rng.next() * s.h;
+      s.rect(s.rng.next() * s.w, y, 60 * s.k, 6 * s.k, {
+        c: mix(t.accent, [0.9, 0.9, 0.85], 0.5),
+        a: 0.25 + wear * 0.1,
+        h: 0.51,
+      });
+    }
+  return { normal: 1.6, bevel: 0.6 };
+};
+
+/** Neon tube: dark fittings with a glowing tube in the accent colour along every band. */
+const neonTube: Painter = (s, t, { wear }) => {
+  const dark: Rgb = [0.1, 0.1, 0.12];
+  const tube = shift(t.accent, 0.12, 1.2);
+  s.rect(0, 0, s.w, s.h, { c: dark, h: 0.5, r: 0.5, m: 0.6 });
+  // the tube fills most of the surface (a band is thin: what you see is the tube)
+  const pad = s.h * 0.12;
+  s.rect(0, pad, s.w, s.h - 2 * pad, { c: tube, h: 0.62, r: 0.2, m: 0, g: tube }, (s.h - 2 * pad) / 2);
+  // the tube is round: height follows its circular cross-section
+  const top = pad;
+  const half = (s.h - 2 * pad) / 2;
+  s.pixels((_x, y, i, ch) => {
+    const u = (y + 0.5 - top - half) / half;
+    if (u > -1 && u < 1) setH(ch, i, 0.56 + 0.3 * Math.sqrt(1 - u * u));
+  });
+  // brighter core line
+  s.line([0, s.h / 2, s.w, s.h / 2], s.h * 0.18, {
+    c: mix(tube, [1, 1, 1], 0.6),
+    g: mix(tube, [1, 1, 1], 0.5),
+  });
+  // clips holding the tube
+  for (let x = 0; x < s.w; x += 90 * s.k + 20)
+    s.rect(x, pad * 0.5, 8 * s.k + 2, s.h - pad, { c: dark, h: 0.66, r: 0.4, m: 0.8 });
+  if (wear > 0) s.mottle(5, -0.08 * wear, 0, 0);
+  return { normal: 1, bevel: 0.6 };
+};
+
 const BUILT_IN: [string, Painter, number, number][] = [
   ['rock', rock, 0.92, 0],
   ['stone-plates', stonePlates, 0.9, 0],
@@ -943,5 +1374,18 @@ const BUILT_IN: [string, Painter, number, number][] = [
   ['plaster', plaster, 0.92, 0],
   ['brass', brass, 0.35, 1],
   ['canvas-cloth', canvasCloth, 0.95, 0],
+  // K6b: the materials of the new styles (appended, never reordered)
+  ['ink-hatch', inkHatch, 0.9, 0],
+  ['folded-paper', foldedPaper, 0.92, 0],
+  ['marble', marble, 0.22, 0],
+  ['lacquer', lacquer, 0.12, 0],
+  ['gold-leaf', goldLeaf, 0.3, 1],
+  ['frosted-glass', frostedGlass, 0.35, 0],
+  ['terracotta', terracotta, 0.88, 0],
+  ['glaze', glaze, 0.12, 0],
+  ['adobe', adobe, 0.95, 0],
+  ['felt', felt, 1, 0],
+  ['wet-asphalt', wetAsphalt, 0.85, 0],
+  ['neon-tube', neonTube, 0.5, 0.6],
 ];
 for (const [id, paint, rough, metal] of BUILT_IN) registerPainter(id, { paint, rough, metal });

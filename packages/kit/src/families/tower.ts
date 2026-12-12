@@ -3,13 +3,13 @@
  * topped by a riveted tank, a dome or a glazed lookout. Local space: y up, front +z.
  */
 import { Group, Mesh, TorusGeometry, Vector3 } from 'three';
-import { box, circle, cyl, dome, mark, rivetStep, spun, type FamilyBuilder } from './parts';
+import { box, circle, cyl, dome, mark, radialOf, rivetStep, spun, type FamilyBuilder } from './parts';
 
 export const buildTower: FamilyBuilder = (p, c) => {
   const g = new Group();
   const r = p.radius as number;
   const hb = p.height as number;
-  const radial = p.shape === 'round' ? 28 : 8;
+  const radial = radialOf(c, p.shape === 'round' ? 28 : 8);
   const { metal, trim, stone, wood } = c.mats;
   const step = rivetStep(c.style);
   const rivets: Vector3[] = [];
@@ -29,7 +29,7 @@ export const buildTower: FamilyBuilder = (p, c) => {
     ),
   );
 
-  const bands = p.bands as number;
+  const bands = c.style.form.bands === 'band' ? (p.bands as number) : 0;
   for (let i = 0; i < bands; i++) {
     const y = 0.04 + ((hb - 0.05) * i) / Math.max(1, bands - 1);
     const rr = r * (1 - 0.06 * (y / hb)) * 1.035;
@@ -48,7 +48,30 @@ export const buildTower: FamilyBuilder = (p, c) => {
   }
 
   const top = hb;
-  if (p.top === 'tank') {
+  const kind = c.style.form.tops[p.top as 'tank' | 'dome' | 'lookout'];
+  if (kind === 'spire') {
+    // A tall cone on a ring: crystal and paper towers.
+    g.add(cyl(trim, { radiusTop: r * 1.12, height: 0.01, radial }, 0, top + 0.005, 0));
+    const cone = spun(metal, [0, Math.min(0.13, r * 2.6), r * 1.08, 0], radial);
+    cone.position.y = top + 0.01;
+    g.add(cone);
+    lights.push(new Vector3(0, top + 0.01 + Math.min(0.13, r * 2.6) + 0.008, 0));
+  } else if (kind === 'stepped') {
+    // Setback drums with gold rings, then a needle (art deco).
+    let y = top;
+    let rr = r * 1.05;
+    for (let i = 0; i < 3; i++) {
+      const h = 0.022 - i * 0.004;
+      g.add(cyl(metal, { radiusTop: rr, height: h, radial, bevel: 0 }, 0, y + h / 2, 0));
+      g.add(cyl(trim, { radiusTop: rr * 1.04, height: 0.004, radial, bevel: 0 }, 0, y + h, 0));
+      y += h;
+      rr *= 0.72;
+    }
+    const needle = spun(trim, [0, 0.05, rr * 0.9, 0], radial);
+    needle.position.y = y;
+    g.add(needle);
+    lights.push(new Vector3(0, y + 0.058, 0));
+  } else if (kind === 'tank') {
     const tr = r * 1.55;
     const th = 0.075;
     g.add(cyl(trim, { radiusTop: tr * 0.9, radiusBottom: r, height: 0.016, radial }, 0, top + 0.008, 0));
@@ -61,7 +84,7 @@ export const buildTower: FamilyBuilder = (p, c) => {
     cone.position.y = top + 0.016 + th;
     g.add(cone);
     g.add(cyl(trim, { radiusTop: 0.003, height: 0.03, radial: 8 }, 0, top + 0.016 + th + 0.06, 0));
-  } else if (p.top === 'dome') {
+  } else if (kind === 'dome') {
     g.add(cyl(trim, { radiusTop: r * 1.08, height: 0.01, radial }, 0, top, 0));
     const cap = dome(metal, r * 1.02, 8, radial);
     cap.position.y = top + 0.004;

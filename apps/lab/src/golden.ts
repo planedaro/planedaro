@@ -3,7 +3,8 @@
  * screenshot tests (e2e/visual.spec.ts). Same scene as the mixer page, but nothing moves and
  * the canvas is always 640 × 640 at pixel ratio 1, so a picture only changes when the kit does.
  *
- * `?i=3` opens a planet; `?webgl` forces the WebGL 2 backend. Tests call `window.showGolden(i)`.
+ * `?i=3` opens a planet; `?webgl` forces the WebGL 2 backend; `?set=styles` shows the K6b style
+ * planets (fixtures/style-planets.json, one per style) instead. Tests call `window.showGolden(i)`.
  */
 import * as THREE from 'three/webgpu';
 import type { PlanetRecipe } from '@planedaro/kit/core';
@@ -11,10 +12,13 @@ import { createPainter } from '@planedaro/kit/materials';
 import { studioEnvironment } from '@planedaro/kit/craft';
 import { buildPlanet, moodLight, paintedMaterials, type BuiltPlanet } from '@planedaro/kit/planet';
 import golden from '../../../fixtures/golden-planets.json';
+import styles from '../../../fixtures/style-planets.json';
 
-const planets = golden.planets as unknown as PlanetRecipe[];
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 const params = new URLSearchParams(location.search);
+const planets = (params.get('set') === 'styles'
+  ? styles.planets
+  : golden.planets) as unknown as PlanetRecipe[];
 
 declare global {
   interface Window {

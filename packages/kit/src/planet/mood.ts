@@ -56,16 +56,18 @@ const MOODS: Record<string, MoodLight> = {
     env: 0.7,
   },
   'night-lamp': {
+    // Moonlit, not black (K6b): dark palettes (deep red sand, violet crystal) still read as
+    // shapes, while windows and lamps stay the brightest things on the planet.
     night: 1,
-    key: '#a8b8ff',
-    keyIntensity: 0.5,
-    hemiSky: '#46507a',
-    hemiGround: '#120f0c',
-    hemiIntensity: 0.28,
-    rim: '#6f86ff',
-    rimIntensity: 0.9,
-    background: '#03040a',
-    env: 0.25,
+    key: '#aebcff',
+    keyIntensity: 1.15,
+    hemiSky: '#5c6a9e',
+    hemiGround: '#1c1914',
+    hemiIntensity: 0.6,
+    rim: '#7d93ff',
+    rimIntensity: 1.25,
+    background: '#05070f',
+    env: 0.45,
   },
 };
 

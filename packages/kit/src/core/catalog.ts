@@ -125,6 +125,19 @@ export const BODY_MATERIALS = [
   'plaster',
   'brass',
   'canvas-cloth',
+  // K6b (appended)
+  'ink-hatch',
+  'folded-paper',
+  'marble',
+  'lacquer',
+  'gold-leaf',
+  'frosted-glass',
+  'terracotta',
+  'glaze',
+  'adobe',
+  'felt',
+  'wet-asphalt',
+  'neon-tube',
 ] as const;
 
 /** Object families: each one is a generator with its own parameters and slots. */

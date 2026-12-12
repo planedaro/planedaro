@@ -35,3 +35,24 @@ test('golden planets look as recorded and stay within 120 draw calls', async ({ 
     });
   }
 });
+
+// K6b: one frozen planet per style (fixtures/style-planets.json), same threshold and draw-call
+// limit. A change to a style's shapes or materials shows up here as a picture to look at.
+const STYLE_COUNT = 8;
+
+test('style planets look as recorded and stay within 120 draw calls', async ({ page }) => {
+  test.setTimeout(STYLE_COUNT * 60_000);
+  await page.setViewportSize({ width: 640, height: 700 });
+  await page.goto('golden.html?webgl&set=styles');
+  await expect(page.locator('#status')).toHaveAttribute('data-state', 'ready', { timeout: 120_000 });
+  expect(await page.evaluate(() => window.goldenCount)).toBe(STYLE_COUNT);
+  for (let i = 0; i < STYLE_COUNT; i++) {
+    const r = await page.evaluate((n) => window.showGolden(n), i);
+    expect(r.calls, `${r.name} draw calls`).toBeLessThanOrEqual(120);
+    expect(r.triangles, `${r.name} triangles`).toBeLessThanOrEqual(150_000);
+    const png = Buffer.from(r.image.replace(/^data:image\/png;base64,/, ''), 'base64');
+    expect(png, r.name).toMatchSnapshot(`style-${String(i + 1).padStart(2, '0')}.png`, {
+      maxDiffPixelRatio: MAX_DIFF,
+    });
+  }
+});

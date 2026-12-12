@@ -40,6 +40,10 @@ Hull plates repeat 3 times around the planet so they stay at the same scale as t
 - Light colour `#ffbf6b`; about 60 % of the windows are lit at night.
 - Motion: gears turn at 0.12 turns per second, steam rises at 1.1 × tempo. Nothing moves while the planet is still.
 
+## Form
+
+The classic form (`CLASSIC_FORM`): smooth shading, families' own round sides, square windows, roofs and tops as in the recipe, rivets, bands, lumpy crowns, no outline. The hull is a smooth sphere of 128 segments. Other styles change these; see [form](form.md).
+
 ## Families
 
 | Family    | Parameters                                                        |

@@ -169,6 +169,11 @@ export function circle(r: number, y: number, count: number): Vector3[] {
   return out;
 }
 
+/** Sides of a round part: the style's own count when it has one (faceted styles), else `own`. */
+export function radialOf(c: FamilyContext, own: number): number {
+  return c.style.form.radial || own;
+}
+
 /** Rivet spacing for the style: busier styles put rivets closer together. */
 export function rivetStep(style: StyleSpec): number {
   return style.rivetSpacing * (1.6 - style.detail);

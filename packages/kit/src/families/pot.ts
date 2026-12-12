@@ -6,7 +6,7 @@ import { BufferAttribute, CircleGeometry, Group, IcosahedronGeometry, Mesh, Vect
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fbm, makeNoise3 } from '../core/noise';
 import { boxUV } from '../shapes/index';
-import { spun, type FamilyBuilder } from './parts';
+import { radialOf, spun, type FamilyBuilder } from './parts';
 
 export const buildPot: FamilyBuilder = (p, c) => {
   const g = new Group();
@@ -15,8 +15,8 @@ export const buildPot: FamilyBuilder = (p, c) => {
   const { stone, trim, foliage } = c.mats;
   // Profile top to bottom: rim lip, body tapering to a narrower foot. Open at the top: the soil
   // closes it, so no lid is hidden underneath.
-  g.add(spun(stone, [r * 0.86, h, r, h, r, h * 0.86, r * 0.74, 0.0015, r * 0.7, 0, 0, 0], 18));
-  const soil = new Mesh(new CircleGeometry(r * 0.86, 18), stone);
+  g.add(spun(stone, [r * 0.86, h, r, h, r, h * 0.86, r * 0.74, 0.0015, r * 0.7, 0, 0, 0], radialOf(c, 18)));
+  const soil = new Mesh(new CircleGeometry(r * 0.86, radialOf(c, 18)), stone);
   soil.rotation.x = -Math.PI / 2;
   soil.position.y = h * 0.94;
   g.add(soil);

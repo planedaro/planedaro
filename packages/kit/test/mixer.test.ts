@@ -144,7 +144,16 @@ describe('mixer: placement', () => {
 describe('mixer: cards', () => {
   it('lists only built values as choices', () => {
     expect(cardChoices('topic')).toEqual(['clockwork']);
-    expect(cardChoices('style')).toEqual(['steam-copper']);
+    expect(cardChoices('style')).toEqual([
+      'steam-copper',
+      'ink',
+      'origami',
+      'art-deco',
+      'crystal',
+      'stone-clay',
+      'neon-night',
+      'knit',
+    ]);
     expect(cardChoices('mood')).toEqual(['calm-morning', 'busy-noon', 'golden-dusk', 'night-lamp']);
     for (const c of ['dweller', 'action', 'secret'] as const) expect(cardChoices(c)).toEqual([]);
   });

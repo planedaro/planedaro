@@ -12,6 +12,7 @@ import { buildCrate } from './crate';
 import { buildPot } from './pot';
 
 export * from './parts';
+export * from './form';
 export { buildHouse, buildTower, buildPipe, buildClock, buildLantern, buildTree, buildCrate, buildPot };
 
 const BUILDERS = new Map<string, FamilyBuilder>([
