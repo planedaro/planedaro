@@ -4,6 +4,8 @@ on:
   push:
     branches: [main, dev]
   pull_request:
+    # labeled/unlabeled: adding or removing the "refresh-visuals" label re-runs CI
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 permissions:
   contents: read
@@ -31,6 +33,9 @@ jobs:
           PLANEDARO_ALL_BROWSERS: '1'
 
   visual:
+    # Compares screenshots with the committed references. Skipped while the PR carries the
+    # "refresh-visuals" label (then visual-refresh makes the new references instead).
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'refresh-visuals') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -52,4 +57,38 @@ jobs:
           path: |
             apps/lab/e2e/visual.spec.ts-snapshots/
             apps/lab/test-results/
+          retention-days: 7
+
+  visual-refresh:
+    # Only on a PR labelled "refresh-visuals": renders every golden and style planet on Linux,
+    # writes the pictures that changed or are new (draw-call and triangle limits still apply),
+    # and uploads only those for review. Nothing is committed here: a person checks them first.
+    if: ${{ contains(github.event.pull_request.labels.*.name, 'refresh-visuals') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm --filter @planedaro/lab exec playwright install --with-deps chromium
+      - run: pnpm --filter @planedaro/lab exec playwright test --project=visual --update-snapshots=changed
+        env:
+          PLANEDARO_VISUAL: '1'
+      - name: Collect changed references
+        run: |
+          mkdir -p changed-references
+          git status --porcelain --untracked-files=all -- apps/lab/e2e/visual.spec.ts-snapshots \
+            | awk '{print $2}' | xargs -r -I{} cp {} changed-references/
+          echo "### Changed or new references" >> "$GITHUB_STEP_SUMMARY"
+          ls changed-references >> "$GITHUB_STEP_SUMMARY" || true
+          ls -l changed-references
+      - uses: actions/upload-artifact@v4
+        with:
+          name: visual-refresh
+          path: changed-references/
+          if-no-files-found: warn
           retention-days: 7
