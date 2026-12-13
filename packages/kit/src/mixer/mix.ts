@@ -13,7 +13,16 @@
  */
 
 import { dsin, dcos } from '../core/dmath';
-import { ACTIONS, CLIMATES, DWELLERS, MOODS, SECRETS } from '../core/catalog';
+import {
+  ACTIONS,
+  CLIMATES,
+  DWELLERS,
+  MOODS,
+  MOON_KINDS,
+  ORBIT_MOTION,
+  RING_STYLES,
+  SECRETS,
+} from '../core/catalog';
 import {
   defaultPlanet,
   type MixCards,
@@ -24,7 +33,7 @@ import {
 } from '../core/recipe';
 import { makeRng, subSeed, type Rng } from '../core/rng';
 import { cleanName, quant } from '../core/validate';
-import { LIMITS } from '../core/recipe';
+import { LIMITS, type Moon, type Ring } from '../core/recipe';
 import { cellAt } from '../core/cells';
 import { angle, arcDistance, offset, rotTowards, toLonLat, toVec, towards, type Vec3 } from './geo';
 import {
@@ -32,10 +41,12 @@ import {
   PIPE_MAX,
   PIPE_MIN,
   familySpec,
+  fitsSlot,
   readParams,
   rollParams,
   type FamilySpec,
   type Params,
+  type SlotSpec,
 } from './families';
 import { availableStyles, styleSpec } from './styles';
 import {
@@ -73,6 +84,13 @@ export interface MixInput {
    * nodes. New objects are placed around them and get ids that do not clash.
    */
   keep?: readonly PlanetNode[];
+  /**
+   * K9: how many rings (0..3) and moons (0..4) to give the planet. Left out = none, so every
+   * planet mixed before K9 comes out exactly the same. Their look, size and orbits come from the
+   * seed; their triangles are reserved before any object is placed.
+   */
+  rings?: number;
+  moons?: number;
 }
 
 export interface MixResult {
@@ -141,6 +159,8 @@ export function mixPlanet(input: MixInput): MixResult {
   const placed: Placed[] = [];
   let spent = HULL_COST;
   let overBudget = 0;
+  const orbit = mixOrbiters(seed, input.rings ?? 0, input.moons ?? 0, input.palette);
+  spent += orbit.cost;
   const affordable = (cost: number) => {
     if (spent + cost <= TRIANGLE_BUDGET) return true;
     overBudget++;
@@ -317,7 +337,7 @@ export function mixPlanet(input: MixInput): MixResult {
         for (let t = 0; t < 8; t++) {
           const cp = rollParams(cs, rng, it.fixed);
           const rp = readParams(cs, cp);
-          if (cs.footprint(rp) > slot.maxFootprint) continue;
+          if (!fitsSlot(cs, rp, 1, slot)) continue;
           out.push({ slot: slot.name, family: it.family, params: cp, rot: grid(rng.next(), 0.01) });
           used.set(it, (used.get(it) ?? 0) + 1);
           cost += cs.cost(rp);
@@ -548,13 +568,18 @@ export function mixPlanet(input: MixInput): MixResult {
       }
       const r = spec.footprint(p);
       if (spec.small && rng.next() < d.slotShare) {
-        const host = freeSlot(nodes, r, rng);
+        const swing = d.motion === 'orbit' ? ORBIT_MOTION.radius : 0;
+        const host = freeSlot(nodes, spec, p, swing, rng);
         if (host) {
+          // A long creature that fits the seat only turned along it (a cat on a sill) keeps a
+          // turn that fits: the nearer of the two along the seat.
+          let rot = grid(rng.next(), 0.01);
+          if (!fitsSlot(spec, p, 1, host.spec, swing, rot)) rot = rot < 0.5 ? 0.25 : 0.75;
           const child: PlanetNode = {
             id: newId(),
             family: d.family,
             params: { ...d.params },
-            rot: grid(rng.next(), 0.01),
+            rot,
             scale: 1,
             colors: {},
             motion: d.motion ? [d.motion] : [],
@@ -602,10 +627,69 @@ export function mixPlanet(input: MixInput): MixResult {
     atmosphere: rule.atmosphere
       ? { glow: rule.atmosphere.glow, clouds: rule.atmosphere.clouds, tint: null }
       : base.atmosphere,
+    rings: orbit.rings,
+    moons: orbit.moons,
     nodes,
     show: rule.show ? topicShow(nodes, seed, rule.show) : defaultShow(nodes, seed),
   };
   return { recipe, notes };
+}
+
+/** Orbit speed factor ~ (1.6 / d)^1.5 (Kepler's third law), with exact operations only. */
+function kepler(d: number): number {
+  const k = Math.sqrt(1.6 / d);
+  return k * k * k;
+}
+
+/** Triangles of one ring and one moon (same numbers as planet/orbiters.ts, checked by a test). */
+export const RING_TRIANGLES = 256;
+export const MOON_TRIANGLES = 320;
+
+/**
+ * K9: rings and moons from the seed. Each draws from its own sub-seed, so asking for one more
+ * moon never changes the rings, and nothing else in the recipe moves.
+ */
+export function mixOrbiters(
+  seed: number,
+  ringCount: number,
+  moonCount: number,
+  palette: Palette,
+): { rings: Ring[]; moons: Moon[]; cost: number } {
+  const nr = Math.max(0, Math.min(LIMITS.rings, Math.round(ringCount) || 0));
+  const nm = Math.max(0, Math.min(LIMITS.moons, Math.round(moonCount) || 0));
+  const rings: Ring[] = [];
+  const rr = makeRng(subSeed(seed, 'rings'));
+  // Rings sit outside the tallest objects (1.35 R and up) and nest without touching.
+  let inner = grid(rr.float(1.35, 1.5), 0.01);
+  const colors = [palette.accent, ...palette.extra, palette.main];
+  for (let i = 0; i < nr; i++) {
+    const width = grid(rr.float(0.12, 0.42), 0.01);
+    const outer = Math.min(3.6, grid(inner + width, 0.01));
+    if (outer - inner < 0.05) break;
+    rings.push({
+      inner,
+      outer,
+      tilt: i === 0 ? grid(rr.float(-0.06, 0.06), 0.01) : rings[0]!.tilt,
+      style: rr.pick(RING_STYLES),
+      color: rr.chance(0.6) ? null : rr.pick(colors),
+    });
+    inner = Math.min(3.5, grid(outer + rr.float(0.04, 0.14), 0.01));
+  }
+  const moons: Moon[] = [];
+  const mr = makeRng(subSeed(seed, 'moons'));
+  // Nearest orbit beyond the rings; each next moon further out, slower (Kepler-ish).
+  let dist = Math.max(1.6, (rings.at(-1)?.outer ?? 1.3) + 0.25);
+  for (let i = 0; i < nm; i++) {
+    const d = Math.min(6, grid(dist + mr.float(0, 0.35), 0.01));
+    moons.push({
+      kind: mr.pick(MOON_KINDS),
+      size: grid(mr.float(0.06, 0.16), 0.01),
+      dist: d,
+      speed: grid((mr.chance(0.12) ? -1 : 1) * mr.float(0.6, 1.6) * kepler(d), 0.01),
+    });
+    dist = d + 0.45;
+  }
+  return { rings, moons, cost: rings.length * RING_TRIANGLES + moons.length * MOON_TRIANGLES };
 }
 
 /**
@@ -724,16 +808,22 @@ export function planDwellers(
   return { plan, cost };
 }
 
-/** A slot with room for something of footprint `r`, on any built node (or null). */
-function freeSlot(nodes: PlanetNode[], r: number, rng: Rng): { node: PlanetNode; slot: string } | null {
-  const open: { node: PlanetNode; slot: string }[] = [];
+/** A slot with room for one object of family `spec` (parameters `p`), on any built node (or null). */
+function freeSlot(
+  nodes: PlanetNode[],
+  spec: FamilySpec,
+  p: Params,
+  swing: number,
+  rng: Rng,
+): { node: PlanetNode; slot: string; spec: SlotSpec } | null {
+  const open: { node: PlanetNode; slot: string; spec: SlotSpec }[] = [];
   for (const n of nodes) {
-    const spec = n.family ? familySpec(n.family) : undefined;
-    if (!spec?.slots || (!n.at && !Object.values(n.slots).length && n.link)) continue;
-    for (const s of spec.slots(readParams(spec, n.params))) {
-      if (s.maxFootprint < r) continue;
+    const host = n.family ? familySpec(n.family) : undefined;
+    if (!host?.slots || (!n.at && !Object.values(n.slots).length && n.link)) continue;
+    for (const s of host.slots(readParams(host, n.params))) {
+      if (!fitsSlot(spec, p, 1, s, swing, 'best')) continue;
       if ((n.slots[s.name]?.length ?? 0) >= s.capacity) continue;
-      open.push({ node: n, slot: s.name });
+      open.push({ node: n, slot: s.name, spec: s });
     }
   }
   return open.length ? rng.pick(open) : null;

@@ -27,7 +27,7 @@ import {
 import { isKnown } from '../core/registry';
 import { makeRng, subSeed } from '../core/rng';
 import { offset, toLonLat, toVec } from '../core/sphere';
-import { validatePlanet } from '../core/validate';
+import { quant, validatePlanet } from '../core/validate';
 import { familySpec, readParams, rollParams } from '../mixer/families';
 import { AT_STEP, GAP, HULL_RADIUS, grid } from '../mixer/mix';
 import { showActions } from '../mixer/show';
@@ -37,6 +37,7 @@ import {
   connectorWidth,
   connectorsOf,
   depthOf,
+  fitsSlotNode,
   footprintOf,
   heightOf,
   isStanding,
@@ -167,32 +168,49 @@ function fixConnectors(r: PlanetRecipe, id: string, notes: string[]): void {
   }
 }
 
+/** Marks a node and the surface object it stands on as changed by hand. */
+function touch(r: PlanetRecipe, id: string): void {
+  const n = find(r, id);
+  if (n) n.kept = true;
+  const root = find(r, rootOf(r.nodes, id));
+  if (root) root.kept = true;
+}
+
+/** Checks a surface position for a node (or a new footprint) in recipe `r`. */
+function placeCheck(r: PlanetRecipe, id: string | null, at: [number, number], rad?: number): EditResult {
+  const n = id ? find(r, id) : undefined;
+  if (id && !n) return fail('unknown-node');
+  const radius = rad ?? (n ? footprintOf(n) : 0);
+  const ignore = new Set(id ? [id] : []);
+  const hit = overlaps(r.nodes, toVec(at[0], at[1]), radius, ignore);
+  if (hit.length) return fail('overlap', { with: hit[0]!.id });
+  if (cellCount(r.nodes, at, ignore) >= LIMITS.cellCap) return fail('cell-full');
+  return { ok: true, notes: [] };
+}
+
+/** Whether everything in the slots of `id` still fits after its parameters or size changed. */
+function slotsFit(r: PlanetRecipe, id: string): boolean {
+  const n = find(r, id);
+  if (!n) return false;
+  const specs = slotsOf(n);
+  for (const key of Object.keys(n.slots)) {
+    const s = specs.find((x) => x.name === key);
+    const kids = n.slots[key] ?? [];
+    if (!s || kids.length > s.capacity) return false;
+    for (const k of kids) {
+      const child = find(r, k);
+      if (!child || !fitsSlotNode(child, s)) return false;
+    }
+  }
+  return true;
+}
+
 export function createEditor(start: PlanetRecipe, options: EditorOptions = {}): Editor {
   let current = validatePlanet(start).recipe;
   const past: PlanetRecipe[] = [];
   const future: PlanetRecipe[] = [];
   const keep = options.history ?? 100;
   let snap = options.snap ?? false;
-
-  /** Marks a node and the surface object it stands on as changed by hand. */
-  const touch = (r: PlanetRecipe, id: string) => {
-    const n = find(r, id);
-    if (n) n.kept = true;
-    const root = find(r, rootOf(r.nodes, id));
-    if (root) root.kept = true;
-  };
-
-  /** Checks a surface position for a node (or a new footprint) in recipe `r`. */
-  const placeCheck = (r: PlanetRecipe, id: string | null, at: [number, number], rad?: number): EditResult => {
-    const n = id ? find(r, id) : undefined;
-    if (id && !n) return fail('unknown-node');
-    const radius = rad ?? (n ? footprintOf(n) : 0);
-    const ignore = new Set(id ? [id] : []);
-    const hit = overlaps(r.nodes, toVec(at[0], at[1]), radius, ignore);
-    if (hit.length) return fail('overlap', { with: hit[0]!.id });
-    if (cellCount(r.nodes, at, ignore) >= LIMITS.cellCap) return fail('cell-full');
-    return { ok: true, notes: [] };
-  };
 
   /** Commits a draft if the validator accepts it unchanged. */
   const commit = (draft: PlanetRecipe, result: EditResult): EditResult => {
@@ -237,8 +255,11 @@ export function createEditor(start: PlanetRecipe, options: EditorOptions = {}): 
         if (r.nodes.length >= LIMITS.nodes) return fail('limit');
         const rolled = rollParams(spec, makeRng(op.seed ?? 1));
         const params = { ...rolled, ...op.params };
+        // On the same 0.001 grid the validator stores (a mug of size 0.0035 is built as
+        // 0.004), so the checks below see the object that will be built.
+        for (const [key, v] of Object.entries(readParams(spec, params)))
+          params[key] = typeof v === 'number' ? Math.round(quant(v, 0.001) * 1e6) / 1e6 + 0 : v;
         const p = readParams(spec, params);
-        for (const key of Object.keys(params)) if (key in p) params[key] = p[key]!;
         const scale = grid(Math.min(LIMITS.scaleMax, Math.max(LIMITS.scaleMin, op.scale ?? 1)), 0.01);
         const at = placeAt(op.at, snap);
         const check = placeCheck(r, null, at, spec.footprint(p) * scale);
@@ -275,6 +296,12 @@ export function createEditor(start: PlanetRecipe, options: EditorOptions = {}): 
         if (!n) return fail('unknown-node');
         if (n.link) return fail('not-allowed');
         n.rot = grid(((op.rot % 1) + 1) % 1, 0.01) % 1;
+        // A long thing on a narrow seat (a cat on a sill) fits only turned along it.
+        const p = parentOf(r.nodes, n.id);
+        if (p) {
+          const slot = slotsOf(p.parent).find((s) => s.name === p.slot);
+          if (!slot || !fitsSlotNode(n, slot)) return fail('too-big');
+        }
         touch(r, n.id);
         return commit(r, { ok: true, notes });
       }
@@ -286,7 +313,7 @@ export function createEditor(start: PlanetRecipe, options: EditorOptions = {}): 
         const p = parentOf(r.nodes, n.id);
         if (p) {
           const slot = slotsOf(p.parent).find((s) => s.name === p.slot);
-          if (!slot || footprintOf(n) > slot.maxFootprint) return fail('too-big');
+          if (!slot || !fitsSlotNode(n, slot)) return fail('too-big');
         } else {
           const check = placeCheck(r, n.id, n.at!);
           if (!check.ok) return check;
@@ -355,7 +382,7 @@ export function createEditor(start: PlanetRecipe, options: EditorOptions = {}): 
           } else {
             const p = parentOf(trial.nodes, t.id)!;
             const slot = slotsOf(p.parent).find((s) => s.name === p.slot);
-            if (!slot || footprintOf(t) > slot.maxFootprint) {
+            if (!slot || !fitsSlotNode(t, slot)) {
               last = fail('too-big');
               continue;
             }
@@ -441,7 +468,7 @@ export function createEditor(start: PlanetRecipe, options: EditorOptions = {}): 
         const old = parentOf(r.nodes, n.id);
         const list = (target.slots[op.slot] ?? []).filter((c) => c !== n.id);
         if (list.length >= slot.capacity) return fail('slot-full');
-        if (footprintOf(n) > slot.maxFootprint) return fail('too-big');
+        if (!fitsSlotNode(n, slot)) return fail('too-big');
         if (depthOf(r.nodes, target.id) + 1 + heightOf(r.nodes, n.id) > LIMITS.stackDepth)
           return fail('too-deep');
         if (old) {
@@ -546,23 +573,6 @@ export function createEditor(start: PlanetRecipe, options: EditorOptions = {}): 
         // An operation this version does not know (e.g. from a newer app).
         return fail('not-allowed');
     }
-  }
-
-  /** Whether everything in the slots of `id` still fits after its parameters or size changed. */
-  function slotsFit(r: PlanetRecipe, id: string): boolean {
-    const n = find(r, id);
-    if (!n) return false;
-    const specs = slotsOf(n);
-    for (const key of Object.keys(n.slots)) {
-      const s = specs.find((x) => x.name === key);
-      const kids = n.slots[key] ?? [];
-      if (!s || kids.length > s.capacity) return false;
-      for (const k of kids) {
-        const child = find(r, k);
-        if (!child || footprintOf(child) > s.maxFootprint) return false;
-      }
-    }
-    return true;
   }
 
   return {

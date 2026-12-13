@@ -1,0 +1,167 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/**
+ * K9: a galaxy of 100 planets. Budgets from the plan ("100 planets smooth on a mid phone"):
+ *   overview  all planets far, ≤ 50 draw calls, JS frame ≤ 16 ms with the CPU slowed 4×
+ *             (Chrome's own throttling, the usual stand-in for a mid phone)
+ *   close up  ≤ 3 full planets, ≤ 450 draw calls
+ *   memory    flying to ten planets and back twice does not grow the GPU objects
+ * Plus the keyboard, poking, the idle frame loop and `<planedaro-galaxy>` from a code.
+ */
+
+const stats = (page: Page) => page.evaluate(() => window.galaxyStats());
+
+/**
+ * Median JS time of `n` frames drawn back to back (view.frame() = update + render call). The clock
+ * moves 1/60 s per frame, so planets, the centre and the dust really move (a paused galaxy would
+ * skip work and measure too little).
+ */
+const frameMedian = (page: Page, n: number) =>
+  page.evaluate((count) => {
+    const t: number[] = [];
+    const t0 = window.galaxyView.time;
+    for (let i = 0; i < count; i++) {
+      window.galaxyView.seek(t0 + (i + 1) / 60);
+      window.galaxyView.frame();
+      t.push(window.galaxyView.stats().frameMs);
+    }
+    t.sort((a, b) => a - b);
+    return t[Math.floor(t.length / 2)]!;
+  }, n);
+
+/** Waits until the focused planet is built and nothing is queued. */
+const settle = (page: Page) =>
+  expect
+    .poll(
+      async () => {
+        const s = await stats(page);
+        return s.lods.focus === 1 && s.queued === 0 && s.built > 0;
+      },
+      { timeout: 150_000, intervals: [500] },
+    )
+    .toBe(true);
+
+test('galaxy: 100 planets, four levels, budgets, keys, element', async ({ page }, info) => {
+  const q = (info.project.metadata as { query?: string }).query ?? '';
+  test.skip(q === '' && !process.env.PLANEDARO_REAL_GPU, 'WebGPU project needs a real GPU');
+  await page.setViewportSize({ width: 1000, height: 760 });
+  await page.goto(`galaxy.html${q ? `${q}&` : '?'}n=100&still`);
+  await expect
+    .poll(() => page.evaluate(() => window.galaxyStats?.().ready ?? false), { timeout: 60_000 })
+    .toBe(true);
+
+  // --- overview
+  // Paused galaxy: it draws its first frames, then rests (render on demand). Draw one more to read.
+  await expect.poll(async () => (await stats(page)).frames, { timeout: 30_000 }).toBeGreaterThan(0);
+  await page.evaluate(() => window.galaxyView.frame());
+  let s = await stats(page);
+  expect(s.planets).toBe(100);
+  expect(s.lods).toEqual({ far: 100, mid: 0, near: 0, focus: 0 });
+  expect(s.drawCalls).toBeGreaterThan(5);
+  expect(s.drawCalls).toBeLessThanOrEqual(50);
+  const baseline = s.memory;
+
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  const overviewMs = await frameMedian(page, 30);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  console.log(`overview frame (4x CPU): ${overviewMs.toFixed(2)} ms, ${s.drawCalls} calls`);
+  expect(overviewMs).toBeLessThanOrEqual(16);
+
+  // Idle: clock paused, camera at rest → the frame loop stops by itself.
+  await expect.poll(async () => (await stats(page)).running, { timeout: 10_000 }).toBe(false);
+
+  // --- close up
+  await page.evaluate(() => window.galaxyView.focus(0));
+  await settle(page);
+  await page.waitForTimeout(1500);
+  s = await stats(page);
+  expect(s.lods.focus).toBe(1);
+  expect(s.lods.near + s.lods.focus).toBeLessThanOrEqual(3);
+  expect(s.drawCalls).toBeLessThanOrEqual(450);
+  console.log(`close up: ${s.drawCalls} calls, ${s.triangles} triangles, lods ${JSON.stringify(s.lods)}`);
+
+  // Poking the focused planet plays its show (or the centre's when the planet has none).
+  const len = await page.evaluate(() => window.galaxyView.poke());
+  expect(len).toBeGreaterThan(0);
+  expect((await stats(page)).pokes.at(-1)).toBeGreaterThanOrEqual(-1);
+
+  // --- memory: fly to ten planets and back. Caches stay inside their limits. Released, the GPU
+  // holds what it held before, plus the few things made once and shared for good (the hull sphere
+  // of the middle level, a planet texture cached by the kit). So: tour, release, count; tour again,
+  // release, and the count must be exactly the same. One leaked texture per tour would show.
+  const tour = async () => {
+    for (const i of [5, 17, 33, 48, 60, 71, 80, 88, 94, 99]) {
+      await page.evaluate((k) => window.galaxyView.focus(k), i);
+      await settle(page);
+    }
+    await page.evaluate(() => window.galaxyView.focus(-1));
+    await expect.poll(async () => (await stats(page)).lods.far, { timeout: 30_000 }).toBe(100);
+    await page.evaluate(() => window.galaxyView.frame());
+    const full = await stats(page);
+    expect(full.built).toBeLessThanOrEqual(6);
+    expect(full.mids).toBeLessThanOrEqual(64);
+    // Released, and whatever was still being built when it was asked has let go too.
+    await page.evaluate(async () => {
+      await window.galaxyView.releaseCaches();
+      window.galaxyView.frame();
+    });
+    const released = await stats(page);
+    expect(released.built).toBe(0);
+    expect(released.mids).toBe(0);
+    return { full: full.memory, released: released.memory };
+  };
+  const one = await tour();
+  const two = await tour();
+  console.log(
+    `memory: start ${JSON.stringify(baseline)}, tour 1 ${JSON.stringify(one)}, tour 2 ${JSON.stringify(two)}`,
+  );
+  expect(two.released).toEqual(one.released);
+  // "Made once and shared" is a handful, not a planet's worth.
+  expect(one.released.textures - baseline.textures).toBeLessThanOrEqual(4);
+  expect(one.released.geometries - baseline.geometries).toBeLessThanOrEqual(4);
+
+  // --- keyboard: Tab steps to the first planet, Escape goes back, Enter pokes the centre.
+  await page.locator('#sky canvas').focus();
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => window.galaxyView.focused)).toBe(0);
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(() => window.galaxyView.focused)).toBe(-1);
+  await page.keyboard.press('Enter');
+  expect((await stats(page)).pokes.at(-1)).toBe(-1);
+
+  // --- <planedaro-galaxy> from a share code: a "ready" event with the planet count.
+  const ready = await page.evaluate(async () => {
+    const code = await window.galaxyCode();
+    return new Promise<{ name: string; planets: number }>((ok, fail) => {
+      const el = document.createElement('planedaro-galaxy');
+      el.style.cssText = 'position:fixed;left:0;top:0;width:320px;height:240px';
+      el.setAttribute('code', code);
+      el.setAttribute('still', '');
+      el.addEventListener('ready', (e) => ok((e as CustomEvent<{ name: string; planets: number }>).detail), {
+        once: true,
+      });
+      el.addEventListener(
+        'failed',
+        (e) => fail(new Error((e as CustomEvent<{ message: string }>).detail.message)),
+        { once: true },
+      );
+      document.body.append(el);
+    });
+  });
+  expect(ready.planets).toBe(100);
+
+  // A bad code fails politely.
+  const failed = await page.evaluate(
+    () =>
+      new Promise<string>((ok) => {
+        const el = document.createElement('planedaro-galaxy');
+        el.addEventListener('failed', (e) => ok((e as CustomEvent<{ message: string }>).detail.message), {
+          once: true,
+        });
+        el.setAttribute('code', 'g1.not-a-galaxy');
+        document.body.append(el);
+      }),
+  );
+  expect(failed).toMatch(/no galaxy/);
+});

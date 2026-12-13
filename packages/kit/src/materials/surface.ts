@@ -313,6 +313,7 @@ export class Surface {
     const grid = new Float32Array(gw * gh);
     for (let gy = 0; gy < gh; gy++)
       for (let gx = 0; gx < gw; gx++) grid[gy * gw + gx] = this.fbmAt(gx * s, gy * s, scale, 4, salt);
+    const g = (xx: number, yy: number) => grid[Math.min(gh - 1, yy) * gw + Math.min(gw - 1, xx)]!;
     this.pixels((x, y, i, ch) => {
       const fx = x / s;
       const fy = y / s;
@@ -320,7 +321,6 @@ export class Surface {
       const y0 = Math.floor(fy);
       const tx = fx - x0;
       const ty = fy - y0;
-      const g = (xx: number, yy: number) => grid[Math.min(gh - 1, yy) * gw + Math.min(gw - 1, xx)]!;
       const n =
         (g(x0, y0) * (1 - tx) + g(x0 + 1, y0) * tx) * (1 - ty) +
         (g(x0, y0 + 1) * (1 - tx) + g(x0 + 1, y0 + 1) * tx) * ty;

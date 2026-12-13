@@ -51,6 +51,9 @@ importers:
 
   packages/kit:
     dependencies:
+      fflate:
+        specifier: ^0.8.4
+        version: 0.8.4
       manifold-3d:
         specifier: ^4.0.0
         version: 4.0.0
@@ -58,6 +61,9 @@ importers:
       '@types/three':
         specifier: ^0.187.0
         version: 0.187.0
+      gltf-validator:
+        specifier: 2.0.0-dev.3.10
+        version: 2.0.0-dev.3.10
       three:
         specifier: ^0.187.0
         version: 0.187.0
@@ -630,6 +636,9 @@ packages:
     resolution: {integrity: sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==}
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
     os: [darwin]
+
+  gltf-validator@2.0.0-dev.3.10:
+    resolution: {integrity: sha512-odJ4k0tRkGXiDGn78yDBg+fBbAIvBnXxh3RwAta0emSxGtyagFE8B4xELB1oYe3S5RD8Ci3uZAsZaascH2LAEQ==}
 
   human-id@4.2.2:
     resolution: {integrity: sha512-Z+8unD6em/MJwyrkWQ2M3wygRGI1+MztbutiNwk1DCuEPXOZRWGjtcMPZYP1exY9iNZMhd7ZOSMQSo9WYtiQRw==}
@@ -1343,6 +1352,8 @@ snapshots:
 
   fsevents@2.3.3:
     optional: true
+
+  gltf-validator@2.0.0-dev.3.10: {}
 
   human-id@4.2.2: {}
 

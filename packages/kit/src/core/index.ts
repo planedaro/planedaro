@@ -21,3 +21,8 @@ export * from './validate';
 export * from './migrate';
 export * from './codec';
 export * from './derive';
+export * from './birth';
+export * from './name';
+export * from './png';
+export * from './file';
+export * from './galaxy';

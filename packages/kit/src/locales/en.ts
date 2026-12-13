@@ -329,6 +329,12 @@ export const en: Locale = {
     maker: 'Made by',
     derivedFrom: 'Derived from',
     none: 'none',
+    notBorn: 'not born yet',
+    unnamed: 'Unnamed planet',
+  },
+  constellationAlt: (name, stars) => {
+    const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+    return `${name} constellation, ${words[stars] ?? stars} stars.`;
   },
   units: { km: 'km', hours: 'hours', days: 'days', celsius: '°C' },
   describe: (d) => {
@@ -350,5 +356,50 @@ export const en: Locale = {
     const [date, time] = born.split('T');
     const [y, m, dd] = (date ?? '').split('-').map(Number);
     return `${dd} ${MONTHS[(m ?? 1) - 1]} ${y}, ${time}`;
+  },
+  galaxy: {
+    card: 'Galaxy card',
+    planets: 'Planets',
+    farthest: 'Farthest orbit',
+    longestYear: 'Longest year',
+    core: 'Heart',
+    crown: 'Crown',
+    surround: 'Around',
+    dust: 'Dust',
+    unnamed: 'Unnamed galaxy',
+    units: { orbit: 'units', minutes: 'min' },
+    cores: {
+      sun: 'Sun',
+      binary: 'Twin suns',
+      pulsar: 'Pulsar',
+      'black-hole': 'Black hole',
+      'nebula-heart': 'Nebula heart',
+      crystal: 'Crystal',
+      'clockwork-sun': 'Clockwork sun',
+      'lantern-star': 'Lantern star',
+    },
+    crowns: {
+      none: 'none',
+      flare: 'Flares',
+      beams: 'Beams',
+      'halo-ring': 'Halo ring',
+      plasma: 'Plasma',
+      petals: 'Petals',
+    },
+    surrounds: {
+      none: 'none',
+      'dust-belt': 'Dust belt',
+      'comet-shower': 'Comet shower',
+      trinkets: 'Trinkets',
+      asteroids: 'Asteroids',
+      aurora: 'Aurora',
+    },
+    dustShapes: { none: 'none', spiral: 'Spiral', elliptic: 'Elliptic', irregular: 'Irregular' },
+    describe: (d) => {
+      const name = d.name || 'An unnamed galaxy';
+      const some = d.names.filter(Boolean).slice(0, 3);
+      const list = some.length ? `, among them ${some.join(', ')}` : '';
+      return `${name}: a ${d.dust.toLowerCase()} galaxy around a ${d.core.toLowerCase()}, with ${d.planets} planet${d.planets === 1 ? '' : 's'}${list}.`;
+    },
   },
 };

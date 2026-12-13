@@ -124,6 +124,10 @@ export interface Particles {
 export const MAX_PARTICLES = 640;
 const MAX_RINGS = 24;
 
+/** The clock an emitter runs on, picked from the three the planet passes in. */
+const clockOf = (c: ParticleClock, planet: number, show: number, real: number) =>
+  c === 'planet' ? planet : c === 'show' ? show : real;
+
 export function makeParticles(emitters: readonly Emitter[], capacity = MAX_PARTICLES): Particles {
   const group = new Group();
   group.name = 'particles';
@@ -327,9 +331,6 @@ export function makeParticles(emitters: readonly Emitter[], capacity = MAX_PARTI
     const age = rel - born;
     return age >= 0 && age <= life ? age : -1;
   };
-
-  const clockOf = (c: ParticleClock, planet: number, show: number, real: number) =>
-    c === 'planet' ? planet : c === 'show' ? show : real;
 
   return {
     object: group,

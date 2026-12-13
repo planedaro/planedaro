@@ -11,6 +11,16 @@ A family is a kind of object (house, desk, bridge…) that the planet builder ca
 
 **Slots.** A desk has a `top`, a chair a `seat`, a shelf one slot per board (`level-1`…), a house its sills and a crate its lid. Since K6d the sills that are slots are deep window boxes (things up to footprint 0.016, a pot's foot stays on the stone, nothing reaches into the window), and a workbench keeps the end with its vice free. A slot has a capacity and a largest footprint; `families-k6c.test.ts` checks that every seat lies on the real surface and that anything that fits a shelf level by footprint also fits under the board above.
 
+**What fits a slot (after K9).** Reach alone is not enough: a book's corner can stand on air at the front edge of a sill, a crate turned on a crate of the same size sticks out at its corners, and a lamp grown big enough goes through the board above. One rule, `fitsSlot(spec, params, scale, slot)`, now decides, and the mixer, the editor and the validator all ask it:
+
+- the object's **reach** (`footprint`) is at most the slot's `maxFootprint`;
+- its **foot** (`FamilySpec.base`, the part that rests on the furniture, turned any way) stays within the slot's `seat`, the least distance from the seat point to the edge;
+- its **height** (`FamilySpec.height`) stays under the slot's `maxHeight` (a shelf board above);
+- next to a **rail** (a chair's back and arms), anything taller than the rail keeps its whole reach inside it;
+- a **long foot** (`FamilySpec.baseAcross`, a cat) on a **narrow seat** (`SlotSpec.seatSide`, a window sill) may fit turned along it where its round foot does not. The rule then checks the foot as a box at the turn it really has, so the editor refuses to turn a cat on a sill across it, and the mixer turns a cat it puts on a sill along it.
+
+`slot-fit.test.ts` proves it on built geometry: every small family's foot and top stay within `base()` and `height()`, and for every slot of every furniture family, every small family at its extremes, turned three ways, at the largest size the editor lets in, stands on the seat, has furniture under every point of its foot (and of the whole circle its foot may cover, or of its foot box at its turn), and meets nothing of the furniture within its reach.
+
 **Show.** Every standing object can `jump`, `spin`, `flash` and `wobble` in the poke show; the column below lists its own extra pose. Connectors do not move.
 
 **Main colour.** Changing an object's main colour or material repaints this material role.
@@ -68,7 +78,7 @@ A family is a kind of object (house, desk, bridge…) that the planet builder ca
 
 ## Adding a family
 
-1. A `FamilySpec` in `packages/kit/src/mixer/families.ts` (or `registerFamilySpec` from a plugin): parameters, `footprint`, `cost`, optional `slots`, `small`, `span` and `spanWidth`.
+1. A `FamilySpec` in `packages/kit/src/mixer/families.ts` (or `registerFamilySpec` from a plugin): parameters, `footprint`, `cost`, optional `slots`, `small`, `span` and `spanWidth`. A small family also gives `base` (reach of its foot) and `height`: without a height it never fits a slot with a board above or a rail.
 2. A builder in `packages/kit/src/families/`: local space, y up, front +z; ask the context for material roles, never for a colour. Use `spun` for turned shapes (profile top to bottom), leave out faces nobody can see.
 3. Register both, add the id to the catalogue (append only), add names to both locales, and give it a budget line in `planet.test.ts`.
-4. Measure: run the family over every style and many parameter sets; set the footprint to the largest reach and the cost to the largest triangle count plus 3 %.
+4. Measure: run the family over every style and many parameter sets; set the footprint to the largest reach and the cost to the largest triangle count plus 3 % (and for a small family the foot and the height, also plus 3 %).

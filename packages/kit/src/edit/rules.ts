@@ -4,15 +4,28 @@
  */
 import { cellAt, cellOf, cellRings, ringsFor } from '../core/cells';
 import { LIMITS, type PlanetNode } from '../core/recipe';
+import { ORBIT_MOTION } from '../core/catalog';
 import { angle, toVec, type Vec3 } from '../core/sphere';
-import { familySpec, readParams, type FamilySpec, type SlotSpec } from '../mixer/families';
+import { familySpec, fitsSlot, readParams, type FamilySpec, type SlotSpec } from '../mixer/families';
 import { GAP, HULL_COST, HULL_RADIUS, TRIANGLE_BUDGET, connectorEnds, pipeBlockedBy } from '../mixer/mix';
 
 /** Footprint radius of a node at its scale (planet units); 0 for connectors and unknown families. */
 export function footprintOf(n: PlanetNode): number {
   const spec = n.family ? familySpec(n.family) : undefined;
   if (!spec || spec.span) return 0;
-  return spec.footprint(readParams(spec, n.params)) * n.scale;
+  const swing = n.motion.includes('orbit') ? ORBIT_MOTION.radius : 0;
+  return (spec.footprint(readParams(spec, n.params)) + swing) * n.scale;
+}
+
+/**
+ * Whether node `n` fits `slot` at its scale and motion: a small object whose reach, foot, height
+ * and rail all fit (`fitsSlot`). The editor and the validator both ask this.
+ */
+export function fitsSlotNode(n: PlanetNode, slot: SlotSpec): boolean {
+  const spec = n.family ? familySpec(n.family) : undefined;
+  if (!spec?.small) return false;
+  const swing = n.motion.includes('orbit') ? ORBIT_MOTION.radius : 0;
+  return fitsSlot(spec, readParams(spec, n.params), n.scale, slot, swing, n.rot);
 }
 
 /** Upper bound of the triangles a node costs (see `FamilySpec.cost`). */
@@ -193,7 +206,7 @@ export function placementProblems(nodes: readonly PlanetNode[]): PlacementProble
 
 /**
  * Slot children that break a slot rule: unknown slot, over capacity, not a small object, or
- * too big for the slot. Their own slot children count as misfits too (they go with them).
+ * not fitting the slot (too wide, its foot off the edge, too tall: `fitsSlotNode`). Their own slot children count as misfits too (they go with them).
  */
 export function misfitSlotChildren(nodes: readonly PlanetNode[]): Set<string> {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -204,12 +217,7 @@ export function misfitSlotChildren(nodes: readonly PlanetNode[]): Set<string> {
       const s = specs.find((x) => x.name === key);
       (n.slots[key] ?? []).forEach((id, i) => {
         const child = byId.get(id);
-        const fits =
-          s !== undefined &&
-          child !== undefined &&
-          i < s.capacity &&
-          specOf(child)?.small === true &&
-          footprintOf(child) <= s.maxFootprint;
+        const fits = s !== undefined && child !== undefined && i < s.capacity && fitsSlotNode(child, s);
         if (!fits) for (const x of subtree(nodes, id)) bad.add(x);
       });
     }

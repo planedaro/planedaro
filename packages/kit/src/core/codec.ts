@@ -66,18 +66,20 @@ async function pump(stream: ReadableStream<Uint8Array>, limit: number): Promise<
   return out;
 }
 
-async function deflate(bytes: Uint8Array): Promise<Uint8Array> {
+/** deflate-raw with the platform's CompressionStream (also used for galaxy codes). */
+export async function deflate(bytes: Uint8Array): Promise<Uint8Array> {
   const s = new Blob([bytes as BlobPart]).stream().pipeThrough(new CompressionStream('deflate-raw'));
   return (await pump(s, Number.MAX_SAFE_INTEGER)) ?? new Uint8Array();
 }
 
-async function inflate(bytes: Uint8Array, limit: number): Promise<Uint8Array | null> {
+/** inflate-raw that stops past `limit` bytes (decompression-bomb guard); null on bad data. */
+export async function inflate(bytes: Uint8Array, limit: number): Promise<Uint8Array | null> {
   const s = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
   return pump(s, limit);
 }
 
 /** Removes fields that equal the defaults (deep, for plain objects only). */
-function stripDefaults(value: unknown, def: unknown): unknown {
+export function stripDefaults(value: unknown, def: unknown): unknown {
   if (JSON.stringify(value) === JSON.stringify(def)) return undefined;
   if (
     value &&
@@ -98,7 +100,7 @@ function stripDefaults(value: unknown, def: unknown): unknown {
 }
 
 /** Fills defaults back in (inverse of stripDefaults), before validation. */
-function fillDefaults(value: unknown, def: unknown): unknown {
+export function fillDefaults(value: unknown, def: unknown): unknown {
   if (value === undefined) return def;
   if (
     value &&

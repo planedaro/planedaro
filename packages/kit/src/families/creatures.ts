@@ -299,8 +299,9 @@ export const buildSnail: FamilyBuilder = (p, c) => {
   const k = p.size as number;
   const s = skinOf(c);
   const g = creatureRoot('snail', k);
-  // A soft foot that is a little longer than the shell.
-  g.add(ell(s.belly, 0.0019 * k, 0.0014 * k, 0.0068 * k, 0, 0.0012 * k, 0.0008 * k, 1));
+  // A soft foot that is a little longer than the shell, its underside on the ground (not
+  // pressed into it: in a slot it would cut into the furniture).
+  g.add(ell(s.belly, 0.0019 * k, 0.0014 * k, 0.0068 * k, 0, 0.0014 * k, 0.0008 * k, 1));
   // The shell: a ball with a spiral ridge (two rings), leaning back.
   const shell = limb('shell', 0, 0.0052 * k, -0.0012 * k);
   shell.add(ell(s.fur, 0.0026 * k, 0.0039 * k, 0.0039 * k, 0, 0, 0, 2));

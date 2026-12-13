@@ -91,6 +91,11 @@ function hex(x: unknown): Hex | null {
   return null;
 }
 
+/** A finite number clamped to [min, max] and rounded to `step`, else `fallback` (validator rules). */
+export const clampNumber = num;
+/** "#rrggbb" (or "#rgb", widened) in lower case, else null. */
+export const cleanHex = hex;
+
 // Invisible, bidi-control and other format characters that can spoof or break text.
 const INVISIBLE =
   // Matching control and combining format characters is the point here.

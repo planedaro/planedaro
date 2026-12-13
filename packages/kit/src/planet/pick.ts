@@ -139,7 +139,7 @@ export function makePicker(baked: readonly Mesh[], parts: readonly MovingPart[],
         inverse.copy(matrix).invert();
         local.copy(ray).applyMatrix4(inverse);
         const pos = p.batch.geometry.getAttribute('position');
-        triangles(p.node, pos, (p.batch.material as Material).side, null, p.start, p.count);
+        triangles(p.node, pos, p.batch.material.side, null, p.start, p.count);
       }
       return best;
     },

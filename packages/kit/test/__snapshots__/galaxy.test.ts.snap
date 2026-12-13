@@ -1,0 +1,26 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`orbits > places planets with exact maths: the same numbers in every engine 1`] = `
+[
+  [
+    -1.32931717,
+    -0.439647101,
+    5.370486597,
+  ],
+  [
+    -7.058317674,
+    0.044587581,
+    -3.547980209,
+  ],
+  [
+    9.161302628,
+    -0.603664421,
+    -5.032596092,
+  ],
+  [
+    -0.904510433,
+    -0.488407125,
+    12.949263275,
+  ],
+]
+`;

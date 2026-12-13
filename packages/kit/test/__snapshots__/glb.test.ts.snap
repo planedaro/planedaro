@@ -1,0 +1,3 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`GLB export of planets > is byte-identical run after run 1`] = `"a9a5beb0654b47d5"`;

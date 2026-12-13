@@ -80,6 +80,10 @@ const lit = (color: string): MeshBasicMaterial => {
  * Builds the scene of `secret` at `at` (planet space, on the ground at the keeper) with outward
  * direction `up`, `height` the keeper's height.
  */
+const ease = (x: number) => x * x * (3 - 2 * x);
+const still = (_t: number): void => undefined;
+const noEmitters = (_start: number): Emitter[] => [];
+
 export function makeSecretScene(
   secret: string,
   at: Vector3,
@@ -99,9 +103,8 @@ export function makeSecretScene(
   const top = at.clone().addScaledVector(up, height);
   const q = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), up);
   const len = SECRET_SECONDS[secret] ?? 4;
-  let pose: (t: number) => void = () => {};
-  let emit: (start: number) => Emitter[] = () => [];
-  const ease = (x: number) => x * x * (3 - 2 * x);
+  let pose: (t: number) => void = still;
+  let emit: (start: number) => Emitter[] = noEmitters;
 
   if (secret === 'comet' || secret === 'shooting-star') {
     const many = secret === 'shooting-star' ? 3 : 1;

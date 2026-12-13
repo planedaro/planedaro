@@ -7,6 +7,7 @@
  * around it, tilted, and scaled (with an optional squash).
  */
 import { ACTION_SECONDS } from '../mixer/show';
+import { ORBIT_MOTION } from '../core/catalog';
 
 export interface Pose {
   /** Along the object's up axis, in its own units (before its scale). */
@@ -19,12 +20,38 @@ export interface Pose {
   /** Uniform scale factor and an extra height factor (squash < 1, stretch > 1). */
   scale: number;
   squash: number;
+  /** K9: sideways offset along the object's own x and z axes, in its own units (before its scale). */
+  sideX: number;
+  sideZ: number;
 }
 
-export const restPose = (): Pose => ({ lift: 0, turn: 0, tiltX: 0, tiltZ: 0, scale: 1, squash: 1 });
+export const restPose = (): Pose => ({
+  lift: 0,
+  turn: 0,
+  tiltX: 0,
+  tiltZ: 0,
+  scale: 1,
+  squash: 1,
+  sideX: 0,
+  sideZ: 0,
+});
 
-/** Motions this version plays on a whole object. 'steam' is the steam vents; others wait. */
-export const PLAYED_MOTIONS = ['spin', 'sway', 'bob', 'blink', 'pulse', 'wave', 'swing', 'flap'] as const;
+/**
+ * Motions played on a whole object. 'steam' is the steam vents and 'smoke' / 'sparkle' are
+ * particles (K7); 'orbit' (K9) circles the object slowly around its own spot.
+ */
+export const PLAYED_MOTIONS = [
+  'spin',
+  'sway',
+  'bob',
+  'blink',
+  'pulse',
+  'wave',
+  'swing',
+  'flap',
+  'orbit',
+] as const;
+export { ORBIT_MOTION };
 
 const TAU = Math.PI * 2;
 
@@ -69,6 +96,12 @@ export function addMotion(
         break;
       case 'flap':
         out.squash *= 1 + 0.06 * Math.sin(w(0.9));
+        break;
+      case 'orbit':
+        // A slow circle around the spot, facing the way it goes (a little bird, a drone, a boat).
+        out.sideX += ORBIT_MOTION.radius * Math.cos(w(ORBIT_MOTION.seconds));
+        out.sideZ += ORBIT_MOTION.radius * Math.sin(w(ORBIT_MOTION.seconds));
+        out.turn -= w(ORBIT_MOTION.seconds);
         break;
     }
   }

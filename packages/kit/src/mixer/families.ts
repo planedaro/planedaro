@@ -7,7 +7,7 @@
  * `validatePlanet()` unchanged.
  */
 
-import { dhypot } from '../core/dmath';
+import { dcos, dhypot, dsin } from '../core/dmath';
 import type { ParamValue } from '../core/recipe';
 import type { Rng } from '../core/rng';
 
@@ -37,6 +37,25 @@ export interface FamilySpec {
    * that real objects never cost more than this.
    */
   cost(p: Params): number;
+  /**
+   * Reach of its foot: the part that rests on the ground or on furniture, turned any way. At
+   * most the footprint, which is the default. In a slot the foot must stay on the furniture
+   * (`SlotSpec.seat`); a pot's plant may lean out over the edge, its pot may not. Fitted to the
+   * built objects and tested as an upper bound, like `cost`.
+   */
+  base?: (p: Params) => number;
+  /**
+   * Half the width of its foot across its body (its own x; the body runs along z), for long
+   * things such as a cat: turned along a narrow seat (a sill) it may fit where its round
+   * `base` does not (`SlotSpec.seatSide`). At most `base`. Fitted and tested as an upper bound.
+   */
+  baseAcross?: (p: Params) => number;
+  /**
+   * Height of its top above its foot, unscaled. Where a slot has a ceiling or a rail
+   * (`SlotSpec.maxHeight`, `SlotSpec.rail`) an object without a height never fits there.
+   * Fitted and tested as an upper bound.
+   */
+  height?: (p: Params) => number;
   /**
    * A connector (pipes): built in planet space between the two nodes in `node.link` instead of
    * standing at one point. Its path follows its ends when they move.
@@ -74,6 +93,74 @@ export interface SlotSpec {
   capacity: number;
   /** Largest footprint (radius, before scaling) an object may have to fit. */
   maxFootprint: number;
+  /**
+   * How far the surface reaches from the seat point, the least in any direction (the front
+   * edge of a sill, the side of a crate lid): an object's foot (`FamilySpec.base`) must stay
+   * inside it. Default: `maxFootprint`.
+   */
+  seat?: number;
+  /**
+   * For a long, narrow seat (a sill): the room along it (the slot's x) from the seat point;
+   * `seat` is then the room across it (the slot's z, front and back). A long foot
+   * (`FamilySpec.baseAcross`) turned along the seat may fit where its round foot does not.
+   */
+  seatSide?: number;
+  /** Room above the seat, up to the board above (a shelf). */
+  maxHeight?: number;
+  /**
+   * A low wall round the seat (a chair's back and arms): anything taller than `height` above
+   * the seat keeps its whole reach within `reach`.
+   */
+  rail?: { height: number; reach: number };
+}
+
+/**
+ * Whether an object of family `spec` with read parameters `p`, scaled by `scale`, fits `slot`:
+ * its reach, its foot, its height and the rail. `swing` is how far its motion carries it off its
+ * spot (the 'orbit' motion). `rot` is its turn in the slot (in turns, as `PlanetNode.rot`):
+ * a long foot turned along a narrow seat may fit there (`SlotSpec.seatSide`); 'best' asks
+ * whether some turn fits, and without `rot` only a foot that fits turned any way does. One rule
+ * for the mixer, the editor and the validator, so they never disagree about what fits.
+ */
+export function fitsSlot(
+  spec: FamilySpec,
+  p: Params,
+  scale: number,
+  slot: SlotSpec,
+  swing = 0,
+  rot?: number | 'best',
+): boolean {
+  const reach = (spec.footprint(p) + swing) * scale;
+  if (reach > slot.maxFootprint) return false;
+  const foot = ((spec.base ? spec.base(p) : spec.footprint(p)) + swing) * scale;
+  if (foot > (slot.seat ?? slot.maxFootprint) && !turnedFits(spec, p, scale, slot, swing, rot)) return false;
+  if (slot.maxHeight === undefined && !slot.rail) return true;
+  const h = spec.height ? spec.height(p) * scale : Infinity;
+  if (slot.maxHeight !== undefined && h > slot.maxHeight) return false;
+  return !slot.rail || h <= slot.rail.height || reach <= slot.rail.reach;
+}
+
+/**
+ * The foot of a long thing (`baseAcross`) as a box, half `baseAcross` wide and half `base`
+ * long, turned by `rot` on a narrow seat: inside the room across (`seat`) and along
+ * (`seatSide`). Never for a thing that moves round its spot.
+ */
+function turnedFits(
+  spec: FamilySpec,
+  p: Params,
+  scale: number,
+  slot: SlotSpec,
+  swing: number,
+  rot: number | 'best' | undefined,
+): boolean {
+  if (rot === undefined || swing > 0 || !spec.base || !spec.baseAcross) return false;
+  if (slot.seat === undefined || slot.seatSide === undefined) return false;
+  const a = rot === 'best' ? Math.PI / 2 : rot * Math.PI * 2;
+  const c = Math.abs(dcos(a));
+  const s = Math.abs(dsin(a));
+  const long = spec.base(p) * scale;
+  const wide = spec.baseAcross(p) * scale;
+  return long * c + wide * s <= slot.seat && long * s + wide * c <= slot.seatSide;
 }
 
 /** Typed parameter values after reading. */
@@ -154,21 +241,31 @@ export const SILL_DEPTH = 0.032;
 export const SILL_WIDTH = 0.036;
 const SILL_ITEM = 0.016;
 const SILL_OUT = 0.0075 + SILL_ITEM;
+/**
+ * Stone in front of a sill slot's seat (the sill runs from 0.001 behind the wall face to
+ * SILL_DEPTH out), less a hair: a foot reaching further would stand on air.
+ */
+const SILL_FRONT = SILL_DEPTH - 0.001 - SILL_OUT - 0.0002;
 
 /**
  * Window sills of a house as slots: the top floor at the front (only with 2 or more floors:
  * the ground floor at the front has the door) and the ground floor at the back. Same window
  * layout as the builder.
  */
+/** Height of a window sill's top on floor `f` (same layout as the house builder). */
+const sillTop = (f: number) => HOUSE_PLINTH + f * HOUSE_FLOOR + HOUSE_FLOOR * 0.5 - 0.023;
+
 function houseSlots(p: Params): SlotSpec[] {
   const w = n(p, 'width');
   const d = n(p, 'depth');
   const floors = n(p, 'floors');
   const count = Math.max(1, Math.floor((w - 0.03) / 0.052));
   const first = -w / 2 + (0.5 * w) / count;
-  const sillTop = (f: number) => HOUSE_PLINTH + f * HOUSE_FLOOR + HOUSE_FLOOR * 0.5 - 0.023;
   const out: SlotSpec[] = [];
   const maxFootprint = SILL_ITEM;
+  const seat = SILL_FRONT;
+  // Each window has its own sill, SILL_WIDTH long, the seat point at its middle.
+  const seatSide = SILL_WIDTH / 2 - 0.0002;
   if (floors >= 2)
     out.push({
       name: 'sill-front',
@@ -176,6 +273,8 @@ function houseSlots(p: Params): SlotSpec[] {
       step: [w / count, 0, 0],
       capacity: count,
       maxFootprint,
+      seat,
+      seatSide,
     });
   out.push({
     name: 'sill-back',
@@ -184,6 +283,8 @@ function houseSlots(p: Params): SlotSpec[] {
     turn: Math.PI,
     capacity: count,
     maxFootprint,
+    seat,
+    seatSide,
   });
   return out;
 }
@@ -263,6 +364,14 @@ export const TREE: FamilySpec = {
 };
 
 /** Corner of the bands (half the diagonal) or a corner rivet (size 0.0034), whichever is further. */
+/**
+ * Feet and heights of small things, per kind, per unit of size (fitted to the built objects with
+ * a 3 % margin; test/slot-fit.test.ts checks them as upper bounds).
+ */
+const LAMP_BASE: Record<string, number> = { desk: 0.00639, candle: 0.00515, oil: 0.00464 };
+const LAMP_HEIGHT: Record<string, number> = { desk: 0.0202, candle: 0.02143, oil: 0.02266 };
+const FLOWER_HEIGHT: Record<string, number> = { daisy: 0.01996, tulip: 0.02494, sunflower: 0.02477 };
+
 const crateReach = (s: number) => Math.max(0.7072 * (s + 0.002), dhypot(s / 2.6, (s + 0.002) / 2) + 0.0035);
 
 export const CRATE: FamilySpec = {
@@ -274,6 +383,9 @@ export const CRATE: FamilySpec = {
     { key: 'banded', kind: 'bool', p: 0.6 },
   ],
   footprint: (p) => crateReach(n(p, 'size')),
+  // Half the diagonal of the box, or of the bands round it.
+  base: (p) => n(p, 'size') * 0.7072 + (p.banded ? 0.0015 : 0.0001),
+  height: (p) => n(p, 'size') * n(p, 'tall') + 0.0002,
   cost: (p) => (p.banded ? 520 : 200),
   // The lid: one object of up to the crate's own size, so crates stack.
   slots: (p) => [
@@ -282,6 +394,9 @@ export const CRATE: FamilySpec = {
       at: [0, n(p, 'size') * n(p, 'tall'), 0],
       capacity: 1,
       maxFootprint: crateReach(n(p, 'size')),
+      // The lid is a square: a foot stays within its inner circle, whichever way it turns
+      // (a second crate of the same size, turned, would stick out at the corners).
+      seat: n(p, 'size') / 2 - 0.0002,
     },
   ],
 };
@@ -295,6 +410,8 @@ export const POT: FamilySpec = {
   ],
   // The plant is wider than the pot: its lumps reach about 1.3 times the pot radius.
   footprint: (p) => n(p, 'size') * 1.42 + 0.002,
+  base: (p) => n(p, 'size') * 0.721,
+  height: (p) => n(p, 'size') * (p.plant === 'tall' ? 4.48 : 3.07),
   cost: (p) => (p.plant === 'flower' ? 620 : 560),
 };
 
@@ -394,6 +511,9 @@ export const FLOWER: FamilySpec = {
     { key: 'stems', kind: 'int', min: 1, max: 3 },
   ],
   footprint: (p) => n(p, 'size') * FOOT.flower[p.kind as string]! * (n(p, 'stems') > 1 ? 1 : 0.6) + 0.001,
+  // One stem stands on a pin of a foot; a bunch on a wider one.
+  base: (p) => n(p, 'size') * (n(p, 'stems') > 1 ? 0.00526 : 0.00093),
+  height: (p) => n(p, 'size') * FLOWER_HEIGHT[p.kind as string]!,
   cost: (p) => FIT.flower[p.kind as string]! * n(p, 'stems'),
 };
 
@@ -445,6 +565,8 @@ export const DESK: FamilySpec = {
         step: [w / cap, 0, 0],
         capacity: cap,
         maxFootprint: DESK_ITEM,
+        // To the front and back edges, and to the ends for the outer places.
+        seat: Math.min(n(p, 'depth') / 2, w / (2 * cap)) - 0.0002,
       },
     ];
   },
@@ -466,6 +588,16 @@ export const CHAIR: FamilySpec = {
         at: [0, (CHAIR_SEAT + (p.kind === 'stool' ? 0 : 0.0022)) * k, 0.0005 * k],
         capacity: 1,
         maxFootprint: 0.0105 * k,
+        // A stool's round top (radius 0.0121, the seat point 0.0005 forward); a chair's
+        // cushion (a square of half side 0.0095).
+        seat: (p.kind === 'stool' ? 0.0116 : 0.0094) * k - 0.0002,
+        // A chair's back rail starts 0.0083 above the cushion, 0.0093 behind the seat point;
+        // the arms are as high and 0.0086 to the side.
+        ...(p.kind === 'stool'
+          ? {}
+          : {
+              rail: { height: 0.0083 * k - 0.0002, reach: (p.kind === 'arm' ? 0.0086 : 0.0093) * k - 0.0002 },
+            }),
       },
     ];
   },
@@ -493,6 +625,9 @@ export const SHELF: FamilySpec = {
         step: [inner / cap, 0, 0],
         capacity: cap,
         maxFootprint: SHELF_ITEM,
+        // The board is SHELF_DEPTH - 0.001 deep and the seat point 0.001 forward of its middle.
+        seat: (SHELF_DEPTH - 0.001) / 2 - 0.001 - 0.0002,
+        maxHeight: SHELF_LEVEL - SHELF_BOARD,
       });
     return out;
   },
@@ -506,6 +641,8 @@ export const LAMP: FamilySpec = {
     { key: 'size', kind: 'float', min: 0.85, max: 1.15 },
   ],
   footprint: (p) => n(p, 'size') * FOOT.lamp[p.kind as string]! + 0.0005,
+  base: (p) => n(p, 'size') * LAMP_BASE[p.kind as string]!,
+  height: (p) => n(p, 'size') * LAMP_HEIGHT[p.kind as string]!,
   cost: (p) => FIT.lamp[p.kind as string]! + MARKER_COST.light,
 };
 
@@ -518,6 +655,7 @@ export const BOOK: FamilySpec = {
   ],
   // Half the diagonal of the cover: books turn in place, so this is the most any corner reaches.
   footprint: (p) => n(p, 'size') * 0.00736 + 0.0003,
+  height: (p) => n(p, 'size') * 0.002266 * n(p, 'stack'),
   cost: (p) => FIT.book * n(p, 'stack'),
 };
 
@@ -531,6 +669,7 @@ export const TOOLS: FamilySpec = {
   ],
   // Half the diagonal of the longest piece (0.022 long, 0.0085 wide): it turns in place.
   footprint: (p) => n(p, 'size') * 0.0118 + 0.0005,
+  height: (p) => n(p, 'size') * 0.0035,
   cost: (p) => FIT.tools[p.kind as string]!,
 };
 
@@ -543,6 +682,8 @@ export const MUG: FamilySpec = {
     { key: 'steam', kind: 'bool', p: 0.5 },
   ],
   footprint: (p) => n(p, 'size') * FOOT.mug[p.kind as string]! + 0.0004,
+  base: (p) => (p.kind === 'cup' ? n(p, 'size') * 0.824 + 0.00206 : n(p, 'size') * 0.66 + 0.00165),
+  height: (p) => (p.kind === 'cup' ? n(p, 'size') * 0.755 + 0.00292 : n(p, 'size') * 1.305 + 0.00326),
   cost: (p) => FIT.mug[p.kind as string]! + (p.steam ? MARKER_COST.steam : 0),
 };
 
@@ -555,6 +696,8 @@ export const TEAPOT: FamilySpec = {
     { key: 'steam', kind: 'bool', p: 0.5 },
   ],
   footprint: (p) => n(p, 'size') * FOOT.teapot + 0.0005,
+  base: (p) => n(p, 'size') * 0.4837 + 0.00105,
+  height: (p) => (p.kind === 'tall' ? n(p, 'size') * 1.469 + 0.00296 : n(p, 'size') * 1.146 + 0.00227),
   cost: (p) => FIT.teapot + (p.steam ? MARKER_COST.steam : 0),
 };
 
@@ -714,6 +857,9 @@ export const CAT: FamilySpec = {
     { key: 'tail', kind: 'choice', options: ['up', 'curl'] },
   ],
   footprint: (p) => n(p, 'size') * FOOT.cat + 0.0004,
+  base: (p) => n(p, 'size') * 0.00802,
+  baseAcross: (p) => n(p, 'size') * 0.0042,
+  height: (p) => n(p, 'size') * 0.0246,
   cost: () => FIT.cat,
 };
 
@@ -754,6 +900,8 @@ export const SNAIL: FamilySpec = {
   creature: 'walk',
   params: [{ key: 'size', kind: 'float', min: 0.9, max: 1.1 }],
   footprint: (p) => n(p, 'size') * FOOT.snail + 0.0004,
+  base: (p) => n(p, 'size') * 0.0068,
+  height: (p) => n(p, 'size') * 0.0095,
   cost: () => FIT.snail,
 };
 
@@ -763,6 +911,8 @@ export const OWL: FamilySpec = {
   creature: 'fly',
   params: [{ key: 'size', kind: 'float', min: 0.9, max: 1.1 }],
   footprint: (p) => n(p, 'size') * FOOT.owl + 0.0004,
+  base: (p) => n(p, 'size') * 0.00456,
+  height: (p) => n(p, 'size') * 0.0173,
   cost: () => FIT.owl,
 };
 
@@ -796,6 +946,8 @@ export const BOWL: FamilySpec = {
   small: true,
   params: [{ key: 'size', kind: 'float', min: 0.9, max: 1.1 }],
   footprint: (p) => n(p, 'size') * FOOT.bowl + 0.0004,
+  base: (p) => n(p, 'size') * 0.0033,
+  height: (p) => n(p, 'size') * 0.0101,
   cost: () => FIT.bowl,
 };
 

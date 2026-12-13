@@ -1,0 +1,164 @@
+/**
+ * A ready scene for one planet: the lights, camera and background every Planedaro viewer uses
+ * (the lab pages, `<planedaro-planet>`, `planetPng`). Before K8 each lab page set these up by
+ * hand with the same numbers; they now live here, so a planet looks the same everywhere.
+ *
+ * The planet does not own the scene (a site may have its own); `showPlanet` only adds it and
+ * applies the mood's light (see `moodLight`).
+ */
+import {
+  ACESFilmicToneMapping,
+  Color,
+  DirectionalLight,
+  HemisphereLight,
+  PerspectiveCamera,
+  Scene,
+  Vector3,
+  type InstancedMesh,
+  type Mesh,
+  type Object3D,
+  type ToneMapping,
+} from 'three';
+import { studioEnvironment } from '../craft/index';
+import { moodLight, type MoodLight } from '../planet/mood';
+import { REACH_BASE, type BuiltPlanet } from '../planet/build';
+import { HULL_RADIUS } from '../mixer/mix';
+
+/** The renderer settings a stage expects (works for WebGPURenderer and WebGLRenderer). */
+export interface StageRenderer {
+  toneMapping: ToneMapping;
+  toneMappingExposure: number;
+  shadowMap: { enabled: boolean };
+}
+
+export interface Stage {
+  scene: Scene;
+  camera: PerspectiveCamera;
+  key: DirectionalLight;
+  hemi: HemisphereLight;
+  rim: DirectionalLight;
+  /** The planet on the stage, or null. */
+  readonly planet: BuiltPlanet | null;
+  /** Light of the planet's mood (null before a planet is shown). */
+  readonly light: MoodLight | null;
+  /**
+   * Puts a planet on the stage (the previous one is taken off, not disposed: it belongs to
+   * whoever built it) and lights it for `mood`. Shadows are switched on for its meshes.
+   */
+  showPlanet(planet: BuiltPlanet | null, mood?: string): void;
+  /** Camera for a width / height ratio, looking at the planet from the standard angle. */
+  frame(aspect: number, zoom?: number): void;
+  /** Transparent background (for a PNG with alpha) or the mood's colour. */
+  setTransparent(on: boolean): void;
+  dispose(): void;
+}
+
+/** The standard view (same numbers as the lab's golden pictures since K6a). */
+export const STAGE_CAMERA = { fov: 32, position: [0.4, 1.55, 4.2] as const, target: [0, 0.22, 0] as const };
+
+/** Tone mapping and shadows as the stage was tuned for. */
+export function setupRenderer(renderer: StageRenderer): void {
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+}
+
+export interface StageOptions {
+  /** Shadow map size of the key light (default 2048; 1024 is plenty for small views). */
+  shadowSize?: number;
+}
+
+export function createStage(opts: StageOptions = {}): Stage {
+  const scene = new Scene();
+  scene.background = new Color('#0c1020');
+  const env = studioEnvironment();
+  scene.environment = env;
+  const camera = new PerspectiveCamera(STAGE_CAMERA.fov, 1, 0.01, 100);
+  const hemi = new HemisphereLight('#c9d6ff', '#2a1f18', 0.6);
+  const key = new DirectionalLight('#fff0dc', 2.6);
+  key.position.set(3, 4, 4);
+  key.castShadow = true;
+  const s = Math.max(256, Math.min(4096, Math.round(opts.shadowSize ?? 2048)));
+  key.shadow.mapSize.set(s, s);
+  key.shadow.camera.left = key.shadow.camera.bottom = -1.4;
+  key.shadow.camera.right = key.shadow.camera.top = 1.4;
+  key.shadow.bias = -0.0004;
+  key.shadow.normalBias = 0.01;
+  const rim = new DirectionalLight('#8fb0ff', 1.2);
+  rim.position.set(-4, 1, -3);
+  scene.add(hemi, key, rim);
+
+  let planet: BuiltPlanet | null = null;
+  let light: MoodLight | null = null;
+  let transparent = false;
+  const target = new Vector3(...STAGE_CAMERA.target);
+
+  const stage: Stage = {
+    scene,
+    camera,
+    key,
+    hemi,
+    rim,
+    get planet() {
+      return planet;
+    },
+    get light() {
+      return light;
+    },
+    showPlanet(p, mood = 'calm-morning') {
+      if (planet && planet !== p) scene.remove(planet.object);
+      planet = p;
+      if (!p) return;
+      p.object.traverse((o: Object3D) => {
+        const mesh = o as Mesh;
+        if (!mesh.isMesh || o.userData.noExport) return;
+        // Instanced repeats (rivets, bricks) are too small to cast a visible shadow.
+        o.castShadow = o.userData.castShadow !== false && !(o as InstancedMesh).isInstancedMesh;
+        o.receiveShadow = true;
+      });
+      scene.add(p.object);
+      stage.frame(camera.aspect);
+      const m = moodLight(mood);
+      light = m;
+      key.color.set(m.key);
+      key.intensity = m.keyIntensity;
+      hemi.color.set(m.hemiSky);
+      hemi.groundColor.set(m.hemiGround);
+      hemi.intensity = m.hemiIntensity;
+      rim.color.set(m.rim);
+      rim.intensity = m.rimIntensity;
+      scene.environmentIntensity = m.env;
+      if (!transparent) (scene.background as Color).set(m.background);
+      p.setNight(m.night);
+    },
+    frame(aspect, zoom = 1) {
+      camera.aspect = aspect > 0 && Number.isFinite(aspect) ? aspect : 1;
+      // A planet with rings or moons reaches further: step back so all of it fits.
+      const reach = planet ? planet.reach / (REACH_BASE * HULL_RADIUS) : 1;
+      zoom /= Math.max(1, reach);
+      // A tall view keeps the whole planet in the picture: widen the vertical angle.
+      camera.fov = aspect < 1 ? Math.min(70, STAGE_CAMERA.fov / Math.max(0.35, aspect)) : STAGE_CAMERA.fov;
+      const z = Math.max(0.1, Math.min(5, zoom));
+      const p = STAGE_CAMERA.position;
+      camera.position.set(p[0] / z, p[1] / z, p[2] / z).add(target.clone().multiplyScalar(1 - 1 / z));
+      camera.up.set(0, 1, 0);
+      camera.lookAt(target);
+      camera.updateProjectionMatrix();
+    },
+    setTransparent(on) {
+      transparent = on;
+      scene.background = on ? null : new Color(light?.background ?? '#0c1020');
+    },
+    dispose() {
+      if (planet) scene.remove(planet.object);
+      planet = null;
+      env.dispose();
+      key.shadow.map?.dispose();
+      key.dispose();
+      rim.dispose();
+      hemi.dispose();
+    },
+  };
+  stage.frame(1);
+  return stage;
+}

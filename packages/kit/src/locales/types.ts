@@ -50,7 +50,13 @@ export interface Locale {
     maker: string;
     derivedFrom: string;
     none: string;
+    /** Shown instead of the catalogue number before birth (K8). */
+    notBorn: string;
+    /** Name shown for a planet without a name (K8). */
+    unnamed: string;
   };
+  /** Text equivalent of the card's constellation drawing, e.g. "Little Lantern constellation, seven stars." (K8) */
+  constellationAlt: (name: string, stars: number) => string;
   units: { km: string; hours: string; days: string; celsius: string };
   /** One-sentence description used for alt text and aria labels. */
   describe: (d: {
@@ -67,4 +73,29 @@ export interface Locale {
   }) => string;
   /** Formats a birth time "YYYY-MM-DDTHH:mm" for the card. */
   formatBorn: (born: string) => string;
+  /** K9: galaxy card labels, centre module names and the galaxy's one-sentence description. */
+  galaxy: {
+    card: string;
+    planets: string;
+    farthest: string;
+    longestYear: string;
+    core: string;
+    crown: string;
+    surround: string;
+    dust: string;
+    unnamed: string;
+    /** Orbit radius unit (galaxy units) and the year unit (minutes for one turn). */
+    units: { orbit: string; minutes: string };
+    cores: Record<string, string>;
+    crowns: Record<string, string>;
+    surrounds: Record<string, string>;
+    dustShapes: Record<string, string>;
+    describe: (d: {
+      name: string;
+      planets: number;
+      core: string;
+      dust: string;
+      names: readonly string[];
+    }) => string;
+  };
 }

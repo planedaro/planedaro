@@ -60,8 +60,13 @@ function yard(): { recipe: PlanetRecipe; house: string; pot: string; crates: str
   const house = e.apply({ op: 'add', family: 'house', at: [0.25, 0.5], params: { floors: 2 } }).id!;
   const pot = e.apply({ op: 'add', family: 'pot', at: [0.25, 0.62] }).id!;
   expect(e.apply({ op: 'slot', id: pot, parent: house, slot: 'sill-front' }).ok).toBe(true);
-  const c1 = e.apply({ op: 'add', family: 'crate', at: [0.4, 0.5], params: { size: 0.03 } }).id!;
-  const c2 = e.apply({ op: 'add', family: 'crate', at: [0.45, 0.5], params: { size: 0.026 } }).id!;
+  const c1 = e.apply({ op: 'add', family: 'crate', at: [0.4, 0.5], params: { size: 0.032 } }).id!;
+  const c2 = e.apply({
+    op: 'add',
+    family: 'crate',
+    at: [0.45, 0.5],
+    params: { size: 0.022, banded: false },
+  }).id!;
   expect(e.apply({ op: 'slot', id: c2, parent: c1, slot: 'top' }).ok).toBe(true);
   const t1 = e.apply({ op: 'add', family: 'tower', at: [0.6, 0.5] }).id!;
   const t2 = e.apply({ op: 'add', family: 'tower', at: [0.64, 0.5] }).id!;

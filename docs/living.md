@@ -6,24 +6,25 @@ and a recipe with dweller `nobody` mixes exactly as before K7.
 
 ## Dwellers
 
-| Card  | What lives there                                  | How many | Moves                              |
-| ----- | ------------------------------------------------- | -------- | ---------------------------------- |
-| cat   | a cat (sits on a sill or desk half the time)      | 1–2      | walks, sits, looks, sleeps         |
-| dog   | a dog                                             | 1–2      | walks, sits, looks, sleeps         |
-| fox   | a fox                                             | 1        | walks, sits, looks, sleeps         |
-| robot | a little robot                                    | 1–2      | walks, waves when tapped           |
-| snail | a snail (often on a sill)                         | 1–3      | crawls very slowly                 |
-| owl   | an owl                                            | 1–2      | flies from roof to roof            |
-| bird  | one flock of 3–5 birds                            | 1 flock  | flies from roof to roof, pecks     |
-| fish  | a school of 3–6 fish (ocean), else 1–2 fish bowls | 1 school | leaps out of the sea / swims round |
+| Card  | What lives there                                   | How many | Moves                              |
+| ----- | -------------------------------------------------- | -------- | ---------------------------------- |
+| cat   | a cat (half the time on a desk, a chair or a sill) | 1–2      | walks, sits, looks, sleeps         |
+| dog   | a dog                                              | 1–2      | walks, sits, looks, sleeps         |
+| fox   | a fox                                              | 1        | walks, sits, looks, sleeps         |
+| robot | a little robot                                     | 1–2      | walks, waves when tapped           |
+| snail | a snail (often on a sill or a crate)               | 1–3      | crawls very slowly                 |
+| owl   | an owl                                             | 1–2      | flies from roof to roof            |
+| bird  | one flock of 3–5 birds                             | 1 flock  | flies from roof to roof, pecks     |
+| fish  | a school of 3–6 fish (ocean), else 1–2 fish bowls  | 1 school | leaps out of the sea / swims round |
 
 The dice lean towards what fits the topic (an owl among books, a robot in the code town; see
 `mixer/dwellers.ts`), and about one planet in seven has nobody. A creature's share of the triangle
 budget is kept aside before the town is placed; the creatures themselves are placed last, on free
 ground near the houses (never on a pipe, fence or bridge) or in a free slot.
 
-**Scale.** A cat is about a fifth of a one-storey house: small enough to sleep on a window sill or
-a desk, large enough to read on screen.
+**Scale.** A cat is about a fifth of a one-storey house: small enough to sleep on a desk or a
+chair, large enough to read on screen. Only the smaller cats fit a window sill: a big one's
+belly would hang over the front edge (see "What fits a slot" in `families.md`).
 
 **Skins.** Creatures keep natural colours (a ginger cat is ginger on every planet) but are made of
 the style's figurine material: cloth (steam & copper), hatching (ink), folded paper (origami),

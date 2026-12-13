@@ -58,6 +58,10 @@ import { ACTION_PARTICLES, makeParticles, type Emitter, type Particles } from '.
 import { makeAir } from './atmosphere';
 import { makeSecretScene, secretKeeper, type SecretScene } from './secrets';
 import { topicRule } from '../mixer/topics';
+import { makeOrbiters } from './orbiters';
+
+/** Reach of a planet without rings or moons: the hull plus its tallest objects (planet radii). */
+export const REACH_BASE = 1.3;
 import { toVec } from '../core/sphere';
 import { FIGURINE, clearGlassMaterial, coatKey, plainSkin, skinColors } from './skins';
 
@@ -77,6 +81,29 @@ export type MaterialSource = (req: MaterialRequest) => Promise<Material>;
 /** A material source that paints with a PaintClient (Web Workers) and wraps the maps. */
 export function paintedMaterials(painter: PaintClient): MaterialSource {
   return async (req) => makeMaterial(await painter.paint(req.paint), { wrapX: true, repeat: req.repeat });
+}
+
+/**
+ * The hull's material request (K9: shared with the galaxy view, whose middle level draws the hull
+ * alone, so a planet looks the same up close and from afar). `width` is the texture width; the
+ * height is half of it. The recipe must already be validated.
+ */
+export function hullRequest(recipe: PlanetRecipe, width: number): MaterialRequest {
+  const style = styleSpec(recipe.mix.style);
+  return {
+    key: 'hull',
+    object: false,
+    repeat: [style.hullRepeat, style.hullRepeat],
+    paint: {
+      material: recipe.body.material,
+      main: recipe.palette.main,
+      accent: recipe.palette.accent,
+      wear: recipe.body.wear,
+      seed: subSeed(recipe.seed, 'hull'),
+      width,
+      height: width / 2,
+    },
+  };
 }
 
 export interface BuildOptions {
@@ -153,6 +180,11 @@ export interface BuiltPlanet {
   readonly secretFound: boolean;
   /** Opens the secret as if its keeper were tapped; false when there is none or it was found. */
   revealSecret(): boolean;
+  /**
+   * K9: radius of everything that belongs to the planet, rings and moons included (planet space).
+   * A viewer frames the planet with it (`Stage.frame` does) so moons stay in the picture.
+   */
+  readonly reach: number;
   /** Ids of the creatures on the planet (they walk, so the editor treats them gently). */
   readonly creatures: readonly string[];
   /** Where an object is right now, in the planet's own space (creatures move), or null. */
@@ -261,6 +293,13 @@ function countTriangles(root: Object3D): number {
  * object is counted as it is built: one that would take the planet over `TRIANGLE_BUDGET` is
  * left out, so no recipe, however it was made, can build a planet too heavy to draw.
  */
+/** K7: one painted coat per creature kind and coat colour (null: the node is not a creature). */
+function skinKey(n: PlanetNode): string | null {
+  if (!n.family) return null;
+  const coat = coatKey(n.family, n.params);
+  return skinColors(n.family, coat) ? `${n.family}|${coat}` : null;
+}
+
 export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Promise<BuiltPlanet> {
   const t0 = now();
   const { recipe, warnings } = validatePlanet(input);
@@ -274,20 +313,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
   const painted = new Set<Material>();
   const own = new Set<Material>();
   const requests: MaterialRequest[] = [
-    {
-      key: 'hull',
-      object: false,
-      repeat: [style.hullRepeat, style.hullRepeat],
-      paint: {
-        material: recipe.body.material,
-        main: palette.main,
-        accent: palette.accent,
-        wear: recipe.body.wear,
-        seed: subSeed(seed, 'hull'),
-        width: hullW,
-        height: hullW / 2,
-      },
-    },
+    hullRequest(recipe, hullW),
     ...MATERIAL_ROLES.map((role) => ({
       key: role,
       object: true,
@@ -354,11 +380,6 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
   }
 
   // --- creature skins (K7): one painted coat per creature kind and coat colour
-  const skinKey = (n: PlanetNode) => {
-    if (!n.family) return null;
-    const coat = coatKey(n.family, n.params);
-    return skinColors(n.family, coat) ? `${n.family}|${coat}` : null;
-  };
   const skins = new Map<string, NonNullable<FamilyContext['skin']>>();
   {
     const wanted: string[] = [];
@@ -807,6 +828,17 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     root.add(air.object);
     spent += air.triangles;
   }
+  // K9: rings and moons (left out as a whole when they would break the triangle budget).
+  let orbiters = makeOrbiters(recipe.rings, recipe.moons, R, palette, seed);
+  if (orbiters && spent + orbiters.triangles > TRIANGLE_BUDGET) {
+    overBudget += recipe.rings.length + recipe.moons.length;
+    orbiters.dispose();
+    orbiters = null;
+  }
+  if (orbiters) {
+    root.add(orbiters.object);
+    spent += orbiters.triangles;
+  }
 
   // Materials made inside the craft helpers (bulb glow, halo, steam) are ours to free too.
   root.traverse((o) => {
@@ -817,6 +849,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
   // --- time: looping motion on the planet clock, the poke show on its own clock
   const speed = tempoSpeed(recipe.mix.tempo);
   const animated =
+    orbiters?.animated === true ||
     spinners.length > 0 ||
     steam !== null ||
     creatures.length > 0 ||
@@ -861,6 +894,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
 
   /** Poses every moving node for the current clocks and pushes the matrices to the batches. */
   const applyPoses = () => {
+    orbiters?.update(clock);
     for (const s of spinners) s.o.rotation[s.axis] = s.base + s.speed * clock;
     for (const x of posed) {
       Object.assign(pose, restPose());
@@ -868,6 +902,10 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       if (showT >= 0) for (const c of x.cues) addAction(c.do, actionU(showT, c.t), pose);
       up.set(0, 1, 0).applyQuaternion(x.quaternion);
       x.o.position.copy(x.position).addScaledVector(up, pose.lift * x.scale.y);
+      if (pose.sideX !== 0 || pose.sideZ !== 0)
+        x.o.position.add(
+          tmp.set(pose.sideX * x.scale.x, 0, pose.sideZ * x.scale.z).applyQuaternion(x.quaternion),
+        );
       e.set(pose.tiltX, pose.turn, pose.tiltZ, 'YXZ');
       x.o.quaternion.copy(x.quaternion).multiply(q.setFromEuler(e));
       x.o.scale.copy(x.scale).multiplyScalar(pose.scale);
@@ -943,6 +981,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       if (creatures.some((c) => tapClock - c.tapped < 1)) moved = true;
       if (realBusy()) moved = true;
       if (moved && posed.length + spinners.length) applyPoses();
+      else if (moved) orbiters?.update(clock);
       if (moved) {
         particles?.update(clock, showT, tapClock);
         air?.update(clock);
@@ -955,6 +994,14 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       return moved;
     },
     creatures: creatures.map((c) => c.node.id),
+    reach: orbiters
+      ? Math.max(
+          REACH_BASE * R,
+          ...recipe.rings.map((g) => g.outer * R),
+          // Moons swing in front of and behind the planet: frame most of their orbit, not all.
+          ...recipe.moons.map((m) => 0.72 * (m.dist + m.size) * R),
+        )
+      : REACH_BASE * R,
     locate(id, out = new Vector3()) {
       const i = indexOf.get(id);
       const moving = i === undefined ? undefined : posed.find((x) => x.i === i);
@@ -1066,6 +1113,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       disposed = true;
       particles?.dispose();
       air?.dispose();
+      orbiters?.dispose();
       if (scene) scene.s.dispose();
       for (const g of ghosts) g.traverse((o) => (o as Mesh).geometry?.dispose());
       root.traverse((o) => (o as Mesh).geometry?.dispose());

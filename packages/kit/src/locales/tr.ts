@@ -332,6 +332,12 @@ export const tr: Locale = {
     maker: 'Yapan',
     derivedFrom: 'Türetildiği gezegen',
     none: 'yok',
+    notBorn: 'henüz doğmadı',
+    unnamed: 'Adsız gezegen',
+  },
+  constellationAlt: (name, stars) => {
+    const words = ['sıfır', 'bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz', 'on'];
+    return `${name} takımyıldızı, ${words[stars] ?? stars} yıldız.`;
   },
   units: { km: 'km', hours: 'saat', days: 'gün', celsius: '°C' },
   describe: (d) => {
@@ -350,5 +356,50 @@ export const tr: Locale = {
     const [date, time] = born.split('T');
     const [y, m, dd] = (date ?? '').split('-').map(Number);
     return `${dd} ${MONTHS[(m ?? 1) - 1]} ${y}, ${time}`;
+  },
+  galaxy: {
+    card: 'Galaksi kartı',
+    planets: 'Gezegen',
+    farthest: 'En uzak yörünge',
+    longestYear: 'En uzun yıl',
+    core: 'Kalp',
+    crown: 'Taç',
+    surround: 'Çevre',
+    dust: 'Toz',
+    unnamed: 'Adsız galaksi',
+    units: { orbit: 'birim', minutes: 'dk' },
+    cores: {
+      sun: 'Güneş',
+      binary: 'İkiz güneş',
+      pulsar: 'Pulsar',
+      'black-hole': 'Kara delik',
+      'nebula-heart': 'Bulutsu kalbi',
+      crystal: 'Kristal',
+      'clockwork-sun': 'Saat işi güneş',
+      'lantern-star': 'Fener yıldız',
+    },
+    crowns: {
+      none: 'yok',
+      flare: 'Parlamalar',
+      beams: 'Işınlar',
+      'halo-ring': 'Hale halkası',
+      plasma: 'Plazma',
+      petals: 'Yapraklar',
+    },
+    surrounds: {
+      none: 'yok',
+      'dust-belt': 'Toz kuşağı',
+      'comet-shower': 'Kuyruklu yıldız yağmuru',
+      trinkets: 'Biblolar',
+      asteroids: 'Asteroitler',
+      aurora: 'Kutup ışığı',
+    },
+    dustShapes: { none: 'yok', spiral: 'Sarmal', elliptic: 'Eliptik', irregular: 'Düzensiz' },
+    describe: (d) => {
+      const name = d.name || 'Adsız bir galaksi';
+      const some = d.names.filter(Boolean).slice(0, 3);
+      const list = some.length ? `; aralarında ${some.join(', ')} var` : '';
+      return `${name}: ${d.core.toLocaleLowerCase('tr')} çevresinde ${d.dust.toLocaleLowerCase('tr')} bir galaksi, ${d.planets} gezegenli${list}.`;
+    },
   },
 };

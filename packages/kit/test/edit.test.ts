@@ -199,8 +199,16 @@ describe('editor: slots and stacking', () => {
   it('stacks crates at most four levels deep, and never into itself', () => {
     const e = createEditor(empty());
     const ids: string[] = [];
+    // A crate stands on a lid only if its foot stays on it turned any way: a 0.022 crate on a
+    // 0.032 one (without bands, which stick out 1 mm), and from there crates scaled to 0.68.
     for (let i = 0; i < 6; i++) {
-      const r = e.apply({ op: 'add', family: 'crate', at: [0.1 + i * 0.12, 0.5], params: { size: 0.026 } });
+      const r = e.apply({
+        op: 'add',
+        family: 'crate',
+        at: [0.1 + i * 0.12, 0.5],
+        params: { size: i === 0 ? 0.032 : 0.022, banded: false },
+        scale: i < 2 ? 1 : 0.68,
+      });
       ids.push(r.id!);
     }
     for (let i = 1; i < 5; i++)
@@ -214,8 +222,13 @@ describe('editor: slots and stacking', () => {
 
   it('removing an object takes its slot children; undo brings all back', () => {
     const e = createEditor(empty());
-    const a = e.apply({ op: 'add', family: 'crate', at: [0.2, 0.5], params: { size: 0.03 } }).id!;
-    const b = e.apply({ op: 'add', family: 'crate', at: [0.4, 0.5], params: { size: 0.024 } }).id!;
+    const a = e.apply({ op: 'add', family: 'crate', at: [0.2, 0.5], params: { size: 0.032 } }).id!;
+    const b = e.apply({
+      op: 'add',
+      family: 'crate',
+      at: [0.4, 0.5],
+      params: { size: 0.022, banded: false },
+    }).id!;
     const p = e.apply({ op: 'add', family: 'pot', at: [0.6, 0.5] }).id!;
     e.apply({ op: 'slot', id: b, parent: a, slot: 'top' });
     e.apply({ op: 'slot', id: p, parent: b, slot: 'top' });

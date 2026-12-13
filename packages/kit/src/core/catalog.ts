@@ -230,6 +230,13 @@ export const MOTIONS = [
   'pulse',
 ] as const;
 
+/**
+ * K9: the 'orbit' motion circles an object around its own spot: radius in the object's own units
+ * (it grows with the node's scale) and seconds for one round. Its footprint grows by the radius,
+ * so an orbiting object never swings into a neighbour.
+ */
+export const ORBIT_MOTION = { radius: 0.012, seconds: 7 } as const;
+
 export const RING_STYLES = ['flat', 'lined', 'grainy', 'dust'] as const;
 export const MOON_KINDS = ['rock', 'ice', 'lava', 'crystal'] as const;
 export const SYMMETRY = ['none', 'x', 'y'] as const;

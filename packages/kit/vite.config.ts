@@ -19,13 +19,19 @@ export default defineConfig({
         mixer: 'src/mixer/index.ts',
         edit: 'src/edit/index.ts',
         planet: 'src/planet/index.ts',
+        card: 'src/card/index.ts',
+        'card-font': 'src/card/font.ts',
+        export: 'src/export/index.ts',
+        view: 'src/view/index.ts',
+        galaxy: 'src/galaxy/index.ts',
+        element: 'src/element/index.ts',
         'paint-worker': 'src/materials/paint-worker.ts',
       },
       formats: ['es'],
     },
     rollupOptions: {
       // three is a peer dependency: never bundle it.
-      external: [/^three(\/.*)?$/, 'manifold-3d'],
+      external: [/^three(\/.*)?$/, 'manifold-3d', 'fflate'],
     },
   },
   test: {

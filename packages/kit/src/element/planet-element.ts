@@ -1,0 +1,597 @@
+/**
+ * `<planedaro-planet>`: a planet on any web page in one line (K8).
+ *
+ *   <planedaro-planet code="p2.…" spin></planedaro-planet>
+ *   <planedaro-planet src="/planets/lantern.planet.json" living lang="en"></planedaro-planet>
+ *
+ * Attributes
+ *   code     share code or link (wins over src)
+ *   src      URL of a .planet.json, a planet PNG or a GLB made by the kit
+ *   spin     turns slowly (one turn a minute); off when the visitor asks for reduced motion
+ *   living   plays the planet's clock: dwellers walk, lamps flicker (also off for reduced motion)
+ *   lang     "tr" or "en" (default: the page's lang, else en): label, status and card language
+ *   mood     overrides the recipe's mood (e.g. "night-lamp"); `night` is short for night-lamp
+ *   detail   "low", "medium" or "high" texture detail; default picks by page and size
+ *
+ * Events: `ready` {name, triangles, warnings}, `poke` {length}, `secret` {kind}, `failed` {message}
+ * (not "error": that name is taken by the DOM's ErrorEvent, which would mistype listeners).
+ * Methods: poke(), toPng(opts), toGlb(), cardSvg(opts), cardPng(opts); properties recipe, built.
+ *
+ * Every element draws with the page's one shared renderer (see view/renderer.ts) and the shared
+ * frame loop (view/loop.ts): 40 planets on a page use one GPU context, at most six move at once.
+ * A planet is built only when it first comes near the screen.
+ */
+import { Raycaster, Vector2 } from 'three';
+import { derive } from '../core/derive';
+import { readPlanet, planetFileNames } from '../core/file';
+import { encodePlanet } from '../core/codec';
+import type { PlanetRecipe } from '../core/recipe';
+import { en, tr, type Locale } from '../locales/index';
+import { birthCardSvg, type BirthCardOptions } from '../card/index';
+import { buildPlanet, type BuiltPlanet } from '../planet/build';
+import { toGlb, type GlbStats } from '../export/glb';
+import { createStage, type Stage } from '../view/stage';
+import { drawInto, releaseSharedRenderer, sharedRenderer, type SharedRenderer } from '../view/renderer';
+import { addView, removeView, wake, type LoopView } from '../view/loop';
+import { cardPng, planetPng, pngDataUrl, type PlanetPngOptions } from '../view/image';
+import { elementMaterials } from './painter';
+
+export type Detail = 'low' | 'medium' | 'high';
+
+/** Texture sizes and shadow size per detail level. */
+export const DETAIL: Record<
+  Detail,
+  { objectTexture: number; hullTexture: number; shadow: number; hullSegments: number }
+> = {
+  low: { objectTexture: 128, hullTexture: 256, shadow: 1024, hullSegments: 64 },
+  medium: { objectTexture: 256, hullTexture: 512, shadow: 1024, hullSegments: 96 },
+  high: { objectTexture: 512, hullTexture: 1024, shadow: 2048, hullSegments: 128 },
+};
+
+const TEXT = {
+  tr: { loading: 'gezegen hazırlanıyor…', failed: 'gezegen açılamadı', empty: 'gezegen yok' },
+  en: { loading: 'preparing the planet…', failed: 'the planet could not be opened', empty: 'no planet' },
+} as const;
+
+const OBSERVED = ['code', 'src', 'spin', 'living', 'lang', 'mood', 'night', 'detail'] as const;
+
+const css = `
+:host { display: inline-block; position: relative; width: 320px; height: 320px; contain: content; outline: none; }
+:host([hidden]) { display: none; }
+canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; border-radius: inherit; }
+canvas.drag { cursor: grabbing; }
+:host(:focus-visible) canvas { outline: 2px solid #ffd27a; outline-offset: 2px; }
+[part=status] { position: absolute; inset: 0; display: grid; place-items: center; font: 14px/1.4 system-ui, sans-serif;
+  color: #c9d2e8; text-align: center; padding: 1em; pointer-events: none; }
+[part=status]:empty { display: none; }
+`;
+
+const reducedMotion = () =>
+  typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let instances = 0;
+
+/**
+ * At most two planets build at the same time. Building is mostly painting (CPU); with forty
+ * elements all starting together every planet would appear only at the very end. A queue lets
+ * the first ones (the first to come on screen) appear in seconds while the rest follow.
+ */
+const BUILD_SLOTS = 2;
+let building = 0;
+const waiting: (() => void)[] = [];
+async function buildSlot<T>(job: () => Promise<T>): Promise<T> {
+  if (building >= BUILD_SLOTS) await new Promise<void>((ok) => waiting.push(ok));
+  building++;
+  try {
+    return await job();
+  } finally {
+    building--;
+    waiting.shift()?.();
+  }
+}
+
+/** Page-wide settings for every `<planedaro-planet>`; call before the first element is built. */
+export interface ElementConfig {
+  /** Draw with WebGL 2 even where WebGPU exists (tests, or a site that saw WebGPU trouble). */
+  forceWebGL?: boolean;
+}
+const config: ElementConfig = {};
+
+export function configurePlanetElements(c: ElementConfig): void {
+  Object.assign(config, c);
+}
+
+/** The configured backend choice (shared with `<planedaro-galaxy>`). */
+export function configuredForceWebGL(): boolean {
+  return config.forceWebGL === true;
+}
+
+export class PlanedaroPlanet extends HTMLElement {
+  static get observedAttributes(): readonly string[] {
+    return OBSERVED;
+  }
+
+  #canvas: HTMLCanvasElement;
+  #ctx: CanvasRenderingContext2D | null;
+  #status: HTMLElement;
+  #recipe: PlanetRecipe | null = null;
+  #built: BuiltPlanet | null = null;
+  #stage: Stage | null = null;
+  #renderer: SharedRenderer | null = null;
+  #holdsRenderer = false;
+  /** The renderer this element is waiting for (one request, however many builds ask). */
+  #rendererReady: Promise<SharedRenderer> | null = null;
+  #onScreen = false;
+  #wantBuild = false;
+  #loadId = 0;
+  #observer: IntersectionObserver | null = null;
+  #resize: ResizeObserver | null = null;
+  #turn = 0;
+  #drag: { x: number; y: number; t: number; turn: number; moved: boolean } | null = null;
+  #hover = false;
+  #pokedUntil = 0;
+  #secretFound = false;
+  #view: LoopView;
+
+  constructor() {
+    super();
+    const root = this.attachShadow({ mode: 'open' });
+    const style = document.createElement('style');
+    style.textContent = css;
+    this.#canvas = document.createElement('canvas');
+    this.#canvas.setAttribute('part', 'canvas');
+    this.#ctx = this.#canvas.getContext('2d');
+    this.#status = document.createElement('div');
+    this.#status.setAttribute('part', 'status');
+    this.#status.setAttribute('aria-hidden', 'true');
+    root.append(style, this.#canvas, this.#status);
+    // Arrow functions keep `this` (the element), so the loop can call them as plain functions.
+    this.#view = {
+      dirty: true,
+      visible: () =>
+        this.#onScreen && this.#built !== null && (typeof document === 'undefined' || !document.hidden),
+      wantsMotion: () => this.#wantsMotion(),
+      priority: () => (performance.now() < this.#pokedUntil ? 2 : this.#hover || this.#drag ? 1 : 0),
+      frame: (dt, live) => this.#frame(dt, live),
+    };
+    this.#bindInput();
+  }
+
+  // --- public API -------------------------------------------------------------------------
+
+  /** The planet's recipe once loaded (validated), else null. */
+  get recipe(): PlanetRecipe | null {
+    return this.#recipe;
+  }
+
+  /** The built planet (three.js object and controls) once ready, else null. */
+  get built(): BuiltPlanet | null {
+    return this.#built;
+  }
+
+  /** Shows a recipe directly (instead of the code / src attributes). */
+  async show(recipe: PlanetRecipe): Promise<void> {
+    const r = await readPlanet(JSON.stringify(recipe));
+    if (!r) throw new Error('planedaro: not a planet recipe');
+    await this.#use(r.recipe, r.warnings, ++this.#loadId);
+  }
+
+  /** Starts the planet's poke show; returns its length in seconds (0 if not ready). */
+  poke(): number {
+    if (!this.#built) return 0;
+    const length = this.#built.poke();
+    this.#pokedUntil = performance.now() + length * 1000 + 300;
+    this.#emit('poke', { length });
+    this.#view.dirty = true;
+    wake();
+    return length;
+  }
+
+  /** Planet picture (PNG bytes with the share code inside). */
+  async toPng(opts: Omit<PlanetPngOptions, 'recipe' | 'renderer'> = {}): Promise<Uint8Array> {
+    const built = this.#need();
+    try {
+      return await planetPng(built, { recipe: this.#recipe!, mood: this.#mood(), ...opts });
+    } finally {
+      this.#view.dirty = true;
+      wake();
+    }
+  }
+
+  /** GLB model (bytes with the share code inside) and its stats. */
+  async toGlb(): Promise<{ bytes: Uint8Array; stats: GlbStats; name: string }> {
+    const built = this.#need();
+    const code = (await encodePlanet(this.#recipe!)).code;
+    const saved = built.object.rotation.y;
+    // The model starts from the planet's rest pose, not from wherever the visitor turned it.
+    built.object.rotation.y = 0;
+    try {
+      const out = toGlb(built.object, { code, name: this.#recipe!.name || 'planet' });
+      return { ...out, name: planetFileNames(this.#recipe!).glb };
+    } finally {
+      built.object.rotation.y = saved;
+    }
+  }
+
+  /** Birth card SVG with this planet's picture on it. */
+  async cardSvg(opts: Partial<BirthCardOptions> = {}): Promise<string> {
+    this.#need();
+    const image = opts.image ?? pngDataUrl(await this.toPng({ size: 768, transparent: true }));
+    return birthCardSvg(this.#recipe!, { locale: this.#locale(), ...opts, image });
+  }
+
+  /** Birth card PNG (fonts embedded; the font entry is loaded on first use). */
+  async cardPng(opts: Partial<BirthCardOptions> & { scale?: number } = {}): Promise<Uint8Array> {
+    this.#need();
+    const { CARD_FONT_FACES } = await import('../card/font');
+    const image = opts.image ?? pngDataUrl(await this.toPng({ size: 768, transparent: true }));
+    return cardPng(this.#recipe!, { locale: this.#locale(), embedFonts: CARD_FONT_FACES, ...opts, image });
+  }
+
+  // --- lifecycle --------------------------------------------------------------------------
+
+  connectedCallback(): void {
+    instances++;
+    if (!this.hasAttribute('tabindex')) this.tabIndex = 0;
+    if (!this.hasAttribute('role')) this.setAttribute('role', 'img');
+    this.#observer = new IntersectionObserver(
+      (entries) => {
+        const on = entries.some((e) => e.isIntersecting);
+        this.#onScreen = on;
+        if (on && this.#wantBuild) void this.#buildNow(this.#loadId);
+        if (on) {
+          this.#view.dirty = true;
+          wake();
+        }
+      },
+      { rootMargin: '200px' },
+    );
+    this.#observer.observe(this);
+    this.#resize = new ResizeObserver(() => this.#fit());
+    this.#resize.observe(this);
+    addView(this.#view);
+    document.addEventListener('visibilitychange', this.#onVisibility);
+    void this.#load();
+  }
+
+  disconnectedCallback(): void {
+    instances--;
+    this.#loadId++;
+    // The renderer goes back first and whatever happens below: a page that removes its planets
+    // must never keep the shared renderer alive.
+    this.#releaseRenderer();
+    this.#observer?.disconnect();
+    this.#resize?.disconnect();
+    this.#observer = this.#resize = null;
+    removeView(this.#view);
+    document.removeEventListener('visibilitychange', this.#onVisibility);
+    this.#teardown();
+  }
+
+  /** Gives back this element's hold on the shared renderer (at most one hold per element). */
+  #releaseRenderer(): void {
+    this.#rendererReady = null;
+    this.#renderer = null;
+    if (!this.#holdsRenderer) return;
+    this.#holdsRenderer = false;
+    releaseSharedRenderer();
+  }
+
+  attributeChangedCallback(name: string, old: string | null, value: string | null): void {
+    if (old === value || !this.isConnected) return;
+    if (name === 'code' || name === 'src') void this.#load();
+    else if (name === 'detail') {
+      if (this.#recipe) void this.#use(this.#recipe, [], ++this.#loadId);
+    } else if (name === 'mood' || name === 'night') {
+      if (this.#built && this.#stage) this.#stage.showPlanet(this.#built, this.#mood());
+      this.#view.dirty = true;
+      wake();
+    } else if (name === 'lang') this.#label();
+    else wake();
+  }
+
+  // --- loading and building ---------------------------------------------------------------
+
+  async #load(): Promise<void> {
+    const id = ++this.#loadId;
+    const code = this.getAttribute('code');
+    const src = this.getAttribute('src');
+    if (!code && !src) {
+      this.#teardown();
+      this.#setStatus(this.#text().empty);
+      return;
+    }
+    this.#setStatus(this.#text().loading);
+    try {
+      let r = null;
+      if (code) r = await readPlanet(code);
+      else if (src) {
+        const res = await fetch(src, { credentials: 'same-origin' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        r = await readPlanet(await res.blob());
+      }
+      if (id !== this.#loadId) return;
+      if (!r) throw new Error('no planet in the given code or file');
+      await this.#use(r.recipe, r.warnings, id);
+    } catch (err) {
+      if (id === this.#loadId) this.#fail(err);
+    }
+  }
+
+  async #use(recipe: PlanetRecipe, warnings: string[], id: number): Promise<void> {
+    this.#recipe = recipe;
+    this.#label();
+    this.#pendingWarnings = warnings;
+    this.#wantBuild = true;
+    if (this.#onScreen) await this.#buildNow(id);
+  }
+
+  #pendingWarnings: string[] = [];
+
+  async #buildNow(id: number): Promise<void> {
+    if (!this.isConnected || !this.#wantBuild || !this.#recipe) return;
+    this.#wantBuild = false;
+    const recipe = this.#recipe;
+    this.#setStatus(this.#text().loading);
+    try {
+      if (!this.#renderer) {
+        if (!this.#rendererReady) {
+          this.#holdsRenderer = true;
+          this.#rendererReady = sharedRenderer({ forceWebGL: config.forceWebGL === true });
+        }
+        const ready = this.#rendererReady;
+        const r = await ready.catch((err: unknown) => {
+          // A renderer that failed to start is not held; a later build asks again.
+          if (ready === this.#rendererReady) {
+            this.#rendererReady = null;
+            this.#holdsRenderer = false;
+          }
+          throw err;
+        });
+        // Removed (or replaced) while the renderer started: its hold is already given back.
+        if (ready !== this.#rendererReady || id !== this.#loadId) return;
+        this.#renderer = r;
+      }
+      const d = DETAIL[this.#detail()];
+      const built = await buildSlot(() => {
+        // Gone or replaced while waiting in the queue: give the slot to the next planet.
+        if (id !== this.#loadId || !this.isConnected) return Promise.resolve(null);
+        return buildPlanet(recipe, {
+          materials: elementMaterials(),
+          objectTexture: d.objectTexture,
+          hullTexture: d.hullTexture,
+          hullSegments: d.hullSegments,
+          secretFound: this.#secretFound,
+          onSecret: (kind) => {
+            this.#secretFound = true;
+            this.#emit('secret', { kind });
+          },
+        });
+      });
+      if (!built) return;
+      if (id !== this.#loadId || !this.isConnected) {
+        built.dispose();
+        return;
+      }
+      this.#teardown(false);
+      const stage = createStage({ shadowSize: d.shadow });
+      this.#stage = stage;
+      this.#built = built;
+      built.object.rotation.y = this.#turn;
+      stage.showPlanet(built, this.#mood());
+      this.#fit();
+      built.update(0, stage.camera, false, 0);
+      await this.#renderer.renderer.compileAsync(stage.scene, stage.camera);
+      if (id !== this.#loadId) return;
+      this.#setStatus('');
+      this.#view.dirty = true;
+      wake();
+      this.#emit('ready', {
+        name: recipe.name,
+        triangles: built.stats.triangles,
+        warnings: this.#pendingWarnings,
+      });
+    } catch (err) {
+      if (id === this.#loadId) this.#fail(err);
+    }
+  }
+
+  #teardown(clearRecipe = true): void {
+    if (this.#built) {
+      this.#stage?.showPlanet(null);
+      this.#built.dispose();
+      this.#built = null;
+    }
+    this.#stage?.dispose();
+    this.#stage = null;
+    if (clearRecipe) this.#recipe = null;
+  }
+
+  #fail(err: unknown): void {
+    const message = err instanceof Error ? err.message : String(err);
+    this.#setStatus(this.#text().failed);
+    this.#emit('failed', { message });
+  }
+
+  // --- drawing ------------------------------------------------------------------------------
+
+  #wantsMotion(): boolean {
+    if (!this.#built) return false;
+    if (performance.now() < this.#pokedUntil || this.#drag) return true;
+    if (reducedMotion()) return false;
+    return this.hasAttribute('spin') || this.hasAttribute('living');
+  }
+
+  #frame(dt: number, live: boolean): void {
+    const built = this.#built;
+    const stage = this.#stage;
+    const r = this.#renderer;
+    if (!built || !stage || !r || !this.#ctx) return;
+    if (live) {
+      const motionOk = !reducedMotion();
+      if (motionOk && this.hasAttribute('spin') && !this.#drag) this.#turn += (dt * Math.PI * 2) / 60;
+      built.object.rotation.y = this.#turn;
+      const living = motionOk && this.hasAttribute('living');
+      built.update(dt, stage.camera, living, dt);
+    } else built.update(0, stage.camera, false, 0);
+    drawInto(r, stage.scene, stage.camera, this.#ctx, this.#canvas.width, this.#canvas.height);
+  }
+
+  #fit(): void {
+    const rect = this.getBoundingClientRect();
+    const dpr = Math.min(2, typeof devicePixelRatio === 'number' ? devicePixelRatio : 1);
+    const max = this.#renderer?.maxSize ?? 4096;
+    const w = Math.max(1, Math.min(max, Math.round(rect.width * dpr)));
+    const h = Math.max(1, Math.min(max, Math.round(rect.height * dpr)));
+    if (this.#canvas.width !== w || this.#canvas.height !== h) {
+      this.#canvas.width = w;
+      this.#canvas.height = h;
+    }
+    this.#stage?.frame(w / h);
+    this.#view.dirty = true;
+    wake();
+  }
+
+  #onVisibility = () => {
+    if (!document.hidden) {
+      this.#view.dirty = true;
+      wake();
+    }
+  };
+
+  // --- input: drag turns the planet, a tap pokes or taps a creature / the secret keeper ---
+
+  #bindInput(): void {
+    const c = this.#canvas;
+    c.addEventListener('pointerdown', (e) => {
+      if (!this.#built) return;
+      this.#drag = { x: e.clientX, y: e.clientY, t: performance.now(), turn: this.#turn, moved: false };
+      c.setPointerCapture?.(e.pointerId);
+      wake();
+    });
+    c.addEventListener('pointermove', (e) => {
+      const d = this.#drag;
+      if (!d) return;
+      const dx = e.clientX - d.x;
+      if (Math.abs(dx) > 6 || Math.abs(e.clientY - d.y) > 6) d.moved = true;
+      if (d.moved) {
+        c.classList.add('drag');
+        this.#turn = d.turn + (dx / Math.max(80, this.clientWidth)) * Math.PI * 1.5;
+      }
+    });
+    const end = (e: PointerEvent, cancelled: boolean) => {
+      const d = this.#drag;
+      this.#drag = null;
+      c.classList.remove('drag');
+      this.#view.dirty = true;
+      wake();
+      if (!d || cancelled || d.moved || performance.now() - d.t > 450) return;
+      this.#tapAt(e.clientX, e.clientY);
+    };
+    c.addEventListener('pointerup', (e) => end(e, false));
+    c.addEventListener('pointercancel', (e) => end(e, true));
+    this.addEventListener('pointerenter', () => (this.#hover = true));
+    this.addEventListener('pointerleave', () => (this.#hover = false));
+    this.addEventListener('keydown', (e) => {
+      if (!this.#built) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        this.poke();
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        this.#turn += (e.key === 'ArrowLeft' ? -1 : 1) * (Math.PI / 12);
+        this.#view.dirty = true;
+        wake();
+      }
+    });
+  }
+
+  #tapAt(x: number, y: number): void {
+    const built = this.#built;
+    const stage = this.#stage;
+    if (!built || !stage) return;
+    const rect = this.#canvas.getBoundingClientRect();
+    const rc = new Raycaster();
+    rc.setFromCamera(
+      new Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1),
+      stage.camera,
+    );
+    built.object.updateMatrixWorld(true);
+    const hit = built.pick(rc);
+    const what = hit ? built.tap(hit.id) : null;
+    // A tap on a creature makes it hop, on the keeper opens the secret; anywhere else: poke.
+    if (!what) this.poke();
+    else {
+      this.#pokedUntil = performance.now() + 1500;
+      wake();
+    }
+  }
+
+  // --- helpers -----------------------------------------------------------------------------
+
+  #need(): BuiltPlanet {
+    if (!this.#built || !this.#recipe)
+      throw new Error('planedaro: the planet is not ready yet (wait for the ready event)');
+    return this.#built;
+  }
+
+  #mood(): string {
+    if (this.hasAttribute('night')) return 'night-lamp';
+    return this.getAttribute('mood') || this.#recipe?.mix.mood || 'calm-morning';
+  }
+
+  #detail(): Detail {
+    const d = this.getAttribute('detail');
+    if (d === 'low' || d === 'medium' || d === 'high') return d;
+    // Many planets on one page, or a small one: lighter textures (GPU memory is per planet).
+    if (instances > 6 || Math.max(this.clientWidth, this.clientHeight) < 220) return 'low';
+    return 'medium';
+  }
+
+  #lang(): 'tr' | 'en' {
+    const l = (this.getAttribute('lang') || document.documentElement.lang || 'en').toLowerCase();
+    return l.startsWith('tr') ? 'tr' : 'en';
+  }
+
+  #locale(): Locale {
+    return this.#lang() === 'tr' ? tr : en;
+  }
+
+  #text() {
+    return TEXT[this.#lang()];
+  }
+
+  #label(): void {
+    if (!this.#recipe) {
+      this.removeAttribute('aria-label');
+      return;
+    }
+    try {
+      this.setAttribute('aria-label', derive(this.#recipe, this.#locale()).description);
+    } catch {
+      this.setAttribute('aria-label', this.#recipe.name || this.#locale().labels.unnamed);
+    }
+  }
+
+  #setStatus(text: string): void {
+    this.#status.textContent = text;
+    this.toggleAttribute('busy', text === this.#text().loading);
+  }
+
+  #emit(type: string, detail: unknown): void {
+    this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
+  }
+}
+
+/** Registers the element (default tag `planedaro-planet`); safe to call more than once. */
+export function definePlanetElement(tag = 'planedaro-planet'): void {
+  if (typeof customElements === 'undefined' || customElements.get(tag)) return;
+  // A fresh subclass per tag: one constructor cannot be registered under two names.
+  customElements.define(tag, tag === 'planedaro-planet' ? PlanedaroPlanet : class extends PlanedaroPlanet {});
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'planedaro-planet': PlanedaroPlanet;
+  }
+}

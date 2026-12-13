@@ -27,10 +27,13 @@ const key = (r: PaintRequest) =>
  * painting runs on the main thread.
  */
 export function createPainter(workers?: Worker | Worker[], cacheSize = 32): PaintClient {
-  const pool = workers === undefined ? [] : Array.isArray(workers) ? workers : [workers];
+  const pool = workers === undefined ? [] : Array.isArray(workers) ? [...workers] : [workers];
   let turn = 0;
   let next = 1;
-  const pending = new Map<number, { ok: (r: PaintResult) => void; fail: (e: Error) => void }>();
+  const pending = new Map<
+    number,
+    { ok: (r: PaintResult) => void; fail: (e: Error) => void; worker: Worker }
+  >();
   const cache = new Map<string, Promise<PaintResult>>();
   const onMessage = (e: MessageEvent<{ id: number; result?: PaintResult; error?: string }>) => {
     const p = pending.get(e.data.id);
@@ -39,7 +42,30 @@ export function createPainter(workers?: Worker | Worker[], cacheSize = 32): Pain
     if (e.data.result) p.ok(e.data.result);
     else p.fail(new Error(e.data.error ?? 'paint failed'));
   };
-  for (const w of pool) w.addEventListener('message', onMessage);
+  // A worker that fails to start (a page's CSP forbids it, the script is missing) or crashes
+  // fires "error" and never answers: its requests fail at once, and it leaves the pool, so
+  // later paints go to the other workers or, with none left, to the main thread (K8 hardening;
+  // before, such a paint waited for ever).
+  const onError = (w: Worker) => (e: Event) => {
+    e.preventDefault?.();
+    const i = pool.indexOf(w);
+    if (i >= 0) pool.splice(i, 1);
+    w.removeEventListener('message', onMessage);
+    w.terminate();
+    for (const [id, p] of pending) {
+      if (p.worker !== w) continue;
+      pending.delete(id);
+      p.fail(new Error('paint worker failed'));
+    }
+  };
+  const errorHandlers = new Map<Worker, (e: Event) => void>();
+  for (const w of pool) {
+    w.addEventListener('message', onMessage);
+    const h = onError(w);
+    errorHandlers.set(w, h);
+    w.addEventListener('error', h);
+    w.addEventListener('messageerror', h);
+  }
 
   const run = (req: PaintRequest): Promise<PaintResult> => {
     const worker = pool.length ? pool[turn++ % pool.length]! : null;
@@ -57,7 +83,7 @@ export function createPainter(workers?: Worker | Worker[], cacheSize = 32): Pain
     }
     const id = next++;
     return new Promise((ok, fail) => {
-      pending.set(id, { ok, fail });
+      pending.set(id, { ok, fail, worker });
       worker.postMessage({ id, req });
     });
   };
@@ -80,6 +106,11 @@ export function createPainter(workers?: Worker | Worker[], cacheSize = 32): Pain
     dispose() {
       for (const w of pool) {
         w.removeEventListener('message', onMessage);
+        const h = errorHandlers.get(w);
+        if (h) {
+          w.removeEventListener('error', h);
+          w.removeEventListener('messageerror', h);
+        }
         w.terminate();
       }
       for (const p of pending.values()) p.fail(new Error('painter disposed'));
