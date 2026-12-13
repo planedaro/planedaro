@@ -10,3 +10,4 @@ export * from './topics';
 export * from './mix';
 export * from './fingerprint';
 export * from './show';
+export * from './route';

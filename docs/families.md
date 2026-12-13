@@ -1,6 +1,6 @@
 # Families
 
-A family is a kind of object (house, desk, bridge…) that the planet builder can make from a few numbers. Since K6c all catalogue families can be built (36, plus `tools` in K6d: 37). Each family has:
+A family is a kind of object (house, desk, bridge…) that the planet builder can make from a few numbers. Since K6c all catalogue families can be built (36, plus `tools` in K6d: 37, plus 8 creatures and the fish bowl in K7: 46). Each family has:
 
 - **parameters** (below): the recipe stores only these; the shape comes from code, so a recipe stays small.
 - a **footprint**: the radius of ground the object covers. Every part, rivets and lights included, stays inside it (`planet.test.ts`), so objects never grow into each other.
@@ -54,6 +54,17 @@ A family is a kind of object (house, desk, bridge…) that the planet builder ca
 | gramophone | standing  | size 0.8–1.4; horn (flare/tulip); case (box/cabinet)                                                    | –                 | chime         | trim        |
 | mailbox    | standing  | kind (pillar/post); size 0.85–1.2                                                                       | –                 | chime         | metal       |
 | tools      | small     | kind (hammer/tongs/saw); size 0.9–1.15                                                                  | –                 | chime         | metal       |
+| cat        | creature  | size 0.9–1.05; coat (ginger/grey/black/cream); tail (up/curl)                                           | –                 | –             | –           |
+| dog        | creature  | size 0.9–1.15; coat (brown/cream/black/grey); ears (floppy/pointed)                                     | –                 | –             | –           |
+| fox        | creature  | size 0.9–1.1                                                                                            | –                 | –             | –           |
+| robot      | creature  | size 0.9–1.15; head (box/dome)                                                                          | –                 | –             | –           |
+| snail      | creature  | size 0.9–1.1                                                                                            | –                 | –             | –           |
+| owl        | creature  | size 0.9–1.1                                                                                            | –                 | –             | –           |
+| bird       | creature  | count 3–5 (one flock); plumage (blue/red/yellow/green)                                                  | –                 | –             | –           |
+| fish       | creature  | count 3–6 (one school); scale (gold/silver)                                                             | –                 | –             | –           |
+| bowl       | small     | size 0.9–1.1 (a fish bowl with a goldfish; spins it with the `spin` motion)                             | –                 | –             | –           |
+
+**Creatures (K7).** Creatures keep their own natural colours and are made of the style's figurine material (see `docs/living.md`). Cat, snail and owl are small: they may sit in a slot (a cat on a sill or a desk). Creatures take no show cues: they walk on their own, hop when tapped and cheer at the finale.
 
 ## Adding a family
 

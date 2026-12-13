@@ -70,7 +70,18 @@ export const STYLES = [
 ] as const;
 
 /** Mixer card: who lives there. */
-export const DWELLERS = ['nobody', 'cat', 'robot', 'bird', 'fox', 'fish', 'owl', 'snail'] as const;
+export const DWELLERS = [
+  'nobody',
+  'cat',
+  'robot',
+  'bird',
+  'fox',
+  'fish',
+  'owl',
+  'snail',
+  // K7 (appended)
+  'dog',
+] as const;
 
 /** Mixer card: what the planet does (drives the poke show). */
 export const ACTIONS = [
@@ -181,7 +192,24 @@ export const FAMILIES = [
   'mailbox',
   // K6d (appended)
   'tools',
+  // K7: the dwellers (living creatures) and a fish bowl (appended)
+  'cat',
+  'dog',
+  'robot',
+  'bird',
+  'fox',
+  'fish',
+  'owl',
+  'snail',
+  'bowl',
 ] as const;
+
+/**
+ * Families that are living creatures (K7): built like every family, but posed every frame
+ * (they walk, fly, swim or breathe) instead of standing still. A recipe may hold at most
+ * `LIMITS.creatures` of them.
+ */
+export const CREATURE_FAMILIES = ['cat', 'dog', 'robot', 'bird', 'fox', 'fish', 'owl', 'snail'] as const;
 
 /** How a sketch becomes a 3D object. */
 export const CONVERSIONS = ['extrude', 'lathe', 'inflate', 'paper'] as const;
@@ -246,6 +274,7 @@ export const TRAIT_WEIGHTS: Record<string, Partial<Record<Trait, number>>> = {
   fish: { calm: 2, dreamy: 1 },
   owl: { wise: 2, quiet: 1 },
   snail: { patient: 3, shy: 1 },
+  dog: { loyal: 2, cheerful: 1 },
   // actions
   brews: { warm: 2, generous: 1 },
   broadcasts: { bold: 2, cheerful: 1 },

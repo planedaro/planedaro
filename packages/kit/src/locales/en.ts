@@ -55,6 +55,7 @@ export const en: Locale = {
       fish: 'Fish',
       owl: 'Owl',
       snail: 'Snail',
+      dog: 'Dog',
     },
     actions: {
       brews: 'Brews',
@@ -165,6 +166,16 @@ export const en: Locale = {
       gramophone: 'Gramophone',
       mailbox: 'Mailbox',
       tools: 'Tools',
+      // K7
+      cat: 'Cat',
+      dog: 'Dog',
+      robot: 'Robot',
+      bird: 'Birds',
+      fox: 'Fox',
+      fish: 'Fish',
+      owl: 'Owl',
+      snail: 'Snail',
+      bowl: 'Fish bowl',
     },
     conversions: { extrude: 'Extrude', lathe: 'Lathe', inflate: 'Inflate', paper: 'Paper cut-out' },
     motions: {

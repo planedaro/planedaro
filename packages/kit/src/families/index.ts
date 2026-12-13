@@ -26,14 +26,35 @@ import { buildAntenna, buildBirdhouse, buildFlag, buildMailbox, buildPole, build
 import { buildGreenhouse, buildStairs, buildTent, buildWindmill } from './structures';
 import { buildBalloon, buildBoat, buildWagon } from './vehicles';
 import { buildForge, buildGramophone, buildTelescope } from './heroes';
+import {
+  buildBirdFlock,
+  buildBowl,
+  buildCat,
+  buildDog,
+  buildFishSchool,
+  buildFox,
+  buildOwl,
+  buildRobot,
+  buildSnail,
+} from './creatures';
 
 export * from './parts';
 export * from './form';
+export { ell, limb, flockOffset, FLOCK_SPACING, SCHOOL_RADIUS } from './creatures';
 export { buildHouse, buildTower, buildPipe, buildClock, buildLantern, buildTree, buildCrate, buildPot };
 export {
   buildAntenna,
   buildBalloon,
+  buildBirdFlock,
   buildBirdhouse,
+  buildBowl,
+  buildCat,
+  buildDog,
+  buildFishSchool,
+  buildFox,
+  buildOwl,
+  buildRobot,
+  buildSnail,
   buildBoat,
   buildBook,
   buildBridge,
@@ -110,6 +131,16 @@ const BUILDERS = new Map<string, FamilyBuilder>([
   ['mailbox', grounded(buildMailbox)],
   // K6d
   ['tools', grounded(buildTools)],
+  // K7 (creatures keep their undersides: they lift off the ground when they walk, sit or fly)
+  ['cat', buildCat],
+  ['dog', buildDog],
+  ['robot', buildRobot],
+  ['bird', buildBirdFlock],
+  ['fox', buildFox],
+  ['fish', buildFishSchool],
+  ['owl', buildOwl],
+  ['snail', buildSnail],
+  ['bowl', grounded(buildBowl)],
 ]);
 
 export function familyBuilder(id: string): FamilyBuilder | undefined {

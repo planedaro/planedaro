@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dacos, dasin, datan, datan2, dcos, dhypot, dsin, makeRng } from '../src/core/index';
-import { fingerprint } from '../src/mixer/index';
+import { fingerprint, livingFingerprint } from '../src/mixer/index';
 
 // The deterministic versions must agree with the engine's Math to within a few ulp: they exist
 // to give the same bits on every engine, not different answers.
@@ -49,5 +49,9 @@ describe('deterministic maths', () => {
 
   it('gives a fixed fingerprint (the lab e2e test checks the browser gives the same)', () => {
     expect(fingerprint()).toMatchSnapshot();
+  });
+
+  it('gives a fixed fingerprint for the dwellers routes (K7; the lab e2e test checks browsers)', () => {
+    expect(livingFingerprint()).toMatchSnapshot();
   });
 });

@@ -1,3 +1,5 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`deterministic maths > gives a fixed fingerprint (the lab e2e test checks the browser gives the same) 1`] = `"4rgqfa-1s9t11h"`;
+exports[`deterministic maths > gives a fixed fingerprint (the lab e2e test checks the browser gives the same) 1`] = `"4rgqfa-5a7s5i"`;
+
+exports[`deterministic maths > gives a fixed fingerprint for the dwellers routes (K7; the lab e2e test checks browsers) 1`] = `"i0rqmy"`;

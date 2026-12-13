@@ -69,6 +69,33 @@ const MOODS: Record<string, MoodLight> = {
     background: '#05070f',
     env: 0.45,
   },
+  rainy: {
+    // K7: grey daylight under clouds; windows glow a little, the planet's rain falls (see
+    // planet/atmosphere.ts: the planet draws its own rain for this mood).
+    night: 0.3,
+    key: '#c9d3e0',
+    keyIntensity: 1.5,
+    hemiSky: '#9aa8bd',
+    hemiGround: '#2b2c2e',
+    hemiIntensity: 0.85,
+    rim: '#8ea2c2',
+    rimIntensity: 0.8,
+    background: '#1a222e',
+    env: 0.6,
+  },
+  festive: {
+    // K7: a warm evening with every light on; the planet sets off fireworks.
+    night: 0.75,
+    key: '#ffc58a',
+    keyIntensity: 1.6,
+    hemiSky: '#7d6aa8',
+    hemiGround: '#24160f',
+    hemiIntensity: 0.6,
+    rim: '#c08aff',
+    rimIntensity: 1.3,
+    background: '#160b26',
+    env: 0.55,
+  },
 };
 
 /** Light for a mood id; moods not built yet fall back to calm morning. */

@@ -8,6 +8,7 @@
  */
 import {
   BatchedMesh,
+  Box3,
   Euler,
   Group,
   IcosahedronGeometry,
@@ -34,7 +35,7 @@ import type { PaintRequest } from '../materials/paint';
 import { bake, type BakeStats } from '../craft/bake';
 import { bulbs, glowMaterial, setNight as applyNight, type Bulbs } from '../craft/light';
 import { instances } from '../craft/repeat';
-import { placeOnSurface, sinkFor } from '../craft/place';
+import { placeOnSurface, sinkFor, surfacePoint } from '../craft/place';
 import { MARKER_COST, familySpec, readParams, slotPosition } from '../mixer/families';
 import { ACTION_SECONDS } from '../mixer/show';
 import { misfitSlotChildren, slotsOf, subtree } from '../edit/rules';
@@ -52,6 +53,13 @@ import {
 import { steamVents, type Steam } from './steam';
 import { tempoSpeed } from './mood';
 import { makePicker } from './pick';
+import { makeCreatures, poseCreatures, tapCreature } from './living';
+import { ACTION_PARTICLES, makeParticles, type Emitter, type Particles } from './particles';
+import { makeAir } from './atmosphere';
+import { makeSecretScene, secretKeeper, type SecretScene } from './secrets';
+import { topicRule } from '../mixer/topics';
+import { toVec } from '../core/sphere';
+import { FIGURINE, clearGlassMaterial, coatKey, plainSkin, skinColors } from './skins';
 
 /** What to paint. `object` maps are square and repeat; the hull wraps around the sphere. */
 export interface MaterialRequest {
@@ -78,6 +86,13 @@ export interface BuildOptions {
   /** Texture size of object materials (default 512) and hull width (default 1024). */
   objectTexture?: number;
   hullTexture?: number;
+  /**
+   * K7: the planet's secret was found before (a site remembers it, for example in its own
+   * storage): no hint glints and the keeper does nothing. The kit itself stores nothing.
+   */
+  secretFound?: boolean;
+  /** K7: called once, when the secret opens (tap on its keeper). */
+  onSecret?: (kind: string) => void;
 }
 
 export interface BuildStats {
@@ -125,6 +140,23 @@ export interface BuiltPlanet {
   readonly showing: boolean;
   /** Starts the poke show from the beginning; returns its length in seconds. */
   poke(): number;
+  /**
+   * A tap on an object (K7): a creature hops happily, the secret's keeper opens the secret.
+   * Returns what happened, or null when the object does nothing on its own.
+   */
+  tap(id: string): 'creature' | 'secret' | null;
+  /** Seconds into the poke show where the action's finale starts (-1: none). */
+  readonly finaleAt: number;
+  /** The object that hides the planet's secret (null without a secret). */
+  readonly secretKeeper: string | null;
+  /** True once the secret has opened (or when it was found before: `secretFound`). */
+  readonly secretFound: boolean;
+  /** Opens the secret as if its keeper were tapped; false when there is none or it was found. */
+  revealSecret(): boolean;
+  /** Ids of the creatures on the planet (they walk, so the editor treats them gently). */
+  readonly creatures: readonly string[];
+  /** Where an object is right now, in the planet's own space (creatures move), or null. */
+  locate(id: string, target?: Vector3): Vector3 | null;
   /**
    * Jumps the planet clock and/or the show to a moment (for a timeline slider). Poses are
    * computed from time, so any moment looks the same however it was reached. `show < 0` stops it.
@@ -193,6 +225,15 @@ export const FAMILY_MAIN_ROLE: Record<string, MaterialRole> = {
 
 /** Different per-object looks one planet may have (each is one more material). */
 export const MAX_LOOKS = 8;
+
+/** Seconds the action's finale lasts at the end of the poke show (K7). */
+export const FINALE_SECONDS = 2.4;
+
+/** The secret's keeper glints once every this many seconds of real time (K7). */
+export const SECRET_HINT_EVERY = 20;
+
+/** Different creature skins one planet may have (each is up to three more materials). */
+export const MAX_SKINS = 6;
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
@@ -312,6 +353,53 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     });
   }
 
+  // --- creature skins (K7): one painted coat per creature kind and coat colour
+  const skinKey = (n: PlanetNode) => {
+    if (!n.family) return null;
+    const coat = coatKey(n.family, n.params);
+    return skinColors(n.family, coat) ? `${n.family}|${coat}` : null;
+  };
+  const skins = new Map<string, NonNullable<FamilyContext['skin']>>();
+  {
+    const wanted: string[] = [];
+    for (const n of recipe.nodes) {
+      const k = skinKey(n);
+      if (k && !wanted.includes(k) && wanted.length < MAX_SKINS) wanted.push(k);
+    }
+    const figurine = FIGURINE[style.id] ?? 'canvas-cloth';
+    const furs = await Promise.all(
+      wanted.map((k) => {
+        const [family, coat] = k.split('|') as [string, string];
+        return opts.materials({
+          key: `skin:${family}`,
+          object: true,
+          repeat: [1, 1],
+          paint: {
+            material: figurine,
+            main: skinColors(family, coat)!.fur,
+            accent: palette.accent,
+            wear: 0,
+            seed: hash32(`${style.id}:skin`),
+            width: objSize / 2,
+            height: objSize / 2,
+          },
+        });
+      }),
+    );
+    wanted.forEach((k, i) => {
+      const [family, coat] = k.split('|') as [string, string];
+      const col = skinColors(family, coat)!;
+      const belly = plainSkin(col.belly, style.id);
+      const accent = plainSkin(col.accent, style.id);
+      painted.add(furs[i]!);
+      own.add(belly);
+      own.add(accent);
+      skins.set(k, { fur: furs[i]!, belly, accent });
+    });
+  }
+  const clearGlass = recipe.nodes.some((n) => n.family === 'bowl') ? clearGlassMaterial() : undefined;
+  if (clearGlass) own.add(clearGlass);
+
   const glass = glowMaterial(style.light, style.form.glass.day, style.form.glass.night);
   const darkGlass = new MeshStandardMaterial({ color: '#1d2433', roughness: 0.15, metalness: 0.2 });
   const face = new MeshStandardMaterial({ color: '#efe6d0', roughness: 0.6, emissive: '#ffd89a' });
@@ -348,7 +436,12 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
   const misfits = misfitSlotChildren(nodes);
   const showNodes = new Set(recipe.show.map((c) => c.node));
   const isAnimated = (n: PlanetNode) =>
-    showNodes.has(n.id) || n.motion.some((m) => (PLAYED_MOTIONS as readonly string[]).includes(m));
+    showNodes.has(n.id) ||
+    n.motion.some((m) => (PLAYED_MOTIONS as readonly string[]).includes(m)) ||
+    // Creatures (K7) are always posed: they walk, breathe and sleep.
+    (n.family !== undefined && familySpec(n.family)?.creature !== undefined);
+  /** Height of every placed object (local, scaled): where birds perch. */
+  const heights = new Map<string, number>();
   const nodeObj = new Map<number, Object3D>();
   const builtIds = new Set<number>();
   const lostIds = new Set<number>();
@@ -376,6 +469,14 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     radius: R,
     node,
     ends,
+    skin: (() => {
+      const k = skinKey(node);
+      // Past MAX_SKINS a creature borrows the first skin of its own kind, else the defaults.
+      return k
+        ? (skins.get(k) ?? [...skins].find(([key]) => key.startsWith(`${node.family}|`))?.[1])
+        : undefined;
+    })(),
+    clearGlass,
   });
 
   /** Builds a node and, in its own frame, what sits in its slots. Null when it cannot be built. */
@@ -431,6 +532,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     if (!obj) continue;
     const spec = familySpec(node.family!)!;
     if (!spec.span) {
+      heights.set(node.id, new Box3().setFromObject(obj).max.y * node.scale);
       const [lon, lat] = node.at!;
       const p = readParams(spec, node.params);
       placeOnSurface(
@@ -502,6 +604,10 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     scale: o.scale.clone(),
     cues: recipe.show.filter((c) => c.node === nodes[i]!.id),
   }));
+
+  // --- creatures (K7): routes worked out from the recipe, posed with everything else
+  const creatures = makeCreatures(posed, nodes, heights, [...showNodes], seed);
+  const creatureAt = new Map(creatures.map((c) => [c.node.id, c]));
 
   // --- bake static trees; every baked triangle remembers its node (for picking)
   const before = new Set<BufferGeometry>();
@@ -594,6 +700,114 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     steam.object.name = 'steam';
     root.add(steam.object);
   }
+  // --- K7: finale, particles, rain, fireworks, the secret's hint, and the air
+  const lastCue = recipe.show.length ? Math.max(...recipe.show.map((c) => c.t)) : 0;
+  const finaleStart = lastCue + ACTION_SECONDS;
+  const hasFinale = recipe.show.length > 0 && ACTION_PARTICLES[recipe.mix.action] !== undefined;
+  const surfaceTop = (id: string) => {
+    const n = nodes[indexOf.get(id) ?? -1];
+    if (!n?.at) return null;
+    const up = new Vector3(...toVec(n.at[0], n.at[1]));
+    return {
+      up,
+      at: up.clone().multiplyScalar(R + (heights.get(id) ?? 0) * 0.9),
+      ground: up.clone().multiplyScalar(R),
+    };
+  };
+  const heroFamily = topicRule(recipe.mix.topic).hero.family;
+  const target =
+    nodes.find((n) => n.family === heroFamily && n.at && builtIds.has(indexOf.get(n.id)!))?.id ??
+    recipe.show[recipe.show.length - 1]?.node;
+  const emitters: Emitter[] = [];
+  if (hasFinale && target) {
+    const top = surfaceTop(target);
+    const kind = ACTION_PARTICLES[recipe.mix.action]!;
+    if (top)
+      emitters.push({
+        kind,
+        at: top.at,
+        up: top.up,
+        clock: 'show',
+        start: finaleStart,
+        duration: FINALE_SECONDS * 0.8,
+        count: kind === 'ring' ? 5 : 32,
+        size: 1.6,
+        seed: hash32(`${seed}:finale`),
+      });
+  }
+  // Looping motions that are particles (they were in the catalogue before K7, unplayed).
+  for (const n of nodes) {
+    if (!n.at || !builtIds.has(indexOf.get(n.id)!)) continue;
+    for (const mo of ['smoke', 'sparkle'] as const) {
+      if (!n.motion.includes(mo)) continue;
+      const top = surfaceTop(n.id)!;
+      emitters.push({
+        kind: mo,
+        at: top.at,
+        up: top.up,
+        clock: 'planet',
+        start: 0,
+        duration: Infinity,
+        count: 8,
+        seed: hash32(`${n.id}:${mo}`),
+      });
+    }
+  }
+  if (recipe.mix.mood === 'rainy')
+    emitters.push({
+      kind: 'rain',
+      at: new Vector3(0, R, 0),
+      up: new Vector3(0, 1, 0),
+      clock: 'planet',
+      start: 0,
+      duration: Infinity,
+      count: 280,
+      seed: hash32(`${seed}:rain`),
+    });
+  if (recipe.mix.mood === 'festive') {
+    const up = new Vector3(...toVec(0, 0.72));
+    emitters.push({
+      kind: 'firework',
+      at: up.clone().multiplyScalar(R),
+      up,
+      clock: 'planet',
+      start: 0,
+      duration: Infinity,
+      count: 120,
+      colors: [palette.accent, palette.main, '#ffd166', '#ffffff', '#4cc9f0'],
+      seed: hash32(`${seed}:fireworks`),
+    });
+  }
+  const keeper = secretKeeper(
+    nodes.filter((n) => builtIds.has(indexOf.get(n.id)!)),
+    recipe.mix.secret,
+    seed,
+  );
+  let secretFound = opts.secretFound === true || keeper === null;
+  if (!secretFound && keeper) {
+    const top = surfaceTop(keeper);
+    if (top)
+      emitters.push({
+        kind: 'sparkle',
+        at: top.at,
+        up: top.up,
+        clock: 'real',
+        start: 3,
+        duration: Infinity,
+        period: SECRET_HINT_EVERY,
+        count: 5,
+        size: 0.7,
+        seed: hash32(`${seed}:hint`),
+      });
+  }
+  const particles: Particles | null = emitters.length || keeper ? makeParticles(emitters) : null;
+  if (particles) root.add(particles.object);
+  const air = makeAir(recipe.atmosphere, R, palette.accent, seed, Math.max(0, TRIANGLE_BUDGET - spent));
+  if (air) {
+    root.add(air.object);
+    spent += air.triangles;
+  }
+
   // Materials made inside the craft helpers (bulb glow, halo, steam) are ours to free too.
   root.traverse((o) => {
     const m = (o as Mesh).material;
@@ -602,9 +816,40 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
 
   // --- time: looping motion on the planet clock, the poke show on its own clock
   const speed = tempoSpeed(recipe.mix.tempo);
-  const animated = spinners.length > 0 || steam !== null || posed.some((x) => x.node.motion.length > 0);
-  const showLength = recipe.show.length ? Math.max(...recipe.show.map((c) => c.t)) + ACTION_SECONDS : 0;
+  const animated =
+    spinners.length > 0 ||
+    steam !== null ||
+    creatures.length > 0 ||
+    posed.some((x) => x.node.motion.length > 0);
+  // K7: the show ends with the action's finale (particles at the target, creatures cheer).
+  const showLength = recipe.show.length ? finaleStart + (hasFinale ? FINALE_SECONDS : 0) : 0;
+  let scene: { s: SecretScene; at: number } | null = null;
+  /** Opens the secret (once). */
+  const reveal = () => {
+    if (secretFound || !keeper) return false;
+    const top = surfaceTop(keeper);
+    if (!top) return false;
+    secretFound = true;
+    const s = makeSecretScene(
+      recipe.mix.secret,
+      top.ground,
+      top.up,
+      heights.get(keeper) ?? 0.02,
+      hash32(`${seed}:secret`),
+    );
+    root.add(s.object);
+    for (const e of s.emitters(tapClock)) particles?.add(e);
+    scene = { s, at: tapClock };
+    s.update(0);
+    opts.onSecret?.(recipe.mix.secret);
+    return true;
+  };
+  /** Real-time things that need frames: a playing secret, the hint's glint. */
+  const realBusy = () =>
+    scene !== null ||
+    (!secretFound && keeper !== null && tapClock > 3 && (tapClock - 3) % SECRET_HINT_EVERY < 2);
   let clock = 0;
+  let tapClock = 0;
   let showT = -1; // < 0: no show running
   let hidden = new Set<number>();
   const pose = restPose();
@@ -627,6 +872,11 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       x.o.quaternion.copy(x.quaternion).multiply(q.setFromEuler(e));
       x.o.scale.copy(x.scale).multiplyScalar(pose.scale);
       x.o.scale.y *= pose.squash;
+    }
+    if (creatures.length) {
+      const cheer =
+        hasFinale && showT >= finaleStart ? Math.min(1, (showT - finaleStart) / FINALE_SECONDS) : 0;
+      poseCreatures(creatures, clock, cheer, tapClock);
     }
     animRoot.updateMatrixWorld(true);
     for (const pt of parts) pt.batch.setMatrixAt(pt.id, pt.mesh.matrixWorld);
@@ -658,6 +908,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
 
   // The first frame already shows moment 0, so a still planet and a seek to 0 look the same.
   if (posed.length + spinners.length) applyPoses();
+  particles?.update(0, -1, 0);
 
   const picker = makePicker(
     baked.map((b) => b.mesh),
@@ -676,6 +927,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     },
     update(dt, camera, playing, showDt = dt) {
       lights?.update(camera);
+      air?.update(clock, camera);
       let moved = false;
       if (playing && animated) {
         clock += dt * speed;
@@ -687,9 +939,50 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
         if (showT > showLength) showT = -1;
         moved = true;
       }
+      tapClock += Math.max(0, showDt);
+      if (creatures.some((c) => tapClock - c.tapped < 1)) moved = true;
+      if (realBusy()) moved = true;
       if (moved && posed.length + spinners.length) applyPoses();
+      if (moved) {
+        particles?.update(clock, showT, tapClock);
+        air?.update(clock);
+        if (scene && !scene.s.update(tapClock - scene.at)) {
+          scene.s.object.removeFromParent();
+          scene.s.dispose();
+          scene = null;
+        }
+      }
       return moved;
     },
+    creatures: creatures.map((c) => c.node.id),
+    locate(id, out = new Vector3()) {
+      const i = indexOf.get(id);
+      const moving = i === undefined ? undefined : posed.find((x) => x.i === i);
+      if (moving) {
+        // Moving trees live outside the scene; their world matrix is in planet space.
+        moving.o.updateWorldMatrix(true, false);
+        return out.setFromMatrixPosition(moving.o.matrixWorld);
+      }
+      const node = i === undefined ? undefined : nodes[i];
+      if (!node?.at) return null;
+      return surfacePoint(node.at[0], node.at[1], R, out);
+    },
+    tap(id) {
+      const c = creatureAt.get(id);
+      if (c) {
+        // Taps run on their own real-time clock, so a still planet hops too.
+        tapCreature(c, tapClock);
+        return 'creature';
+      }
+      if (id === keeper && reveal()) return 'secret';
+      return null;
+    },
+    secretKeeper: keeper,
+    finaleAt: hasFinale ? finaleStart : -1,
+    get secretFound() {
+      return secretFound;
+    },
+    revealSecret: () => reveal(),
     poke() {
       if (!showLength) return 0;
       showT = 0;
@@ -699,6 +992,8 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       if (t.clock !== undefined) clock = Math.max(0, t.clock);
       if (t.show !== undefined) showT = t.show < 0 ? -1 : Math.min(showLength, t.show);
       applyPoses();
+      particles?.update(clock, showT, tapClock);
+      air?.update(clock);
     },
     pick(raycaster) {
       const hit = picker.pick(raycaster, hidden);
@@ -769,6 +1064,9 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     dispose() {
       if (disposed) return;
       disposed = true;
+      particles?.dispose();
+      air?.dispose();
+      if (scene) scene.s.dispose();
       for (const g of ghosts) g.traverse((o) => (o as Mesh).geometry?.dispose());
       root.traverse((o) => (o as Mesh).geometry?.dispose());
       for (const b of batches) b.dispose();

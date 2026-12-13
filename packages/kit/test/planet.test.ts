@@ -224,6 +224,16 @@ describe('families', () => {
     gramophone: 3500,
     mailbox: 1500,
     tools: 500,
+    // K7 creatures and the fish bowl (bird and fish: a whole flock or school).
+    cat: 1500,
+    dog: 1500,
+    fox: 1500,
+    robot: 1000,
+    snail: 1000,
+    owl: 1500,
+    bird: 2000,
+    fish: 1500,
+    bowl: 600,
   };
 
   for (const id of availableFamilies()) {
@@ -461,7 +471,10 @@ describe('mood and tempo', () => {
   it('lights every built mood and falls back for the rest', () => {
     expect(moodLight('night-lamp').night).toBe(1);
     expect(moodLight('calm-morning').night).toBe(0);
-    expect(moodLight('rainy')).toEqual(moodLight('calm-morning'));
+    // K7: rainy and festive have their own light; a mood that does not exist falls back.
+    expect(moodLight('rainy')).not.toEqual(moodLight('calm-morning'));
+    expect(moodLight('festive').night).toBeGreaterThan(0.5);
+    expect(moodLight('no-such-mood')).toEqual(moodLight('calm-morning'));
   });
   it('maps tempo to a speed', () => {
     expect(tempoSpeed(0)).toBeCloseTo(0.4);

@@ -48,7 +48,8 @@ const FAMILY_ACTIONS: Record<string, readonly string[]> = {
 
 /** Actions an object of `family` can do in the show. Connectors (pipe, fence, bridge) do not move. */
 export function showActions(family: string | undefined): readonly string[] {
-  if (!family || familySpec(family)?.span) return [];
+  // Creatures (K7) take no cues: they walk on their own, hop when tapped and cheer at the finale.
+  if (!family || familySpec(family)?.span || familySpec(family)?.creature) return [];
   return [...COMMON_ACTIONS, ...(FAMILY_ACTIONS[family] ?? [])];
 }
 

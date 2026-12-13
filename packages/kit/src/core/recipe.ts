@@ -179,6 +179,8 @@ export const LIMITS = {
   stackDepth: 4,
   /** Connectors that may end at one node. */
   linksPerNode: 4,
+  /** Living creatures (K7: cats, birds, …) on one planet; each is posed every frame. */
+  creatures: 12,
 } as const;
 
 /** The recipe a brand-new, unmixed planet starts from. */

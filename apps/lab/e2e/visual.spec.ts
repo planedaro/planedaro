@@ -78,3 +78,30 @@ test('topic planets look as recorded and stay within 120 draw calls', async ({ p
     });
   }
 });
+
+// K7: living planets (living.html), the planet clock at 0: creatures at home, up close, plus a
+// rainy and a festive planet from afar and one moment of an action's finale. Same threshold.
+const LIVING: { name: string; o: Record<string, unknown> }[] = [
+  { name: 'cat', o: { dweller: 'cat', closeUp: true } },
+  { name: 'dog', o: { dweller: 'dog', closeUp: true } },
+  { name: 'fox', o: { dweller: 'fox', closeUp: true } },
+  { name: 'robot', o: { dweller: 'robot', closeUp: true } },
+  { name: 'snail', o: { dweller: 'snail', closeUp: true } },
+  { name: 'birds', o: { dweller: 'bird', closeUp: true } },
+  { name: 'rainy', o: { dweller: 'cat', mood: 'rainy', topic: 'garden', t: 3 } },
+  { name: 'festive', o: { dweller: 'dog', mood: 'festive', topic: 'music', t: 1.2 } },
+];
+
+test('living planets look as recorded and stay within 120 draw calls', async ({ page }) => {
+  test.setTimeout(LIVING.length * 60_000);
+  await page.setViewportSize({ width: 1000, height: 760 });
+  await page.goto('living.html?webgl');
+  await expect(page.locator('#status')).not.toHaveAttribute('data-state', 'loading', { timeout: 120_000 });
+  for (const { name, o } of LIVING) {
+    const r = await page.evaluate((x) => window.livingShow(x), o);
+    expect(r.calls, `${name} draw calls`).toBeLessThanOrEqual(120);
+    expect(r.triangles, `${name} triangles`).toBeLessThanOrEqual(150_000);
+    const png = Buffer.from(r.image.replace(/^data:image\/png;base64,/, ''), 'base64');
+    expect(png, name).toMatchSnapshot(`living-${name}.png`, { maxDiffPixelRatio: MAX_DIFF });
+  }
+});

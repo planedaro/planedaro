@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { TOPICS, hash32, validatePlanet, type PlanetRecipe } from '../src/core/index';
+import {
+  ACTIONS,
+  DWELLERS,
+  SECRETS,
+  TOPICS,
+  hash32,
+  validatePlanet,
+  type PlanetRecipe,
+} from '../src/core/index';
 import {
   CARDS,
   EXAMPLE_SEED,
@@ -155,12 +163,22 @@ describe('mixer: cards', () => {
       'neon-night',
       'knit',
     ]);
-    expect(cardChoices('mood')).toEqual(['calm-morning', 'busy-noon', 'golden-dusk', 'night-lamp']);
-    for (const c of ['dweller', 'action', 'secret'] as const) expect(cardChoices(c)).toEqual([]);
+    expect(cardChoices('mood')).toEqual([
+      'calm-morning',
+      'busy-noon',
+      'golden-dusk',
+      'night-lamp',
+      'rainy',
+      'festive',
+    ]);
+    // K7: the living cards roll too.
+    expect(cardChoices('dweller')).toEqual(DWELLERS);
+    expect(cardChoices('action')).toEqual(ACTIONS);
+    expect(cardChoices('secret')).toEqual(SECRETS);
   });
 
-  it('keeps locked cards and leaves cards that are not built alone', () => {
-    const locks = new Set<CardName>(['climate', 'palette']);
+  it('keeps locked cards and rolls the others (K7: the living cards roll too)', () => {
+    const locks = new Set<CardName>(['climate', 'palette', 'dweller', 'secret']);
     let changed = 0;
     for (let s = 1; s < 60; s++) {
       const next = rollCards(cards, locks, s);
@@ -171,6 +189,17 @@ describe('mixer: cards', () => {
       if (next.mix.mood !== cards.mix.mood || next.mix.tempo !== cards.mix.tempo) changed++;
     }
     expect(changed).toBeGreaterThan(40);
+    // Unlocked, the living cards come up with different values.
+    const seen = { dweller: new Set<string>(), action: new Set<string>(), secret: new Set<string>() };
+    for (let s = 1; s < 200; s++) {
+      const next = rollCards(cards, new Set(), s);
+      seen.dweller.add(next.mix.dweller);
+      seen.action.add(next.mix.action);
+      seen.secret.add(next.mix.secret);
+    }
+    expect(seen.dweller.size).toBeGreaterThan(5);
+    expect(seen.action.size).toBeGreaterThan(4);
+    expect(seen.secret.size).toBeGreaterThan(5);
   });
 
   it('gives the other cards the same values whatever is locked', () => {

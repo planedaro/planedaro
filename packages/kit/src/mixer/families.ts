@@ -51,6 +51,12 @@ export interface FamilySpec {
   slots?: (p: Params) => SlotSpec[];
   /** Small enough to sit in a slot. Only these may be put into slots. */
   small?: boolean;
+  /**
+   * A living creature (K7): how it moves. Walkers go from place to place on the ground, fliers
+   * from perch to perch, swimmers leap out of the sea. Creatures are posed every frame; in a
+   * slot they stay where they are and only breathe, look around and sleep.
+   */
+  creature?: 'walk' | 'fly' | 'swim';
 }
 
 /**
@@ -689,6 +695,110 @@ export const MAILBOX: FamilySpec = {
   cost: (p) => FIT.mailbox[p.kind as string]!,
 };
 
+// --- K7: the dwellers ------------------------------------------------------------------------
+// Creatures stand at storybook scale: a cat is about a fifth of a one-storey house, small enough
+// to sleep on a window sill or a desk (its footprint fits both), large enough to read on screen.
+// Footprints cover every pose a creature takes where it stands (a raised tail, a stretch, wings
+// out on a perch); flight and walking move the whole creature, not its footprint.
+
+/** Body length of a cat at size 1 (planet units); other creatures are measured against it. */
+export const CAT_LENGTH = 0.018;
+
+export const CAT: FamilySpec = {
+  id: 'cat',
+  small: true,
+  creature: 'walk',
+  params: [
+    { key: 'size', kind: 'float', min: 0.9, max: 1.05 },
+    { key: 'coat', kind: 'choice', options: ['ginger', 'grey', 'black', 'cream'] },
+    { key: 'tail', kind: 'choice', options: ['up', 'curl'] },
+  ],
+  footprint: (p) => n(p, 'size') * FOOT.cat + 0.0004,
+  cost: () => FIT.cat,
+};
+
+export const DOG: FamilySpec = {
+  id: 'dog',
+  creature: 'walk',
+  params: [
+    { key: 'size', kind: 'float', min: 0.9, max: 1.15 },
+    { key: 'coat', kind: 'choice', options: ['brown', 'cream', 'black', 'grey'] },
+    { key: 'ears', kind: 'choice', options: ['floppy', 'pointed'] },
+  ],
+  footprint: (p) => n(p, 'size') * FOOT.dog + 0.0004,
+  cost: () => FIT.dog,
+};
+
+export const FOX: FamilySpec = {
+  id: 'fox',
+  creature: 'walk',
+  params: [{ key: 'size', kind: 'float', min: 0.9, max: 1.1 }],
+  footprint: (p) => n(p, 'size') * FOOT.fox + 0.0004,
+  cost: () => FIT.fox,
+};
+
+export const ROBOT: FamilySpec = {
+  id: 'robot',
+  creature: 'walk',
+  params: [
+    { key: 'size', kind: 'float', min: 0.9, max: 1.15 },
+    { key: 'head', kind: 'choice', options: ['box', 'dome'] },
+  ],
+  footprint: (p) => n(p, 'size') * FOOT.robot + 0.0004,
+  cost: () => FIT.robot,
+};
+
+export const SNAIL: FamilySpec = {
+  id: 'snail',
+  small: true,
+  creature: 'walk',
+  params: [{ key: 'size', kind: 'float', min: 0.9, max: 1.1 }],
+  footprint: (p) => n(p, 'size') * FOOT.snail + 0.0004,
+  cost: () => FIT.snail,
+};
+
+export const OWL: FamilySpec = {
+  id: 'owl',
+  small: true,
+  creature: 'fly',
+  params: [{ key: 'size', kind: 'float', min: 0.9, max: 1.1 }],
+  footprint: (p) => n(p, 'size') * FOOT.owl + 0.0004,
+  cost: () => FIT.owl,
+};
+
+/** A small flock of birds that flies from roof to roof together. */
+export const BIRD: FamilySpec = {
+  id: 'bird',
+  creature: 'fly',
+  params: [
+    { key: 'count', kind: 'int', min: 3, max: 5 },
+    { key: 'plumage', kind: 'choice', options: ['blue', 'red', 'yellow', 'green'] },
+  ],
+  footprint: () => FOOT.flock,
+  cost: (p) => FIT.bird * n(p, 'count'),
+};
+
+/** A school of fish that leaps out of the sea (ocean planets). */
+export const FISH: FamilySpec = {
+  id: 'fish',
+  creature: 'swim',
+  params: [
+    { key: 'count', kind: 'int', min: 3, max: 6 },
+    { key: 'scale', kind: 'choice', options: ['gold', 'silver'] },
+  ],
+  footprint: () => FOOT.school,
+  cost: (p) => FIT.fish * n(p, 'count'),
+};
+
+/** A glass fish bowl with a goldfish swimming round: where fish live on dry planets. */
+export const BOWL: FamilySpec = {
+  id: 'bowl',
+  small: true,
+  params: [{ key: 'size', kind: 'float', min: 0.9, max: 1.1 }],
+  footprint: (p) => n(p, 'size') * FOOT.bowl + 0.0004,
+  cost: () => FIT.bowl,
+};
+
 /** Reach of each family (planet units, or per unit of its size parameter), measured in every style. */
 const FOOT = {
   pole: { telegraph: 0.0236, weather: 0.0215, banner: 0.0165 } as Record<string, number>,
@@ -706,6 +816,16 @@ const FOOT = {
   boat: { rowboat: 0.518, sailboat: 0.518, steamer: 0.518 } as Record<string, number>,
   gramophone: 0.0755,
   mailbox: { pillar: 0.0132, post: 0.0132 } as Record<string, number>,
+  // K7 creatures (per unit of size)
+  cat: 0.0131,
+  dog: 0.0177,
+  fox: 0.0217,
+  robot: 0.0065,
+  snail: 0.0079,
+  owl: 0.0059,
+  flock: 0.0246,
+  school: 0.0145,
+  bowl: 0.0066,
 };
 
 /** Fitted triangle bounds (see the note at the top of this section). */
@@ -744,6 +864,16 @@ const FIT = {
   gramophone: { box: 2940, cabinet: 3010 } as Record<string, number>,
   mailbox: { pillar: 1360, post: 860 } as Record<string, number>,
   tools: { hammer: 40, tongs: 90, saw: 40 } as Record<string, number>,
+  // K7 creatures (bird and fish: per animal)
+  cat: 915,
+  dog: 1020,
+  fox: 890,
+  robot: 335,
+  snail: 660,
+  owl: 805,
+  bird: 315,
+  fish: 152,
+  bowl: 355,
 };
 
 const SPECS = new Map<string, FamilySpec>(
@@ -787,6 +917,16 @@ const SPECS = new Map<string, FamilySpec>(
     MAILBOX,
     // K6d
     TOOLS,
+    // K7
+    CAT,
+    DOG,
+    ROBOT,
+    BIRD,
+    FOX,
+    FISH,
+    OWL,
+    SNAIL,
+    BOWL,
   ].map((s) => [s.id, s]),
 );
 

@@ -8,11 +8,12 @@
  *  - climate: the hull material, through the style,
  *  - mood: light and night, applied by the viewer (see `moodLight` in the planet entry),
  *  - tempo: motion speed, applied by the viewer,
- *  - dweller, action, secret: kept in the recipe, not built yet.
+ *  - dweller (K7): creatures placed on the ground or in slots (`placeDwellers` below),
+ *  - action, secret (K7): kept in the recipe; the planet builder plays them (finale, secret).
  */
 
 import { dsin, dcos } from '../core/dmath';
-import { CLIMATES, MOODS } from '../core/catalog';
+import { ACTIONS, CLIMATES, DWELLERS, MOODS, SECRETS } from '../core/catalog';
 import {
   defaultPlanet,
   type MixCards,
@@ -46,6 +47,7 @@ import {
   type Zone,
 } from './topics';
 import { defaultShow, topicShow } from './show';
+import { DWELLER_COUNT, actionFor, dwellerFor, secretFor } from './dwellers';
 
 /** Hull radius in planet units. Every size in the kit is relative to it. */
 export const HULL_RADIUS = 0.95;
@@ -85,7 +87,14 @@ export const grid = (x: number, step: number) => Math.round(quant(x, step) * 1e6
 export const AT_STEP = 0.0005;
 
 /** Moods the viewer can light in this version. */
-export const AVAILABLE_MOODS = ['calm-morning', 'busy-noon', 'golden-dusk', 'night-lamp'] as const;
+export const AVAILABLE_MOODS = [
+  'calm-morning',
+  'busy-noon',
+  'golden-dusk',
+  'night-lamp',
+  'rainy',
+  'festive',
+] as const;
 
 /** Hand-picked main + accent pairs for the palette dice. */
 export const PALETTES: readonly Pick<Palette, 'main' | 'accent'>[] = [
@@ -371,6 +380,12 @@ export function mixPlanet(input: MixInput): MixResult {
   const pipeReserve = pipeWant * PIPE.cost(readParams(PIPE, {}));
   spent += pipeReserve;
 
+  // Dwellers (K7) are placed last, so they find the town built, but their share of the budget
+  // is kept aside now. Planets with nobody living on them skip all of this (and stay exactly as
+  // they were before K7).
+  const life = planDwellers(mix.dweller, mix.climate, seed);
+  spent += life.cost;
+
   rule.groups.forEach((g: GroupRule, gi) => {
     const spec = familySpec(g.family);
     if (!spec) {
@@ -509,6 +524,63 @@ export function mixPlanet(input: MixInput): MixResult {
     }
   });
 
+  // Dwellers: in a free slot (a sill, a desk) when they fit and like it, else on the ground near
+  // the houses, never on a connector.
+  if (life.plan.length) {
+    spent -= life.cost;
+    const rng = makeRng(subSeed(seed, 'dwellers:place'));
+    const onConnector = (v: Vec3, r: number) =>
+      nodes.some((n) => {
+        if (!n.link) return false;
+        const cs = familySpec(n.family ?? '');
+        const ends = connectorEnds(nodes, n.link);
+        if (!cs || !ends) return false;
+        const w = cs.spanWidth ? cs.spanWidth(readParams(cs, n.params)) : 0.006;
+        return arcDistance(v, ends.s, ends.e) * R < r + w / 2 + GAP;
+      });
+    let lost = 0;
+    for (const d of life.plan) {
+      const spec = familySpec(d.family)!;
+      const p = readParams(spec, d.params);
+      if (!affordable(spec.cost(p))) {
+        lost++;
+        continue;
+      }
+      const r = spec.footprint(p);
+      if (spec.small && rng.next() < d.slotShare) {
+        const host = freeSlot(nodes, r, rng);
+        if (host) {
+          const child: PlanetNode = {
+            id: newId(),
+            family: d.family,
+            params: { ...d.params },
+            rot: grid(rng.next(), 0.01),
+            scale: 1,
+            colors: {},
+            motion: d.motion ? [d.motion] : [],
+            slots: {},
+          };
+          nodes.push(child);
+          (host.node.slots[host.slot] ??= []).push(child.id);
+          spent += spec.cost(p);
+          continue;
+        }
+      }
+      let v: Vec3 | null = null;
+      for (let t = 0; t < 6 && !v; t++) {
+        const c = spot(d.zone, r, rng);
+        if (c && !onConnector(c, r)) v = c;
+      }
+      if (!v) {
+        lost++;
+        continue;
+      }
+      const node = add(d.family, v, d.params, rng, 'any', 1);
+      if (d.motion && !node.motion.includes(d.motion)) node.motion.push(d.motion);
+    }
+    if (lost) notes.push(`${lost} dweller(s) found no room`);
+  }
+
   if (overBudget) notes.push(`${overBudget} object(s) left out to stay within ${TRIANGLE_BUDGET} triangles`);
 
   const bodyRng = makeRng(subSeed(seed, 'body'));
@@ -609,6 +681,64 @@ export function connectorEnds(
   return { s, e, len };
 }
 
+interface DwellerPlan {
+  family: string;
+  params: Record<string, ParamValue>;
+  zone: Zone;
+  /** Chance it sits in a free slot (sill, desk) when it is small enough. */
+  slotShare: number;
+  motion?: string;
+}
+
+/**
+ * What lives on a planet: which families, how many, with what parameters, and their cost (to
+ * keep aside in the budget). Its own random stream, so it never changes anything else.
+ */
+export function planDwellers(
+  dweller: string,
+  climate: string,
+  seed: number,
+): { plan: DwellerPlan[]; cost: number } {
+  const plan: DwellerPlan[] = [];
+  if (!dweller || dweller === 'nobody' || !(DWELLERS as readonly string[]).includes(dweller))
+    return { plan, cost: 0 };
+  const rng = makeRng(subSeed(seed, `dwellers:${dweller}`));
+  // Fish live in the sea on ocean planets, in bowls everywhere else.
+  const family = dweller === 'fish' && climate !== 'ocean' ? 'bowl' : dweller;
+  const spec = familySpec(family);
+  if (!spec) return { plan, cost: 0 };
+  const [lo, hi] = DWELLER_COUNT[family] ?? [1, 1];
+  const count = rng.range(lo, hi);
+  let cost = 0;
+  for (let i = 0; i < count; i++) {
+    const params = rollParams(spec, rng);
+    cost += spec.cost(readParams(spec, params));
+    plan.push({
+      family,
+      params,
+      zone: family === 'fish' ? 'any' : 'near',
+      slotShare: family === 'bowl' ? 1 : family === 'cat' ? 0.5 : family === 'snail' ? 0.4 : 0,
+      motion: family === 'bowl' ? 'spin' : undefined,
+    });
+  }
+  return { plan, cost };
+}
+
+/** A slot with room for something of footprint `r`, on any built node (or null). */
+function freeSlot(nodes: PlanetNode[], r: number, rng: Rng): { node: PlanetNode; slot: string } | null {
+  const open: { node: PlanetNode; slot: string }[] = [];
+  for (const n of nodes) {
+    const spec = n.family ? familySpec(n.family) : undefined;
+    if (!spec?.slots || (!n.at && !Object.values(n.slots).length && n.link)) continue;
+    for (const s of spec.slots(readParams(spec, n.params))) {
+      if (s.maxFootprint < r) continue;
+      if ((n.slots[s.name]?.length ?? 0) >= s.capacity) continue;
+      open.push({ node: n, slot: s.name });
+    }
+  }
+  return open.length ? rng.pick(open) : null;
+}
+
 /** Card names, in the order the mixer shows them. */
 export const CARDS = [
   'topic',
@@ -634,6 +764,12 @@ export function cardChoices(card: CardName): readonly string[] {
       return CLIMATES;
     case 'mood':
       return AVAILABLE_MOODS.filter((m) => (MOODS as readonly string[]).includes(m));
+    case 'dweller':
+      return DWELLERS;
+    case 'action':
+      return ACTIONS;
+    case 'secret':
+      return SECRETS;
     default:
       return [];
   }
@@ -677,6 +813,11 @@ export function rollCards(current: Cards, locks: ReadonlySet<CardName>, seed: nu
     const list = own.length ? own : built;
     if (list.length) mix.mood = list[Math.floor(draws.get('mood')! * list.length)]!;
   }
+  // The living cards (K7) lean towards the topic (see dwellers.ts); same draws as every card.
+  const topic = topicRule(mix.topic).id;
+  if (!locks.has('dweller')) mix.dweller = dwellerFor(topic, draws.get('dweller')!);
+  if (!locks.has('action')) mix.action = actionFor(topic, draws.get('action')!);
+  if (!locks.has('secret')) mix.secret = secretFor(draws.get('secret')!);
   return { mix, palette };
 }
 

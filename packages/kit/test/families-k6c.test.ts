@@ -129,7 +129,7 @@ describe('K6c families are registered', () => {
       expect(familyBuilder(f), f).toBeTruthy();
       expect(known.has(f), f).toBe(true);
     }
-    expect(availableFamilies()).toHaveLength(37); // K6d: + tools
+    expect(availableFamilies()).toHaveLength(46); // K6d: + tools; K7: + 8 creatures and the fish bowl
   });
 });
 

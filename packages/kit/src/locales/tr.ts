@@ -58,6 +58,7 @@ export const tr: Locale = {
       fish: 'Balık',
       owl: 'Baykuş',
       snail: 'Salyangoz',
+      dog: 'Köpek',
     },
     actions: {
       brews: 'Demler',
@@ -168,6 +169,16 @@ export const tr: Locale = {
       gramophone: 'Gramofon',
       mailbox: 'Posta kutusu',
       tools: 'Aletler',
+      // K7
+      cat: 'Kedi',
+      dog: 'Köpek',
+      robot: 'Robot',
+      bird: 'Kuşlar',
+      fox: 'Tilki',
+      fish: 'Balıklar',
+      owl: 'Baykuş',
+      snail: 'Salyangoz',
+      bowl: 'Balık fanusu',
     },
     conversions: { extrude: 'Kalınlaştır', lathe: 'Döndür', inflate: 'Şişir', paper: 'Kâğıttan kesme' },
     motions: {

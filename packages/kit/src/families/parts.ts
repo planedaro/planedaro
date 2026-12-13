@@ -42,6 +42,14 @@ export interface FamilyContext {
   node: PlanetNode;
   /** For connectors: where the two ends meet the ground, as unit vectors (see `connectorEnds`). */
   ends?: [Vector3, Vector3];
+  /**
+   * For creatures (K7): their coat (fur, feathers, shell), the lighter belly and a small accent
+   * (nose, beak, eyes of an owl), painted in the style's figurine material. Without it (tests,
+   * a site's own context) creatures fall back to the wallAlt, stone and trim roles.
+   */
+  skin?: { fur: Material; belly: Material; accent: Material };
+  /** See-through glass (a fish bowl). Without it the bowl uses the unlit glass. */
+  clearGlass?: Material;
 }
 
 /** Builds one object from read parameters. Standing families build in local space (y up, front +z). */

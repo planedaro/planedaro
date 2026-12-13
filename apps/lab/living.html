@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Planedaro lab · living planets</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #0b0d14;
+        color: #e8e2d4;
+        font:
+          14px/1.4 ui-monospace,
+          monospace;
+      }
+      #stage {
+        display: block;
+        width: min(100vw, 960px);
+        aspect-ratio: 3 / 2;
+        touch-action: none;
+      }
+      #bar {
+        padding: 8px 12px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        align-items: center;
+      }
+      label {
+        white-space: nowrap;
+      }
+      #time {
+        width: 220px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage" width="960" height="640"></canvas>
+    <div id="bar">
+      <label
+        >dweller
+        <select id="dweller"></select
+      ></label>
+      <label
+        >topic
+        <select id="topic"></select
+      ></label>
+      <label
+        >climate
+        <select id="climate"></select
+      ></label>
+      <label
+        >mood
+        <select id="mood"></select
+      ></label>
+      <label
+        >action
+        <select id="action"></select
+      ></label>
+      <label
+        >secret
+        <select id="secret"></select
+      ></label>
+      <label>seed <input id="seed" type="number" value="77" style="width: 6em" /></label>
+      <button id="build" type="button">build</button>
+      <label><input id="play" type="checkbox" /> play</label>
+      <label><input id="follow" type="checkbox" checked /> follow</label>
+      <label
+        >time <input id="time" type="range" min="0" max="120" step="0.1" value="0" />
+        <span id="clock">0.0</span></label
+      >
+      <button id="poke" type="button">poke</button>
+      · calls <span id="calls">–</span> · <span id="status" data-state="loading">loading</span>
+      <span id="event"></span>
+    </div>
+    <script type="module" src="./src/living.ts"></script>
+  </body>
+</html>

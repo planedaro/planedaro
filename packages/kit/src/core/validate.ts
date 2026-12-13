@@ -16,6 +16,7 @@
  *  - enforces size limits so a hostile recipe cannot freeze the page,
  *  - keeps unknown top-level fields in `extra` (size-limited) for forward compatibility.
  */
+import { CREATURE_FAMILIES } from './catalog';
 import { LIMITS, RECIPE_VERSION, defaultPlanet } from './recipe';
 import type { Hex, Moon, ParamValue, PlanetNode, PlanetRecipe, Ring, ShowCue, Sketch } from './recipe';
 import { ID_PATTERN, isKnown, type IdListName } from './registry';
@@ -394,6 +395,7 @@ function validNodes(
   const out: PlanetNode[] = [];
   const seen = new Set<string>();
   let moving = 0;
+  let creatures = 0;
 
   for (const x of input.slice(0, LIMITS.nodes)) {
     if (!isObj(x) || typeof x.id !== 'string' || !NODE_ID.test(x.id) || seen.has(x.id)) {
@@ -413,6 +415,14 @@ function validNodes(
     if (isSketch && !(typeof x.sketch === 'string' && Object.hasOwn(sketches, x.sketch))) {
       warn(`node "${x.id}": missing sketch, dropped`);
       continue;
+    }
+    // Creatures are posed every frame (K7): a recipe cannot fill a planet with hundreds of them.
+    if (isFamily && (CREATURE_FAMILIES as readonly string[]).includes(x.family as string)) {
+      if (creatures >= LIMITS.creatures) {
+        warn(`node "${x.id}": more than ${LIMITS.creatures} creatures, dropped`);
+        continue;
+      }
+      creatures++;
     }
     seen.add(x.id);
 

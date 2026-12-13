@@ -14,6 +14,7 @@ export default defineConfig({
         fingerprint: 'fingerprint.html',
         golden: 'golden.html',
         gallery: 'gallery.html',
+        living: 'living.html',
       },
     },
   },
