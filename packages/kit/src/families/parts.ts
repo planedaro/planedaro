@@ -12,6 +12,7 @@ import {
   CylinderGeometry,
   LatheGeometry,
   Mesh,
+  Matrix4,
   Object3D,
   Vector2,
   Vector3,
@@ -190,4 +191,43 @@ export function gearOutline(teeth: number, ro: number): number[] {
     out.push(Math.cos(a) * r, Math.sin(a) * r);
   }
   return out;
+}
+
+/**
+ * Removes the triangles that lie flat on the ground facing down (normal y < -0.9, centre below
+ * `y` in the object's own space). They are never seen, since the planet is under them, but
+ * still cost the GPU. The K3 lesson: count hidden triangles and drop them where it is safe.
+ */
+export function dropGroundFaces(root: Object3D, y = 0.004): void {
+  root.updateMatrixWorld(true);
+  const toRoot = new Matrix4().copy(root.matrixWorld).invert();
+  const m = new Matrix4();
+  const a = new Vector3();
+  const b = new Vector3();
+  const c = new Vector3();
+  const n = new Vector3();
+  root.traverse((o) => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh) return;
+    const geo = mesh.geometry;
+    const pos = geo.getAttribute('position');
+    const idx = geo.index;
+    const count = idx ? idx.count : pos.count;
+    m.multiplyMatrices(toRoot, mesh.matrixWorld);
+    const keep: number[] = [];
+    let dropped = 0;
+    for (let i = 0; i < count; i += 3) {
+      const [i0, i1, i2] = idx ? [idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)] : [i, i + 1, i + 2];
+      a.fromBufferAttribute(pos, i0).applyMatrix4(m);
+      b.fromBufferAttribute(pos, i1).applyMatrix4(m);
+      c.fromBufferAttribute(pos, i2).applyMatrix4(m);
+      n.subVectors(b, a).cross(c.clone().sub(a));
+      const len = n.length();
+      if (len > 1e-12 && n.y / len < -0.9 && (a.y + b.y + c.y) / 3 < y) dropped++;
+      else keep.push(i0, i1, i2);
+    }
+    if (!dropped) return;
+    geo.setIndex(keep);
+    geo.clearGroups();
+  });
 }

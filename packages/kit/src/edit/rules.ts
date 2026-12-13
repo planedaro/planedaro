@@ -5,7 +5,7 @@
 import { cellAt, cellOf, cellRings, ringsFor } from '../core/cells';
 import { LIMITS, type PlanetNode } from '../core/recipe';
 import { angle, toVec, type Vec3 } from '../core/sphere';
-import { PIPE, familySpec, readParams, type FamilySpec, type SlotSpec } from '../mixer/families';
+import { familySpec, readParams, type FamilySpec, type SlotSpec } from '../mixer/families';
 import { GAP, HULL_COST, HULL_RADIUS, TRIANGLE_BUDGET, connectorEnds, pipeBlockedBy } from '../mixer/mix';
 
 /** Footprint radius of a node at its scale (planet units); 0 for connectors and unknown families. */
@@ -126,10 +126,19 @@ export function rootOf(nodes: readonly PlanetNode[], id: string): string {
 }
 
 /** Why a connector between two ends cannot be laid, or null when it can. */
+/**
+ * Half the width a connector keeps clear on the ground (a pipe's radius, half a bridge deck);
+ * 0 for anything that is not a connector.
+ */
+export function connectorWidth(n: PlanetNode): number {
+  const spec = n.family ? familySpec(n.family) : undefined;
+  return spec?.span && spec.spanWidth ? spec.spanWidth(readParams(spec, n.params)) : 0;
+}
+
 export function connectorProblem(
   nodes: readonly PlanetNode[],
   link: readonly [string, string],
-  radius: number = readParams(PIPE, {}).radius as number,
+  radius: number = connectorWidth({ family: 'pipe', params: {} } as unknown as PlanetNode),
 ): 'pipe-too-long' | 'pipe-blocked' | null {
   const ends = connectorEnds(nodes, link);
   if (!ends) return 'pipe-too-long';
@@ -177,7 +186,7 @@ export function placementProblems(nodes: readonly PlanetNode[]): PlacementProble
   }
   for (const id of misfitSlotChildren(nodes)) out.push({ kind: 'slot', id });
   for (const n of nodes)
-    if (n.link && connectorProblem(nodes, n.link, readParams(PIPE, n.params).radius as number))
+    if (n.link && connectorProblem(nodes, n.link, connectorWidth(n)))
       out.push({ kind: 'connector', id: n.id });
   return out;
 }

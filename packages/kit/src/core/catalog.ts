@@ -173,6 +173,12 @@ export const FAMILIES = [
   'lantern',
   'clock',
   'crate',
+  // K6c hero families (appended)
+  'telescope',
+  'boat',
+  'forge',
+  'gramophone',
+  'mailbox',
 ] as const;
 
 /** How a sketch becomes a 3D object. */

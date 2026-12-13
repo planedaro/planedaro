@@ -23,7 +23,7 @@ import { circle, cyl, mark, rivetStep, spun, type FamilyBuilder, type FamilyCont
  * A lumpy ball of leaves, width `size`: one closed surface, so no face is hidden inside
  * another (crossed flat blobs hid about half of their triangles inside each other).
  */
-function lump(c: FamilyContext, size: number, detail: number, amount = 0.22): Mesh {
+export function lump(c: FamilyContext, size: number, detail: number, amount = 0.22): Mesh {
   const noise = makeNoise3(Math.floor(c.rng.next() * 2 ** 31));
   const g = mergeVertices(new IcosahedronGeometry(size / 2, detail));
   const pos = g.getAttribute('position') as BufferAttribute;
@@ -123,7 +123,7 @@ export const buildTree: FamilyBuilder = (p, c) => {
  * A crown in a style's own shape, in the same space as the leaf crowns (so it stays inside the
  * same footprint): facets, shards, pompoms or topiary, round, cone or cluster.
  */
-function styledCrown(c: FamilyContext, kind: string, shape: string, top: Vector3, cs: number): Group {
+export function styledCrown(c: FamilyContext, kind: string, shape: string, top: Vector3, cs: number): Group {
   const g = new Group();
   const mat = c.mats.foliage;
   const at = (m: Mesh, x: number, y: number, z: number) => {

@@ -159,6 +159,11 @@ export const en: Locale = {
       lantern: 'Lantern',
       clock: 'Clock',
       crate: 'Crate',
+      telescope: 'Telescope',
+      boat: 'Boat',
+      forge: 'Forge',
+      gramophone: 'Gramophone',
+      mailbox: 'Mailbox',
     },
     conversions: { extrude: 'Extrude', lathe: 'Lathe', inflate: 'Inflate', paper: 'Paper cut-out' },
     motions: {

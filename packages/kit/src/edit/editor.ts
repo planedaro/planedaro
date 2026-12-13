@@ -28,12 +28,13 @@ import { isKnown } from '../core/registry';
 import { makeRng, subSeed } from '../core/rng';
 import { offset, toLonLat, toVec } from '../core/sphere';
 import { validatePlanet } from '../core/validate';
-import { PIPE, familySpec, readParams, rollParams } from '../mixer/families';
+import { familySpec, readParams, rollParams } from '../mixer/families';
 import { AT_STEP, GAP, HULL_RADIUS, grid } from '../mixer/mix';
 import { showActions } from '../mixer/show';
 import {
   cellCount,
   connectorProblem,
+  connectorWidth,
   connectorsOf,
   depthOf,
   footprintOf,
@@ -73,8 +74,8 @@ export type EditOp =
   | { op: 'slot'; id: string; parent: string; slot: string }
   /** Takes an object out of its slot and stands it on the surface. */
   | { op: 'unslot'; id: string; at: [number, number] }
-  /** Lays a pipe between two objects. */
-  | { op: 'link'; a: string; b: string; seed?: number }
+  /** Lays a connector between two objects: a pipe unless `family` names another (fence, bridge). */
+  | { op: 'link'; a: string; b: string; seed?: number; family?: string }
   | { op: 'cue-add'; cue: ShowCue }
   | { op: 'cue-move'; index: number; t: number }
   | { op: 'cue-remove'; index: number };
@@ -157,7 +158,7 @@ const find = (r: PlanetRecipe, id: string) => r.nodes.find((n) => n.id === id);
 /** After a move or resize: re-check the connectors of `id`; drop the ones that broke. */
 function fixConnectors(r: PlanetRecipe, id: string, notes: string[]): void {
   for (const c of connectorsOf(r.nodes, id)) {
-    const problem = connectorProblem(r.nodes, c.link!, readParams(PIPE, c.params).radius as number);
+    const problem = connectorProblem(r.nodes, c.link!, connectorWidth(c));
     if (problem) {
       r.nodes = r.nodes.filter((x) => x.id !== c.id);
       r.show = r.show.filter((q) => q.node !== c.id);
@@ -199,7 +200,7 @@ export function createEditor(start: PlanetRecipe, options: EditorOptions = {}): 
     // Nothing may stand in the way of any pipe (the moved or added object included).
     for (const c of draft.nodes) {
       if (!c.link) continue;
-      const problem = connectorProblem(draft.nodes, c.link, readParams(PIPE, c.params).radius as number);
+      const problem = connectorProblem(draft.nodes, c.link, connectorWidth(c));
       if (problem) return fail(problem, { with: c.id });
     }
     const check = validatePlanet(draft);
@@ -350,7 +351,7 @@ export function createEditor(start: PlanetRecipe, options: EditorOptions = {}): 
             fixConnectors(trial, t.id, tn);
             notes.push(...tn);
           } else if (t.link) {
-            if (connectorProblem(trial.nodes, t.link, readParams(PIPE, t.params).radius as number)) continue;
+            if (connectorProblem(trial.nodes, t.link, connectorWidth(t))) continue;
           } else {
             const p = parentOf(trial.nodes, t.id)!;
             const slot = slotsOf(p.parent).find((s) => s.name === p.slot);
@@ -487,13 +488,21 @@ export function createEditor(start: PlanetRecipe, options: EditorOptions = {}): 
         if (connectorsOf(r.nodes, a.id).length >= LIMITS.linksPerNode) return fail('limit');
         if (connectorsOf(r.nodes, b.id).length >= LIMITS.linksPerNode) return fail('limit');
         if (r.nodes.length >= LIMITS.nodes) return fail('limit');
-        const params = rollParams(PIPE, makeRng(op.seed ?? 1));
-        const problem = connectorProblem(r.nodes, [a.id, b.id], params.radius as number);
+        const family = op.family ?? 'pipe';
+        const spec = familySpec(family);
+        if (!spec || !isKnown('families', family)) return fail('unknown-family');
+        if (!spec.span) return fail('not-allowed');
+        const params = rollParams(spec, makeRng(op.seed ?? 1));
+        const problem = connectorProblem(
+          r.nodes,
+          [a.id, b.id],
+          spec.spanWidth?.(readParams(spec, params)) ?? 0,
+        );
         if (problem) return fail(problem);
         const id = nextId(r.nodes);
         r.nodes.push({
           id,
-          family: 'pipe',
+          family,
           params,
           link: [a.id, b.id],
           rot: 0,

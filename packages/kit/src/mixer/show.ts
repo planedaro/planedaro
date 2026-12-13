@@ -4,6 +4,7 @@
  */
 import { LIMITS, type PlanetNode, type ShowCue } from '../core/recipe';
 import { makeRng, subSeed } from '../core/rng';
+import { familySpec } from './families';
 
 /** Actions every object can do: hop, turn once, light up, wobble. */
 export const COMMON_ACTIONS = ['jump', 'spin', 'flash', 'wobble'] as const;
@@ -15,11 +16,38 @@ const FAMILY_ACTIONS: Record<string, readonly string[]> = {
   lantern: ['blink'],
   tree: ['shake'],
   tower: ['beacon'],
+  // K6c families reuse the same poses (no new motion code).
+  bush: ['shake'],
+  flower: ['shake'],
+  flag: ['shake'],
+  balloon: ['shake'],
+  windmill: ['shake'],
+  lamp: ['blink'],
+  pole: ['blink'],
+  greenhouse: ['blink'],
+  antenna: ['beacon'],
+  telescope: ['beacon'],
+  teapot: ['puff'],
+  forge: ['puff'],
+  boat: ['puff'],
+  tent: ['puff'],
+  wagon: ['puff'],
+  gramophone: ['chime'],
+  mailbox: ['chime'],
+  birdhouse: ['chime'],
+  sign: ['chime'],
+  rock: ['shake'],
+  shelf: ['shake'],
+  desk: ['puff'],
+  chair: ['puff'],
+  stairs: ['puff'],
+  book: ['chime'],
+  mug: ['chime'],
 };
 
-/** Actions an object of `family` can do in the show. Pipes (connectors) do not move. */
+/** Actions an object of `family` can do in the show. Connectors (pipe, fence, bridge) do not move. */
 export function showActions(family: string | undefined): readonly string[] {
-  if (!family || family === 'pipe') return [];
+  if (!family || familySpec(family)?.span) return [];
   return [...COMMON_ACTIONS, ...(FAMILY_ACTIONS[family] ?? [])];
 }
 

@@ -21,7 +21,7 @@ import {
   type EditResult,
   type Editor,
 } from '@planedaro/kit/edit';
-import { HULL_RADIUS, availableFamilies, showActions, toLonLat } from '@planedaro/kit/mixer';
+import { HULL_RADIUS, availableFamilies, familySpec, showActions, toLonLat } from '@planedaro/kit/mixer';
 import { surfaceMatrix } from '@planedaro/kit/craft';
 import type { BuiltPlanet, Ghost } from '@planedaro/kit/planet';
 
@@ -38,7 +38,6 @@ export interface EditHost {
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 const TAU = Math.PI * 2;
-const ADDABLE = ['house', 'tower', 'clock', 'lantern', 'tree', 'crate', 'pot'];
 
 export function editUI(host: EditHost, start: PlanetRecipe) {
   let editor: Editor = createEditor(start);
@@ -326,7 +325,7 @@ export function editUI(host: EditHost, start: PlanetRecipe) {
     if (linking && d.id && d.id !== linking) {
       const a = linking;
       linking = null;
-      await run({ op: 'link', a, b: d.id });
+      await run({ op: 'link', a, b: d.id, family: linkAs.value });
       return;
     }
     select(d.id);
@@ -422,7 +421,8 @@ export function editUI(host: EditHost, start: PlanetRecipe) {
 
   const panel = $('edit');
   const add = $('add');
-  for (const f of availableFamilies().filter((x) => ADDABLE.includes(x))) {
+  // Everything that stands on its own; connectors (pipe, fence, bridge) are laid with ⌇ instead.
+  for (const f of availableFamilies().filter((x) => !familySpec(x)?.span)) {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = f;
@@ -487,10 +487,14 @@ export function editUI(host: EditHost, start: PlanetRecipe) {
   act('ed-bigger', () => ({ op: 'scale', id: selected!, scale: node(selected)!.scale + 0.1 }));
   act('ed-dup', () => ({ op: 'duplicate', id: selected! }));
   act('ed-del', () => ({ op: 'remove', id: selected! }));
+  const linkAs = $('ed-link-as') as HTMLSelectElement;
+  // The pipe stays the default, so a plain ⌇ tap does what it did before.
+  for (const f of ['pipe', ...availableFamilies().filter((x) => x !== 'pipe' && familySpec(x)?.span)])
+    linkAs.add(new Option(f, f));
   $('ed-link').addEventListener('click', () => {
     if (!selected) return;
     linking = selected;
-    host.note('Tap the object the pipe should go to.');
+    host.note(`Tap the object the ${linkAs.value} should go to.`);
   });
   ($('ed-color') as HTMLInputElement).addEventListener('change', (e) => {
     if (selected)

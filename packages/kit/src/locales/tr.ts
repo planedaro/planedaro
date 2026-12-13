@@ -162,6 +162,11 @@ export const tr: Locale = {
       lantern: 'Fener',
       clock: 'Saat',
       crate: 'Sandık',
+      telescope: 'Teleskop',
+      boat: 'Tekne',
+      forge: 'Demirci ocağı',
+      gramophone: 'Gramofon',
+      mailbox: 'Posta kutusu',
     },
     conversions: { extrude: 'Kalınlaştır', lathe: 'Döndür', inflate: 'Şişir', paper: 'Kâğıttan kesme' },
     motions: {

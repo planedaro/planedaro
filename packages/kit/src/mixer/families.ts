@@ -42,6 +42,11 @@ export interface FamilySpec {
    * standing at one point. Its path follows its ends when they move.
    */
   span?: boolean;
+  /**
+   * For connectors: half the width they keep clear on the ground (a pipe's radius, half a
+   * bridge deck). Objects standing closer to the line than this block it.
+   */
+  spanWidth?: (p: Params) => number;
   /** Places on the object where other objects can sit (see `SlotSpec`). */
   slots?: (p: Params) => SlotSpec[];
   /** Small enough to sit in a slot. Only these may be put into slots. */
@@ -196,6 +201,7 @@ export const PIPE: FamilySpec = {
   footprint: () => 0,
   // The longest pipe allowed (`PIPE_MAX` planet units) with valve, gauge and supports.
   cost: () => 5400,
+  spanWidth: (p) => n(p, 'radius'),
 };
 
 /** Pipes are laid only between ends this far apart (planet units); longer ones are not built. */
@@ -276,8 +282,480 @@ export const POT: FamilySpec = {
   cost: (p) => (p.plant === 'flower' ? 620 : 560),
 };
 
+// --- K6c: 28 more families --------------------------------------------------------------------
+// Footprints are worked out from each builder's own measures; costs are upper bounds fitted on
+// random sets in every style (seed 99, ink outlines included) and checked on fresh sets by the
+// tests, like the K3 families.
+
+/** Connector: a fence of pickets, rails or wire between two objects. */
+export const FENCE: FamilySpec = {
+  id: 'fence',
+  span: true,
+  params: [
+    { key: 'kind', kind: 'choice', options: ['picket', 'rail', 'wire'] },
+    { key: 'height', kind: 'float', min: 0.018, max: 0.03 },
+  ],
+  footprint: () => 0,
+  cost: (p) => FIT.fence[p.kind as string]!,
+  spanWidth: () => 0.003,
+};
+
+/** Connector: an arched footbridge between two objects. */
+export const BRIDGE: FamilySpec = {
+  id: 'bridge',
+  span: true,
+  params: [
+    { key: 'width', kind: 'float', min: 0.016, max: 0.026 },
+    { key: 'arch', kind: 'float', min: 0.012, max: 0.035 },
+    { key: 'rail', kind: 'choice', options: ['posts', 'solid'] },
+  ],
+  footprint: () => 0,
+  cost: (p) => FIT.bridge[p.rail as string]!,
+  spanWidth: (p) => n(p, 'width') / 2,
+};
+
+export const POLE: FamilySpec = {
+  id: 'pole',
+  params: [
+    { key: 'kind', kind: 'choice', options: ['telegraph', 'weather', 'banner'] },
+    { key: 'height', kind: 'float', min: 0.12, max: 0.2 },
+  ],
+  footprint: (p) => FOOT.pole[p.kind as string]!,
+  cost: (p) => FIT.pole[p.kind as string]!,
+};
+
+export const TENT: FamilySpec = {
+  id: 'tent',
+  params: [
+    { key: 'kind', kind: 'choice', options: ['peak', 'dome', 'stall'] },
+    { key: 'size', kind: 'float', min: 0.04, max: 0.065 },
+    { key: 'flag', kind: 'bool', p: 0.5 },
+  ],
+  footprint: (p) => n(p, 'size') * FOOT.tent[p.kind as string]! + 0.002,
+  cost: (p) => FIT.tent[p.kind as string]! + (p.flag ? 70 : 0),
+};
+
+export const GREENHOUSE: FamilySpec = {
+  id: 'greenhouse',
+  params: [
+    { key: 'width', kind: 'float', min: 0.08, max: 0.13 },
+    { key: 'length', kind: 'float', min: 0.1, max: 0.16 },
+    { key: 'roof', kind: 'choice', options: ['gable', 'arch'] },
+  ],
+  footprint: (p) => dhypot(n(p, 'width') + 0.003, n(p, 'length') + 0.008) / 2 + 0.002,
+  cost: (p) => FIT.greenhouse[p.roof as string]!,
+};
+
+export const WINDMILL: FamilySpec = {
+  id: 'windmill',
+  params: [
+    { key: 'height', kind: 'float', min: 0.12, max: 0.2 },
+    { key: 'sail', kind: 'float', min: 0.05, max: 0.08 },
+    { key: 'sails', kind: 'int', min: 4, max: 6 },
+    { key: 'body', kind: 'choice', options: ['stone', 'wood'] },
+  ],
+  footprint: (p) => Math.max(0.034, dhypot(n(p, 'sail') + 0.003, 0.034)) + 0.002,
+  cost: (p) => FIT.windmill[p.body as string]! + FIT.windmillSail * n(p, 'sails'),
+};
+
+export const BUSH: FamilySpec = {
+  id: 'bush',
+  params: [
+    { key: 'size', kind: 'float', min: 0.03, max: 0.055 },
+    { key: 'shape', kind: 'choice', options: ['round', 'wide', 'hedge'] },
+    { key: 'berries', kind: 'bool', p: 0.35 },
+  ],
+  footprint: (p) => n(p, 'size') * FOOT.bush[p.shape as string]! + 0.003,
+  cost: (p) => FIT.bush[p.shape as string]! + (p.berries ? 110 : 0),
+};
+
+export const FLOWER: FamilySpec = {
+  id: 'flower',
+  small: true,
+  params: [
+    { key: 'size', kind: 'float', min: 0.8, max: 1.15 },
+    { key: 'kind', kind: 'choice', options: ['daisy', 'tulip', 'sunflower'] },
+    { key: 'stems', kind: 'int', min: 1, max: 3 },
+  ],
+  footprint: (p) => n(p, 'size') * FOOT.flower[p.kind as string]! * (n(p, 'stems') > 1 ? 1 : 0.6) + 0.001,
+  cost: (p) => FIT.flower[p.kind as string]! * n(p, 'stems'),
+};
+
+export const ROCK: FamilySpec = {
+  id: 'rock',
+  params: [
+    { key: 'size', kind: 'float', min: 0.02, max: 0.05 },
+    { key: 'flat', kind: 'float', min: 0.5, max: 1 },
+    { key: 'count', kind: 'int', min: 1, max: 3 },
+    { key: 'moss', kind: 'bool', p: 0.4 },
+  ],
+  footprint: (p) => n(p, 'size') * (n(p, 'count') > 1 ? FOOT.rockGroup : FOOT.rock) + 0.002,
+  cost: (p) => FIT.rock * n(p, 'count') + (p.moss ? FIT.moss : 0),
+};
+
+// Furniture measures shared with the builders (families/furniture.ts), so slots line up.
+export const DESK_HEIGHT = 0.034;
+export const CHAIR_SEAT = 0.02;
+export const SHELF_LEVEL = 0.034;
+export const SHELF_BOARD = 0.0028;
+export const SHELF_DEPTH = 0.022;
+/** Largest small object a desk top or a shelf board holds (radius, before scaling). */
+const DESK_ITEM = 0.0155;
+const SHELF_ITEM = 0.0105;
+
+export const DESK: FamilySpec = {
+  id: 'desk',
+  params: [
+    { key: 'width', kind: 'float', min: 0.06, max: 0.1 },
+    { key: 'depth', kind: 'float', min: 0.035, max: 0.05 },
+    { key: 'kind', kind: 'choice', options: ['table', 'desk', 'workbench'] },
+  ],
+  footprint: (p) => dhypot(n(p, 'width'), n(p, 'depth') + 0.002) / 2 + 0.002,
+  cost: (p) => FIT.desk[p.kind as string]!,
+  // The top: a row of small objects (books, a mug, a lamp).
+  slots: (p) => {
+    const w = n(p, 'width');
+    const cap = Math.max(1, Math.floor(w / 0.031));
+    return [
+      {
+        name: 'top',
+        at: [-w / 2 + w / (2 * cap), DESK_HEIGHT, 0],
+        step: [w / cap, 0, 0],
+        capacity: cap,
+        maxFootprint: DESK_ITEM,
+      },
+    ];
+  },
+};
+
+export const CHAIR: FamilySpec = {
+  id: 'chair',
+  params: [
+    { key: 'kind', kind: 'choice', options: ['plain', 'arm', 'stool'] },
+    { key: 'size', kind: 'float', min: 0.9, max: 1.15 },
+  ],
+  footprint: (p) => n(p, 'size') * (p.kind === 'stool' ? 0.0145 : 0.0158) + 0.002,
+  cost: (p) => FIT.chair[p.kind as string]!,
+  slots: (p) => {
+    const k = n(p, 'size');
+    return [
+      {
+        name: 'seat',
+        at: [0, (CHAIR_SEAT + (p.kind === 'stool' ? 0 : 0.0022)) * k, 0.0005 * k],
+        capacity: 1,
+        maxFootprint: 0.0105 * k,
+      },
+    ];
+  },
+};
+
+export const SHELF: FamilySpec = {
+  id: 'shelf',
+  params: [
+    { key: 'width', kind: 'float', min: 0.05, max: 0.09 },
+    { key: 'levels', kind: 'int', min: 2, max: 4 },
+    { key: 'back', kind: 'bool', p: 0.6 },
+  ],
+  footprint: (p) => dhypot(n(p, 'width') + 0.002, SHELF_DEPTH + 0.002) / 2 + 0.002,
+  cost: (p) => FIT.shelf + FIT.shelfLevel * n(p, 'levels') + (p.back ? 20 : 0),
+  // Every board is a slot: books, mugs and lamps stand on each level.
+  slots: (p) => {
+    const w = n(p, 'width');
+    const cap = Math.max(1, Math.floor((w - 0.006) / 0.022));
+    const inner = w - 0.0064;
+    const out: SlotSpec[] = [];
+    for (let i = 0; i < n(p, 'levels'); i++)
+      out.push({
+        name: `level-${i + 1}`,
+        at: [-inner / 2 + inner / (2 * cap), i * SHELF_LEVEL + SHELF_BOARD, 0.001],
+        step: [inner / cap, 0, 0],
+        capacity: cap,
+        maxFootprint: SHELF_ITEM,
+      });
+    return out;
+  },
+};
+
+export const LAMP: FamilySpec = {
+  id: 'lamp',
+  small: true,
+  params: [
+    { key: 'kind', kind: 'choice', options: ['desk', 'candle', 'oil'] },
+    { key: 'size', kind: 'float', min: 0.85, max: 1.15 },
+  ],
+  footprint: (p) => n(p, 'size') * FOOT.lamp[p.kind as string]! + 0.0005,
+  cost: (p) => FIT.lamp[p.kind as string]! + MARKER_COST.light,
+};
+
+export const BOOK: FamilySpec = {
+  id: 'book',
+  small: true,
+  params: [
+    { key: 'size', kind: 'float', min: 0.85, max: 1.15 },
+    { key: 'stack', kind: 'int', min: 1, max: 4 },
+  ],
+  // Half the diagonal of the cover: books turn in place, so this is the most any corner reaches.
+  footprint: (p) => n(p, 'size') * 0.00736 + 0.0003,
+  cost: (p) => FIT.book * n(p, 'stack'),
+};
+
+export const MUG: FamilySpec = {
+  id: 'mug',
+  small: true,
+  params: [
+    { key: 'size', kind: 'float', min: 0.0035, max: 0.005 },
+    { key: 'kind', kind: 'choice', options: ['mug', 'cup'] },
+    { key: 'steam', kind: 'bool', p: 0.5 },
+  ],
+  footprint: (p) => n(p, 'size') * FOOT.mug[p.kind as string]! + 0.0004,
+  cost: (p) => FIT.mug[p.kind as string]! + (p.steam ? MARKER_COST.steam : 0),
+};
+
+export const TEAPOT: FamilySpec = {
+  id: 'teapot',
+  small: true,
+  params: [
+    { key: 'size', kind: 'float', min: 0.0055, max: 0.0078 },
+    { key: 'kind', kind: 'choice', options: ['round', 'tall'] },
+    { key: 'steam', kind: 'bool', p: 0.5 },
+  ],
+  footprint: (p) => n(p, 'size') * FOOT.teapot + 0.0005,
+  cost: (p) => FIT.teapot + (p.steam ? MARKER_COST.steam : 0),
+};
+
+export const SIGN: FamilySpec = {
+  id: 'sign',
+  params: [
+    { key: 'kind', kind: 'choice', options: ['board', 'arrows', 'hanging'] },
+    { key: 'height', kind: 'float', min: 0.04, max: 0.07 },
+    { key: 'light', kind: 'bool', p: 0.4 },
+  ],
+  footprint: (p) => FOOT.sign[p.kind as string]!,
+  cost: (p) => FIT.sign[p.kind as string]! + (p.light ? MARKER_COST.light : 0),
+};
+
+export const FLAG: FamilySpec = {
+  id: 'flag',
+  params: [
+    { key: 'height', kind: 'float', min: 0.1, max: 0.16 },
+    { key: 'cloth', kind: 'float', min: 0.03, max: 0.045 },
+    { key: 'kind', kind: 'choice', options: ['banner', 'pennant', 'swallowtail'] },
+  ],
+  footprint: (p) => n(p, 'cloth') + 0.006,
+  cost: () => FIT.flag,
+};
+
+export const ANTENNA: FamilySpec = {
+  id: 'antenna',
+  params: [
+    { key: 'kind', kind: 'choice', options: ['mast', 'dish', 'both'] },
+    { key: 'height', kind: 'float', min: 0.14, max: 0.24 },
+    { key: 'dish', kind: 'float', min: 0.022, max: 0.034 },
+  ],
+  // The dish hangs in front of the mast on 'both'.
+  footprint: (p) =>
+    p.kind === 'mast' ? 0.0225 : Math.max(0.0225, n(p, 'dish') + (p.kind === 'both' ? 0.0125 : 0.0045)),
+  cost: (p) => FIT.antenna[p.kind as string]!,
+};
+
+export const STAIRS: FamilySpec = {
+  id: 'stairs',
+  params: [
+    { key: 'kind', kind: 'choice', options: ['straight', 'spiral'] },
+    { key: 'height', kind: 'float', min: 0.04, max: 0.08 },
+    { key: 'rail', kind: 'bool', p: 0.6 },
+  ],
+  // Straight stairs: half the run of the steps plus the landing, beside half the width.
+  footprint: (p) =>
+    p.kind === 'spiral'
+      ? 0.0245
+      : dhypot(0.00425 * Math.max(4, Math.round(n(p, 'height') / 0.0075)) + 0.0135, 0.0115) + 0.001,
+  cost: (p) => FIT.stairs[p.kind as string]! + (p.rail ? FIT.stairsRail[p.kind as string]! : 0),
+};
+
+export const WAGON: FamilySpec = {
+  id: 'wagon',
+  params: [
+    { key: 'kind', kind: 'choice', options: ['cart', 'rail', 'caravan'] },
+    { key: 'length', kind: 'float', min: 0.04, max: 0.065 },
+  ],
+  footprint: (p) => n(p, 'length') * FOOT.wagon[p.kind as string]! + 0.003,
+  cost: (p) => FIT.wagon[p.kind as string]!,
+};
+
+export const BALLOON: FamilySpec = {
+  id: 'balloon',
+  params: [
+    { key: 'size', kind: 'float', min: 0.03, max: 0.045 },
+    { key: 'float', kind: 'float', min: 0.06, max: 0.11 },
+  ],
+  footprint: (p) => n(p, 'size') + 0.002,
+  cost: () => FIT.balloon,
+};
+
+export const BIRDHOUSE: FamilySpec = {
+  id: 'birdhouse',
+  params: [
+    { key: 'height', kind: 'float', min: 0.04, max: 0.07 },
+    { key: 'roof', kind: 'choice', options: ['gable', 'round'] },
+    { key: 'perch', kind: 'bool', p: 0.6 },
+  ],
+  footprint: () => 0.0155,
+  cost: (p) => FIT.birdhouse[p.roof as string]!,
+};
+
+// Hero families (K6c): the landmarks of the observatory, harbour, smithy, music and post topics.
+
+export const TELESCOPE: FamilySpec = {
+  id: 'telescope',
+  params: [
+    { key: 'kind', kind: 'choice', options: ['refractor', 'reflector'] },
+    { key: 'size', kind: 'float', min: 0.8, max: 1.3 },
+    { key: 'tilt', kind: 'float', min: 0.35, max: 0.9 },
+  ],
+  footprint: (p) => n(p, 'size') * FOOT.telescope[p.kind as string]! + 0.003,
+  cost: (p) => FIT.telescope[p.kind as string]!,
+};
+
+export const BOAT: FamilySpec = {
+  id: 'boat',
+  params: [
+    { key: 'kind', kind: 'choice', options: ['rowboat', 'sailboat', 'steamer'] },
+    { key: 'length', kind: 'float', min: 0.06, max: 0.11 },
+  ],
+  footprint: (p) => n(p, 'length') * FOOT.boat[p.kind as string]! + 0.003,
+  cost: (p) => FIT.boat[p.kind as string]!,
+};
+
+export const FORGE: FamilySpec = {
+  id: 'forge',
+  params: [
+    { key: 'width', kind: 'float', min: 0.06, max: 0.09 },
+    { key: 'chimney', kind: 'float', min: 0.05, max: 0.09 },
+    { key: 'bellows', kind: 'bool', p: 0.7 },
+  ],
+  // Hearth, anvil and barrel; the bellows stand out on the left.
+  footprint: (p) => n(p, 'width') * (p.bellows ? 0.8 : 0.69) + 0.002,
+  cost: (p) => FIT.forge + (p.bellows ? FIT.bellows : 0),
+};
+
+export const GRAMOPHONE: FamilySpec = {
+  id: 'gramophone',
+  params: [
+    { key: 'size', kind: 'float', min: 0.8, max: 1.4 },
+    { key: 'horn', kind: 'choice', options: ['flare', 'tulip'] },
+    { key: 'case', kind: 'choice', options: ['box', 'cabinet'] },
+  ],
+  footprint: (p) => n(p, 'size') * FOOT.gramophone + 0.003,
+  cost: (p) => FIT.gramophone[p.case as string]!,
+};
+
+export const MAILBOX: FamilySpec = {
+  id: 'mailbox',
+  params: [
+    { key: 'kind', kind: 'choice', options: ['pillar', 'post'] },
+    { key: 'size', kind: 'float', min: 0.85, max: 1.2 },
+  ],
+  footprint: (p) => n(p, 'size') * FOOT.mailbox[p.kind as string]! + 0.002,
+  cost: (p) => FIT.mailbox[p.kind as string]!,
+};
+
+/** Reach of each family (planet units, or per unit of its size parameter), measured in every style. */
+const FOOT = {
+  pole: { telegraph: 0.0236, weather: 0.0215, banner: 0.0165 } as Record<string, number>,
+  tent: { peak: 1.0, dome: 1.0, stall: 0.93 } as Record<string, number>,
+  bush: { round: 0.585, wide: 0.72, hedge: 0.845 } as Record<string, number>,
+  flower: { daisy: 0.0086, tulip: 0.0084, sunflower: 0.01 } as Record<string, number>,
+  rock: 0.62,
+  rockGroup: 0.905,
+  lamp: { desk: 0.0118, candle: 0.0052, oil: 0.005 } as Record<string, number>,
+  mug: { mug: 1.76, cup: 1.62 } as Record<string, number>,
+  teapot: 1.81,
+  sign: { board: 0.024, arrows: 0.0298, hanging: 0.028 } as Record<string, number>,
+  wagon: { cart: 0.665, rail: 0.7, caravan: 0.615 } as Record<string, number>,
+  telescope: { refractor: 0.1, reflector: 0.075 } as Record<string, number>,
+  boat: { rowboat: 0.518, sailboat: 0.518, steamer: 0.518 } as Record<string, number>,
+  gramophone: 0.0755,
+  mailbox: { pillar: 0.0132, post: 0.0132 } as Record<string, number>,
+};
+
+/** Fitted triangle bounds (see the note at the top of this section). */
+const FIT = {
+  fence: { picket: 1710, rail: 1400, wire: 1140 } as Record<string, number>,
+  bridge: { posts: 3210, solid: 2170 } as Record<string, number>,
+  pole: { telegraph: 670, weather: 720, banner: 730 } as Record<string, number>,
+  tent: { peak: 340, dome: 610, stall: 280 } as Record<string, number>,
+  greenhouse: { gable: 940, arch: 1940 } as Record<string, number>,
+  windmill: { stone: 650, wood: 850 } as Record<string, number>,
+  windmillSail: 150,
+  bush: { round: 380, wide: 1120, hedge: 610 } as Record<string, number>,
+  flower: { daisy: 290, tulip: 110, sunflower: 330 } as Record<string, number>,
+  rock: 120,
+  moss: 90,
+  desk: { table: 100, desk: 170, workbench: 190 } as Record<string, number>,
+  chair: { plain: 180, arm: 280, stool: 600 } as Record<string, number>,
+  shelf: 80,
+  shelfLevel: 20,
+  lamp: { desk: 700, candle: 340, oil: 280 } as Record<string, number>,
+  book: 50,
+  mug: { mug: 500, cup: 800 } as Record<string, number>,
+  teapot: 580,
+  sign: { board: 120, arrows: 220, hanging: 170 } as Record<string, number>,
+  flag: 870,
+  antenna: { mast: 1120, dish: 1020, both: 1730 } as Record<string, number>,
+  stairs: { straight: 470, spiral: 1330 } as Record<string, number>,
+  stairsRail: { straight: 1330, spiral: 1050 } as Record<string, number>,
+  wagon: { cart: 940, rail: 1260, caravan: 2490 } as Record<string, number>,
+  balloon: 730,
+  birdhouse: { gable: 220, round: 630 } as Record<string, number>,
+  telescope: { refractor: 3620, reflector: 3040 } as Record<string, number>,
+  boat: { rowboat: 520, sailboat: 500, steamer: 1500 } as Record<string, number>,
+  forge: 2460,
+  bellows: 100,
+  gramophone: { box: 2940, cabinet: 3010 } as Record<string, number>,
+  mailbox: { pillar: 1360, post: 860 } as Record<string, number>,
+};
+
 const SPECS = new Map<string, FamilySpec>(
-  [HOUSE, TOWER, PIPE, CLOCK, LANTERN, TREE, CRATE, POT].map((s) => [s.id, s]),
+  [
+    HOUSE,
+    TOWER,
+    PIPE,
+    CLOCK,
+    LANTERN,
+    TREE,
+    CRATE,
+    POT,
+    // K6c
+    BRIDGE,
+    FENCE,
+    POLE,
+    TENT,
+    GREENHOUSE,
+    WINDMILL,
+    BUSH,
+    FLOWER,
+    ROCK,
+    DESK,
+    CHAIR,
+    SHELF,
+    LAMP,
+    BOOK,
+    MUG,
+    TEAPOT,
+    SIGN,
+    FLAG,
+    ANTENNA,
+    STAIRS,
+    WAGON,
+    BALLOON,
+    BIRDHOUSE,
+    TELESCOPE,
+    BOAT,
+    FORGE,
+    GRAMOPHONE,
+    MAILBOX,
+  ].map((s) => [s.id, s]),
 );
 
 /** Families the mixer can build in this version. */
