@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hash32, validatePlanet, type PlanetRecipe } from '../src/core/index';
+import { TOPICS, hash32, validatePlanet, type PlanetRecipe } from '../src/core/index';
 import {
   CARDS,
   EXAMPLE_SEED,
@@ -143,7 +143,8 @@ describe('mixer: placement', () => {
 
 describe('mixer: cards', () => {
   it('lists only built values as choices', () => {
-    expect(cardChoices('topic')).toEqual(['clockwork']);
+    // K6d: all 16 catalogue topics, in catalogue order.
+    expect(cardChoices('topic')).toEqual([...TOPICS]);
     expect(cardChoices('style')).toEqual([
       'steam-copper',
       'ink',
@@ -184,9 +185,11 @@ describe('mixer: cards', () => {
   });
 
   it('falls back to a built topic and says so', () => {
-    const r = mixPlanet({ seed: 5, mix: { ...cards.mix, topic: 'music' }, palette: cards.palette });
-    expect(r.notes.join(' ')).toContain('topic "music" is not built yet');
-    expect(r.recipe.mix.topic).toBe('music'); // the card keeps its value
+    // Every catalogue topic is built since K6d, so the fallback is tested with an unknown id
+    // (a recipe from a newer version or a site's own topic that is not registered here).
+    const r = mixPlanet({ seed: 5, mix: { ...cards.mix, topic: 'moon-base' }, palette: cards.palette });
+    expect(r.notes.join(' ')).toContain('topic "moon-base" is not built yet');
+    expect(r.recipe.mix.topic).toBe('moon-base'); // the card keeps its value
     expect(r.recipe.nodes[0]!.family).toBe('clock');
   });
 });

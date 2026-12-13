@@ -188,6 +188,7 @@ export const FAMILY_MAIN_ROLE: Record<string, MaterialRole> = {
   forge: 'stone',
   gramophone: 'trim',
   mailbox: 'metal',
+  tools: 'metal',
 };
 
 /** Different per-object looks one planet may have (each is one more material). */

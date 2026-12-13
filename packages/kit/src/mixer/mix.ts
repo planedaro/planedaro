@@ -17,16 +17,35 @@ import {
   defaultPlanet,
   type MixCards,
   type Palette,
+  type ParamValue,
   type PlanetNode,
   type PlanetRecipe,
 } from '../core/recipe';
 import { makeRng, subSeed, type Rng } from '../core/rng';
 import { cleanName, quant } from '../core/validate';
-import { angle, arcDistance, offset, toLonLat, toVec, towards, type Vec3 } from './geo';
-import { PIPE, PIPE_MAX, PIPE_MIN, familySpec, readParams, rollParams, type Params } from './families';
+import { LIMITS } from '../core/recipe';
+import { cellAt } from '../core/cells';
+import { angle, arcDistance, offset, rotTowards, toLonLat, toVec, towards, type Vec3 } from './geo';
+import {
+  PIPE,
+  PIPE_MAX,
+  PIPE_MIN,
+  familySpec,
+  readParams,
+  rollParams,
+  type FamilySpec,
+  type Params,
+} from './families';
 import { availableStyles, styleSpec } from './styles';
-import { availableTopics, topicRule, type Zone } from './topics';
-import { defaultShow } from './show';
+import {
+  availableTopics,
+  topicRule,
+  type FillItem,
+  type FillRule,
+  type GroupRule,
+  type Zone,
+} from './topics';
+import { defaultShow, topicShow } from './show';
 
 /** Hull radius in planet units. Every size in the kit is relative to it. */
 export const HULL_RADIUS = 0.95;
@@ -144,22 +163,62 @@ export function mixPlanet(input: MixInput): MixResult {
     }
   }
 
+  // Objects standing in each surface cell (the editor allows at most LIMITS.cellCap).
+  const cellCount = new Map<number, number>();
+  const countCell = (v: Vec3) => {
+    const c = cellAt(toLonLat(v));
+    cellCount.set(c, (cellCount.get(c) ?? 0) + 1);
+  };
+  for (const o of placed) countCell(o.v);
   const fits = (v: Vec3, r: number) => {
     const [, lat] = toLonLat(v);
     if (lat < 0.1 || lat > 0.93) return false;
     for (const o of placed) if (angle(v, o.v) * R < r + o.r + GAP) return false;
+    // Small things (chairs, flowers) stand close together; keep the editor's cell rule too.
+    if ((cellCount.get(cellAt(toLonLat(v))) ?? 0) >= LIMITS.cellCap) return false;
     return true;
   };
 
-  const spot = (zone: Zone, r: number, rng: Rng): Vec3 | null => {
+  // Composition (K6d): the hero stands at the front centre; a plaza around it holds what the
+  // topic is about, and two or three small neighbourhoods ring it at a distance.
+  let heroV: Vec3 = FRONT;
+  let heroR = 0;
+  let hamletList: Vec3[] | null = null;
+  const hamlets = (): Vec3[] => {
+    if (hamletList) return hamletList;
+    // Left, right and behind the hero (heading 0 points over the pole, away from the viewer):
+    // the plaza keeps the side towards the viewer.
+    const hr = makeRng(subSeed(seed, 'hamlets'));
+    hamletList = [Math.PI * 0.55, -Math.PI * 0.55, 0].map((h) =>
+      offset(heroV, hr.float(0.32, 0.4), h + hr.float(-0.25, 0.25)),
+    );
+    return hamletList;
+  };
+
+  /** The object a `near` spot was found next to (for groups that face it). */
+  let nearAnchor: Placed | null = null;
+  const spot = (zone: Zone, r: number, rng: Rng, near?: readonly string[]): Vec3 | null => {
+    nearAnchor = null;
     for (let tries = 0; tries < 80; tries++) {
       let v: Vec3;
       if (zone === 'front') v = offset(FRONT, 0.56 * Math.sqrt(rng.next()), rng.float(0, Math.PI * 2));
-      else if (zone === 'back') v = offset(BACK, 0.6 * Math.sqrt(rng.next()), rng.float(0, Math.PI * 2));
+      else if (zone === 'plaza')
+        // Close around the hero: tables, an audience, the things the topic is about.
+        // Mostly on the viewer's side of the hero (heading π is towards the equator), so the
+        // small things stand in front of the big ones.
+        v = offset(heroV, heroR / R + rng.float(0.02, 0.2), Math.PI + rng.float(-1.4, 1.4));
+      else if (zone === 'hamlet') {
+        // One of the small neighbourhoods around the hero.
+        const c = rng.pick(hamlets());
+        v = offset(c, 0.2 * Math.sqrt(rng.next()), rng.float(0, Math.PI * 2));
+      } else if (zone === 'back') v = offset(BACK, 0.6 * Math.sqrt(rng.next()), rng.float(0, Math.PI * 2));
       else if (zone === 'near') {
-        const anchors = placed.filter((o) => o.family === 'house' || o.family === 'tower');
+        const anchors = near
+          ? placed.filter((o) => near.includes(o.family))
+          : placed.filter((o) => o.family === 'house' || o.family === 'tower');
         if (!anchors.length) return null;
         const a = rng.pick(anchors);
+        nearAnchor = a;
         v = offset(a.v, (a.r + r + GAP * 1.5) / R, rng.float(0, Math.PI * 2));
       } else {
         // Uniform on the sphere.
@@ -206,9 +265,80 @@ export function mixPlanet(input: MixInput): MixResult {
     };
     if (family === 'house' && (p.chimneys as number) > 0) node.motion.push('steam');
     if (family === 'clock') node.motion.push('spin');
+    withMotion(node, p);
     nodes.push(node);
     placed.push({ id: node.id, family, v: toVec(node.at![0], node.at![1]), r, pipes: 0 });
+    countCell(placed[placed.length - 1]!.v);
     spent += spec.cost(p);
+    return node;
+  };
+
+  // Moving nodes are limited per planet (validator); new families only move while there is room.
+  const movingCount = () => nodes.filter((n) => n.motion.length).length;
+  const withMotion = (node: PlanetNode, p: Params) => {
+    const m = autoMotion(node.family!, p);
+    if (m && !node.motion.length && movingCount() < LIMITS.movingNodes - SHOW_ROOM) node.motion.push(m);
+  };
+
+  /**
+   * Plans what goes into the slots of an object (`fill`): params and cost of every child,
+   * before the object is placed, so it is only placed when it and its filling fit the budget.
+   */
+  const planFill = (spec: FamilySpec, params: Params, fill: FillRule | undefined, rng: Rng) => {
+    const out: { slot: string; family: string; params: Record<string, ParamValue>; rot: number }[] = [];
+    let cost = 0;
+    if (!fill || !spec.slots) return { out, cost };
+    // `max` counts per piece of furniture ("one teapot per table"), keyed by item.
+    const used = new Map<FillItem, number>();
+    for (const slot of spec.slots(readParams(spec, params))) {
+      const share = fill.share ?? [0.6, 1];
+      const want = Math.max(
+        1,
+        Math.min(slot.capacity, Math.ceil(slot.capacity * rng.float(share[0], share[1]) - 1e-9)),
+      );
+      const set = rng.pick(fill.sets);
+      // Lay the set out in order from one end, repeating it on a longer slot; an item that is
+      // used up (max) or does not fit after a few rolls is passed over.
+      let placedHere = 0;
+      for (let k = 0; placedHere < want && k < want + set.length; k++) {
+        const it = set[k % set.length]!;
+        if ((used.get(it) ?? 0) >= (it.max ?? Infinity)) continue;
+        const cs = familySpec(it.family);
+        if (!cs?.small) continue;
+        for (let t = 0; t < 8; t++) {
+          const cp = rollParams(cs, rng, it.fixed);
+          const rp = readParams(cs, cp);
+          if (cs.footprint(rp) > slot.maxFootprint) continue;
+          out.push({ slot: slot.name, family: it.family, params: cp, rot: grid(rng.next(), 0.01) });
+          used.set(it, (used.get(it) ?? 0) + 1);
+          cost += cs.cost(rp);
+          placedHere++;
+          break;
+        }
+      }
+    }
+    return { out, cost };
+  };
+
+  /** Puts planned children into the slots of `parent`. */
+  const fillSlots = (parent: PlanetNode, planned: ReturnType<typeof planFill>['out']) => {
+    for (const c of planned) {
+      const cs = familySpec(c.family)!;
+      const child: PlanetNode = {
+        id: newId(),
+        family: c.family,
+        params: { ...c.params },
+        rot: c.rot,
+        scale: 1,
+        colors: {},
+        motion: [],
+        slots: {},
+      };
+      withMotion(child, readParams(cs, c.params));
+      nodes.push(child);
+      (parent.slots[c.slot] ??= []).push(child.id);
+      spent += cs.cost(readParams(cs, c.params));
+    }
   };
 
   // Hero first, exactly at the front centre.
@@ -218,11 +348,19 @@ export function mixPlanet(input: MixInput): MixResult {
     // The hero faces the viewer squarely.
     if (spec) {
       const params = rollParams(spec, rng, rule.hero.fixed);
-      const r = spec.footprint(readParams(spec, params));
+      const scale = rule.hero.scale ?? 1;
+      const r = spec.footprint(readParams(spec, params)) * scale;
       // With kept objects around the front centre, the hero looks for the nearest free spot.
       const v = fits(FRONT, r) ? FRONT : spot('front', r, rng);
-      if (v) add(spec.id, v, params, rng, 'front', 1, 0);
-      else notes.push('the hero found no free ground');
+      if (v) {
+        heroV = v;
+        heroR = r;
+        const hero = add(spec.id, v, params, rng, 'front', scale, 0);
+        if (rule.hero.fill) {
+          const plan = planFill(spec, params, rule.hero.fill, makeRng(subSeed(seed, 'hero:fill')));
+          fillSlots(hero, plan.out);
+        }
+      } else notes.push('the hero found no free ground');
     }
   }
 
@@ -233,7 +371,7 @@ export function mixPlanet(input: MixInput): MixResult {
   const pipeReserve = pipeWant * PIPE.cost(readParams(PIPE, {}));
   spent += pipeReserve;
 
-  rule.groups.forEach((g, gi) => {
+  rule.groups.forEach((g: GroupRule, gi) => {
     const spec = familySpec(g.family);
     if (!spec) {
       notes.push(`family "${g.family}" is not built yet; skipped`);
@@ -244,15 +382,22 @@ export function mixPlanet(input: MixInput): MixResult {
     let skipped = 0;
     for (let i = 0; i < count; i++) {
       const params = rollParams(spec, rng, g.fixed);
-      if (!affordable(spec.cost(readParams(spec, params)))) continue;
+      // The filling is planned with its own random stream, so a fill rule never shifts placement.
+      const plan = g.fill
+        ? planFill(spec, params, g.fill, makeRng(subSeed(seed, `fill:${gi}:${i}`)))
+        : { out: [], cost: 0 };
+      if (!affordable(spec.cost(readParams(spec, params)) + plan.cost)) continue;
       // Roll the real scale before looking for ground, so the spot is checked at the size it is built.
       const scale = g.scale ? grid(rng.float(g.scale[0], g.scale[1]), 0.01) : 1;
-      const v = spot(g.zone, spec.footprint(readParams(spec, params)) * scale, rng);
+      const v = spot(g.zone, spec.footprint(readParams(spec, params)) * scale, rng, g.near);
       if (!v) {
         skipped++;
         continue;
       }
-      add(g.family, v, params, rng, g.zone, scale);
+      const anchor: Placed | null = nearAnchor;
+      const facing = g.face && anchor ? grid(rotTowards(v, anchor.v), 0.01) % 1 : undefined;
+      const node = add(g.family, v, params, rng, g.zone, scale, facing);
+      if (plan.out.length) fillSlots(node, plan.out);
     }
     if (skipped) notes.push(`${skipped} × ${g.family} found no free ground`);
   });
@@ -311,6 +456,59 @@ export function mixPlanet(input: MixInput): MixResult {
     }
   }
 
+  // Other connectors (K6d): fences and bridges between the families a topic names. Their
+  // share of the budget is kept aside the same way as the pipes'.
+  (rule.connectors ?? []).forEach((c, ci) => {
+    const spec = familySpec(c.family);
+    if (!spec?.span) return;
+    const rng = makeRng(subSeed(seed, `connector:${ci}:${c.family}`));
+    const want = rng.range(c.count[0], c.count[1]);
+    const ends = placed.filter((o) => c.between.includes(o.family));
+    const pairs: { a: Placed; b: Placed; s: Vec3; e: Vec3; len: number }[] = [];
+    for (let i = 0; i < ends.length; i++)
+      for (let j = i + 1; j < ends.length; j++) {
+        const a = ends[i]!;
+        const b = ends[j]!;
+        const s = towards(a.v, b.v, (a.r * 0.8) / R);
+        const e = towards(b.v, a.v, (b.r * 0.8) / R);
+        const len = angle(s, e) * R;
+        if (len < PIPE_MIN || len > PIPE_MAX) continue;
+        pairs.push({ a, b, s, e, len });
+      }
+    pairs.sort((x, y) => x.len - y.len || (x.a.id < y.a.id ? -1 : 1));
+    const order = rng.shuffle(pairs.slice(0, 12));
+    let made = 0;
+    for (const pr of order) {
+      if (made >= want) break;
+      // At most two connectors at one end (as with pipes; the editor allows four).
+      if (pr.a.pipes >= 2 || pr.b.pipes >= 2) continue;
+      const params = rollParams(spec, rng);
+      const p = readParams(spec, params);
+      if (!affordable(spec.cost(p))) break;
+      const width = spec.spanWidth ? spec.spanWidth(p) : 0;
+      if (placed.some((o) => o !== pr.a && o !== pr.b && pipeBlockedBy(pr.s, pr.e, width, o.v, o.r)))
+        continue;
+      // Two connectors never share the same pair of ends.
+      const key = [pr.a.id, pr.b.id].sort().join('|');
+      if (nodes.some((n) => n.link && [...n.link].sort().join('|') === key)) continue;
+      nodes.push({
+        id: newId(),
+        family: c.family,
+        params,
+        link: [pr.a.id, pr.b.id],
+        rot: 0,
+        scale: 1,
+        colors: {},
+        motion: [],
+        slots: {},
+      });
+      pr.a.pipes++;
+      pr.b.pipes++;
+      spent += spec.cost(p);
+      made++;
+    }
+  });
+
   if (overBudget) notes.push(`${overBudget} object(s) left out to stay within ${TRIANGLE_BUDGET} triangles`);
 
   const bodyRng = makeRng(subSeed(seed, 'body'));
@@ -329,8 +527,11 @@ export function mixPlanet(input: MixInput): MixResult {
       size: 'mid',
       wear: grid(bodyRng.float(0.3, 0.55), 0.01),
     },
+    atmosphere: rule.atmosphere
+      ? { glow: rule.atmosphere.glow, clouds: rule.atmosphere.clouds, tint: null }
+      : base.atmosphere,
     nodes,
-    show: defaultShow(nodes, seed),
+    show: rule.show ? topicShow(nodes, seed, rule.show) : defaultShow(nodes, seed),
   };
   return { recipe, notes };
 }
@@ -355,6 +556,23 @@ export function keptSubset(nodes: readonly PlanetNode[]): PlanetNode[] {
   for (const n of nodes) if (n.kept && !n.link && !childIds.has(n.id)) addTree(n.id);
   for (const n of nodes) if (n.kept && n.link && take.has(n.link[0]) && take.has(n.link[1])) take.add(n.id);
   return nodes.filter((n) => take.has(n.id));
+}
+
+/** Moving nodes left free for the poke show (its cues count against `LIMITS.movingNodes`). */
+const SHOW_ROOM = 12;
+
+/**
+ * Motion a K6d topic gives an object of a K6c family (windmill sails turn, a gramophone record
+ * spins, a teapot steams). Clockwork's own houses and clocks keep their K3 rule.
+ */
+function autoMotion(family: string, p: Params): string | null {
+  if (family === 'windmill' || family === 'gramophone') return 'spin';
+  if (family === 'pole' && p.kind === 'weather') return 'spin';
+  if ((family === 'teapot' || family === 'mug') && p.steam) return 'steam';
+  if (family === 'forge') return 'steam';
+  if (family === 'boat' && p.kind === 'steamer') return 'steam';
+  if (family === 'wagon' && p.kind === 'rail') return 'steam';
+  return null;
 }
 
 /** Clear ground a pipe keeps from the objects it passes (planet units). */
@@ -434,18 +652,30 @@ export function rollCards(current: Cards, locks: ReadonlySet<CardName>, seed: nu
   const rng = makeRng(subSeed(seed, 'cards'));
   const mix: MixCards = { ...current.mix };
   let palette: Palette = { ...current.palette, extra: [...current.palette.extra] };
+  // Draw for every card, locked or not, so locking one never changes what the others get.
+  const draws = new Map<CardName, number>(CARDS.map((card) => [card, rng.next()]));
   for (const card of CARDS) {
-    // Draw for every card, locked or not, so locking one never changes what the others get.
-    const r = rng.next();
+    const r = draws.get(card)!;
     if (locks.has(card)) continue;
     if (card === 'tempo') mix.tempo = grid(0.25 + r * 0.6, 0.01);
-    else if (card === 'palette') {
-      const pick = PALETTES[Math.floor(r * PALETTES.length)]!;
-      palette = { main: pick.main, accent: pick.accent, extra: [] };
-    } else if (card === 'topic' || card === 'style' || card === 'climate' || card === 'mood') {
+    else if (card === 'topic' || card === 'style' || card === 'climate') {
       const choices = cardChoices(card);
       if (choices.length) mix[card] = choices[Math.floor(r * choices.length)]!;
     }
+  }
+  // Palette and time of day follow the topic (K6d): a topic with an atmosphere rolls from its
+  // own palettes and moods, other topics from the general ones. Same draws as before.
+  const air = topicRule(mix.topic).id === mix.topic ? topicRule(mix.topic).atmosphere : undefined;
+  if (!locks.has('palette')) {
+    const list = air?.palettes ?? PALETTES;
+    const pick = list[Math.floor(draws.get('palette')! * list.length)]!;
+    palette = { main: pick.main, accent: pick.accent, extra: [] };
+  }
+  if (!locks.has('mood')) {
+    const built = cardChoices('mood');
+    const own = (air?.moods ?? []).filter((m) => built.includes(m));
+    const list = own.length ? own : built;
+    if (list.length) mix.mood = list[Math.floor(draws.get('mood')! * list.length)]!;
   }
   return { mix, palette };
 }

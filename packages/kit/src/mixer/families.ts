@@ -138,6 +138,16 @@ export const HOUSE: FamilySpec = {
 // House measures shared with the builder (families/house.ts).
 export const HOUSE_FLOOR = 0.072;
 export const HOUSE_PLINTH = 0.016;
+/**
+ * Window sills that are slots (K6d): deep enough for a pot. A thing on a sill keeps its whole
+ * reach in front of the window (frames and bars stand up to 0.0075 out of the wall) and a pot's
+ * foot stays on the stone. Narrower than a plain sill, so the corner one stays inside the
+ * house footprint (tested), which is unchanged: old recipes keep their spacing.
+ */
+export const SILL_DEPTH = 0.032;
+export const SILL_WIDTH = 0.036;
+const SILL_ITEM = 0.016;
+const SILL_OUT = 0.0075 + SILL_ITEM;
 
 /**
  * Window sills of a house as slots: the top floor at the front (only with 2 or more floors:
@@ -152,18 +162,18 @@ function houseSlots(p: Params): SlotSpec[] {
   const first = -w / 2 + (0.5 * w) / count;
   const sillTop = (f: number) => HOUSE_PLINTH + f * HOUSE_FLOOR + HOUSE_FLOOR * 0.5 - 0.023;
   const out: SlotSpec[] = [];
-  const maxFootprint = 0.022;
+  const maxFootprint = SILL_ITEM;
   if (floors >= 2)
     out.push({
       name: 'sill-front',
-      at: [first, sillTop(floors - 1), d / 2 + 0.008],
+      at: [first, sillTop(floors - 1), d / 2 + SILL_OUT],
       step: [w / count, 0, 0],
       capacity: count,
       maxFootprint,
     });
   out.push({
     name: 'sill-back',
-    at: [-first, sillTop(0), -(d / 2 + 0.008)],
+    at: [-first, sillTop(0), -(d / 2 + SILL_OUT)],
     step: [-w / count, 0, 0],
     turn: Math.PI,
     capacity: count,
@@ -395,6 +405,8 @@ export const ROCK: FamilySpec = {
 
 // Furniture measures shared with the builders (families/furniture.ts), so slots line up.
 export const DESK_HEIGHT = 0.034;
+/** Length of the workbench top the vice takes, from the left end. */
+export const WORKBENCH_VICE = 0.017;
 export const CHAIR_SEAT = 0.02;
 export const SHELF_LEVEL = 0.034;
 export const SHELF_BOARD = 0.0028;
@@ -413,13 +425,17 @@ export const DESK: FamilySpec = {
   footprint: (p) => dhypot(n(p, 'width'), n(p, 'depth') + 0.002) / 2 + 0.002,
   cost: (p) => FIT.desk[p.kind as string]!,
   // The top: a row of small objects (books, a mug, a lamp).
+  // A workbench keeps its left end free for the vice (families/furniture.ts, K6d fix: a tool
+  // in the first place cut into it).
   slots: (p) => {
-    const w = n(p, 'width');
+    const full = n(p, 'width');
+    const vice = p.kind === 'workbench' ? WORKBENCH_VICE : 0;
+    const w = full - vice;
     const cap = Math.max(1, Math.floor(w / 0.031));
     return [
       {
         name: 'top',
-        at: [-w / 2 + w / (2 * cap), DESK_HEIGHT, 0],
+        at: [-full / 2 + vice + w / (2 * cap), DESK_HEIGHT, 0],
         step: [w / cap, 0, 0],
         capacity: cap,
         maxFootprint: DESK_ITEM,
@@ -497,6 +513,19 @@ export const BOOK: FamilySpec = {
   // Half the diagonal of the cover: books turn in place, so this is the most any corner reaches.
   footprint: (p) => n(p, 'size') * 0.00736 + 0.0003,
   cost: (p) => FIT.book * n(p, 'stack'),
+};
+
+/** K6d: hand tools lying on a workbench (hammer, tongs, saw). */
+export const TOOLS: FamilySpec = {
+  id: 'tools',
+  small: true,
+  params: [
+    { key: 'kind', kind: 'choice', options: ['hammer', 'tongs', 'saw'] },
+    { key: 'size', kind: 'float', min: 0.9, max: 1.15 },
+  ],
+  // Half the diagonal of the longest piece (0.022 long, 0.0085 wide): it turns in place.
+  footprint: (p) => n(p, 'size') * 0.0118 + 0.0005,
+  cost: (p) => FIT.tools[p.kind as string]!,
 };
 
 export const MUG: FamilySpec = {
@@ -714,6 +743,7 @@ const FIT = {
   bellows: 100,
   gramophone: { box: 2940, cabinet: 3010 } as Record<string, number>,
   mailbox: { pillar: 1360, post: 860 } as Record<string, number>,
+  tools: { hammer: 40, tongs: 90, saw: 40 } as Record<string, number>,
 };
 
 const SPECS = new Map<string, FamilySpec>(
@@ -755,6 +785,8 @@ const SPECS = new Map<string, FamilySpec>(
     FORGE,
     GRAMOPHONE,
     MAILBOX,
+    // K6d
+    TOOLS,
   ].map((s) => [s.id, s]),
 );
 

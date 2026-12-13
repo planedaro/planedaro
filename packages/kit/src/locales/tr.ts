@@ -167,6 +167,7 @@ export const tr: Locale = {
       forge: 'Demirci ocağı',
       gramophone: 'Gramofon',
       mailbox: 'Posta kutusu',
+      tools: 'Aletler',
     },
     conversions: { extrude: 'Kalınlaştır', lathe: 'Döndür', inflate: 'Şişir', paper: 'Kâğıttan kesme' },
     motions: {

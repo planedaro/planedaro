@@ -179,6 +179,8 @@ export const FAMILIES = [
   'forge',
   'gramophone',
   'mailbox',
+  // K6d (appended)
+  'tools',
 ] as const;
 
 /** How a sketch becomes a 3D object. */

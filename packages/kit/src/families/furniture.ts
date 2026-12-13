@@ -379,3 +379,36 @@ export const buildTeapot: FamilyBuilder = (p, c) => {
   if (p.steam) mark(g, 'steam', [new Vector3(0, h + r * 0.36, 0)]);
   return g;
 };
+
+/**
+ * K6d: workshop tools lying on a bench (hammer, tongs, saw). Flat on the ground plane, the long
+ * side along x; the pieces that touch the ground drop their bottom face.
+ */
+export const buildTools: FamilyBuilder = (p, c) => {
+  const g = new Group();
+  const k = p.size as number;
+  const L = 0.022 * k;
+  const { wood, metal } = c.mats;
+  if (p.kind === 'hammer') {
+    // The head lies on its side; the handle rests on the head and the bench.
+    const hh = 0.0034 * k;
+    g.add(box(metal, 0.0036 * k, hh, 0.0085 * k, L / 2 - 0.0018 * k, hh / 2, 0, 0, ['ny']));
+    const t = 0.0019 * k;
+    g.add(box(wood, L - 0.0036 * k, t, t, -0.0018 * k, t / 2, 0, 0, ['ny']));
+  } else if (p.kind === 'tongs') {
+    // Two long jaws crossing at a pivot, opened a little.
+    const t = 0.0014 * k;
+    for (const s of [-1, 1]) {
+      const arm = box(metal, L, t, t, 0, t / 2 + (s > 0 ? t : 0), 0, 0, s < 0 ? ['ny'] : []);
+      arm.rotation.y = s * 0.09;
+      g.add(arm);
+    }
+    g.add(cyl(metal, { radiusTop: 0.0014 * k, height: t * 2.2, radial: 8 }, L * 0.18, t * 1.1, 0));
+  } else {
+    // Saw: a thin blade and a wooden grip at one end.
+    const bt = 0.0007 * k;
+    g.add(box(metal, L * 0.74, bt, 0.0072 * k, -L * 0.13, bt / 2, 0, 0, ['ny']));
+    g.add(box(wood, L * 0.26, 0.0026 * k, 0.0085 * k, L * 0.37, 0.0013 * k, 0, 0, ['ny']));
+  }
+  return g;
+};

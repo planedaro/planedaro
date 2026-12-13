@@ -34,6 +34,7 @@ const FAMILY_ACTIONS: Record<string, readonly string[]> = {
   wagon: ['puff'],
   gramophone: ['chime'],
   mailbox: ['chime'],
+  tools: ['chime'],
   birdhouse: ['chime'],
   sign: ['chime'],
   rock: ['shake'],
@@ -71,6 +72,33 @@ export function defaultShow(nodes: readonly PlanetNode[], seed: number): ShowCue
     cues.push({ t: 3.4 + i * 0.3 + rng.float(0, 0.1), node: n.id, do: 'shake' }),
   );
   return cues
+    .slice(0, Math.min(12, LIMITS.showCues))
+    .map((c) => ({ ...c, t: Math.round(c.t * 20) / 20 + 0 }))
+    .sort((a, b) => a.t - b.t);
+}
+
+/**
+ * The default show of a K6d topic: the hero does its action first, then each wave runs over
+ * up to `max` objects of a family (slot children included, so cups on a table can chime).
+ */
+export function topicShow(
+  nodes: readonly PlanetNode[],
+  seed: number,
+  rule: { hero: string; waves: readonly { family: string; do: string; max: number }[] },
+): ShowCue[] {
+  const rng = makeRng(subSeed(seed, 'show'));
+  const cues: ShowCue[] = [];
+  const hero = nodes.find((n) => n.at && !n.link && !n.kept) ?? nodes.find((n) => n.at && !n.link);
+  if (hero && showActions(hero.family).includes(rule.hero)) cues.push({ t: 0, node: hero.id, do: rule.hero });
+  let t = 0.6;
+  for (const w of rule.waves) {
+    const list = nodes.filter((n) => n.family === w.family && !n.link && n !== hero).slice(0, w.max);
+    if (!showActions(w.family).includes(w.do)) continue;
+    list.forEach((n, i) => cues.push({ t: t + i * 0.3 + rng.float(0, 0.1), node: n.id, do: w.do }));
+    if (list.length) t += 0.4 + list.length * 0.3;
+  }
+  return cues
+    .filter((c) => c.t <= LIMITS.showSeconds)
     .slice(0, Math.min(12, LIMITS.showCues))
     .map((c) => ({ ...c, t: Math.round(c.t * 20) / 20 + 0 }))
     .sort((a, b) => a.t - b.t);

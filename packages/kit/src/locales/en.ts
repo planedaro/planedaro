@@ -164,6 +164,7 @@ export const en: Locale = {
       forge: 'Forge',
       gramophone: 'Gramophone',
       mailbox: 'Mailbox',
+      tools: 'Tools',
     },
     conversions: { extrude: 'Extrude', lathe: 'Lathe', inflate: 'Inflate', paper: 'Paper cut-out' },
     motions: {

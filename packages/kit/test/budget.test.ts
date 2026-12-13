@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { MeshStandardMaterial } from 'three';
 import { CLIMATES, validatePlanet, type PlanetRecipe } from '../src/core/index';
-import { availableStyles, availableTopics, examplePlanet, mixPlanet } from '../src/mixer/index';
+import {
+  HULL_COST,
+  availableStyles,
+  availableTopics,
+  examplePlanet,
+  familySpec,
+  mixPlanet,
+  readParams,
+} from '../src/mixer/index';
 import { buildPlanet, type MaterialSource } from '../src/planet/index';
 import golden from '../../../fixtures/golden-planets.json';
 import { drawables, triangles } from './scene-stats';
@@ -47,26 +55,54 @@ describe('golden planets', () => {
 });
 
 describe('budget sweep over every topic × style × climate', () => {
-  // Grows by itself: K6b adds styles, K6d topics; every combination must keep the budget.
-  it('keeps every combination inside the budget', async () => {
-    const base = examplePlanet();
+  // Grows by itself: K6b added styles, K6d topics; every combination must keep the budget.
+  // K6d (Zehra's OK, card): with 16 topics, three real builds per combination (3,072) took about
+  // seven minutes. Now every combination is built once for real (1,024 builds, one test per
+  // topic) and all three seeds of every combination are checked on the recipe: the triangle
+  // bounds the mixer adds up (each family's `cost`, tested against real objects elsewhere).
+  const base = examplePlanet();
+  const seedOf = (seed: number, combos: number) => seed * 7919 + combos;
+
+  it('keeps every combination and seed inside the triangle budget on paper', () => {
     let combos = 0;
     for (const topic of availableTopics())
       for (const style of availableStyles())
         for (const climate of CLIMATES)
           for (const seed of [11, 22, 33]) {
             const r = mixPlanet({
-              seed: seed * 7919 + combos,
+              seed: seedOf(seed, combos),
               mix: { ...base.mix, topic, style, climate },
               palette: base.palette,
             }).recipe;
-            const p = await buildPlanet(r, { materials: plain });
-            const label = `${topic}/${style}/${climate}/${r.seed}`;
-            expect(triangles(p.object), label).toBeLessThanOrEqual(MAX_TRIANGLES);
-            expect(drawables(p.object), label).toBeLessThanOrEqual(MAX_MAIN_PASS);
-            p.dispose();
+            let tris = HULL_COST;
+            for (const n of r.nodes) {
+              const spec = familySpec(n.family!)!;
+              tris += spec.cost(readParams(spec, n.params));
+            }
+            expect(tris, `${topic}/${style}/${climate}/${r.seed}`).toBeLessThanOrEqual(MAX_TRIANGLES);
             combos++;
           }
     expect(combos).toBe(availableTopics().length * availableStyles().length * CLIMATES.length * 3);
   }, 120_000);
+
+  for (const topic of availableTopics())
+    it(`builds every style × climate of "${topic}" inside the budget`, async () => {
+      let combos = 0;
+      for (const style of availableStyles())
+        for (const climate of CLIMATES) {
+          const r = mixPlanet({
+            seed: seedOf(11, combos),
+            mix: { ...base.mix, topic, style, climate },
+            palette: base.palette,
+          }).recipe;
+          const p = await buildPlanet(r, { materials: plain });
+          const label = `${topic}/${style}/${climate}/${r.seed}`;
+          expect(triangles(p.object), label).toBeLessThanOrEqual(MAX_TRIANGLES);
+          expect(drawables(p.object), label).toBeLessThanOrEqual(MAX_MAIN_PASS);
+          expect(p.stats.built, label).toBe(r.nodes.length);
+          p.dispose();
+          combos++;
+        }
+      expect(combos).toBe(availableStyles().length * CLIMATES.length);
+    }, 120_000);
 });

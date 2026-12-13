@@ -19,7 +19,7 @@ import {
   type FamilyContext,
 } from './parts';
 // Shared with the slot layout in mixer/families.ts, so sills and slots line up.
-import { HOUSE_FLOOR as FLOOR, HOUSE_PLINTH as PLINTH } from '../mixer/families';
+import { HOUSE_FLOOR as FLOOR, HOUSE_PLINTH as PLINTH, SILL_DEPTH, SILL_WIDTH } from '../mixer/families';
 
 const flatRoof = () => 0.012;
 
@@ -30,7 +30,7 @@ interface Face {
   at: number;
 }
 
-function windowAt(c: FamilyContext, x: number, y: number, lit: boolean): Group {
+function windowAt(c: FamilyContext, x: number, y: number, lit: boolean, deep: boolean): Group {
   const g = new Group();
   const { wood, stone } = c.mats;
   const glass = lit ? c.glass : c.darkGlass;
@@ -73,7 +73,10 @@ function windowAt(c: FamilyContext, x: number, y: number, lit: boolean): Group {
     pane.position.set(x, y + 0.002, 0.0056);
     g.add(pane);
   }
-  g.add(box(stone, 0.044, 0.006, 0.014, x, y - 0.026, 0.006, 0.0015, ['nz']));
+  // Sills that are slots are deep (window boxes): a pot stands on one clear of the window frame,
+  // its foot on the stone. The others stay shallow.
+  const sd = deep ? SILL_DEPTH : 0.014;
+  g.add(box(stone, deep ? SILL_WIDTH : 0.044, 0.006, sd, x, y - 0.026, sd / 2 - 0.001, 0.0015, ['nz']));
   return g;
 }
 
@@ -149,7 +152,18 @@ export const buildHouse: FamilyBuilder = (p, c) => {
       for (let i = 0; i < n; i++) {
         const x = -span / 2 + ((i + 0.5) * span) / n;
         if (f === 0 && i === door) side.add(doorAt(c, x, lights, face));
-        else side.add(windowAt(c, x, y, rng.chance(c.style.litWindows)));
+        else
+          side.add(
+            // Deep sills only where the house has its slots (mixer/families.ts houseSlots):
+            // the top floor at the front (2+ floors), the ground floor at the back.
+            windowAt(
+              c,
+              x,
+              y,
+              rng.chance(c.style.litWindows),
+              (fi === 0 && floors >= 2 && f === floors - 1) || (fi === 1 && f === 0),
+            ),
+          );
       }
     }
     if (fi === 0 && c.style.form.ornament === 'fins') {

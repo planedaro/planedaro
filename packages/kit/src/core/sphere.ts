@@ -94,3 +94,49 @@ export function arcDistance(p: Vec3, s: Vec3, e: Vec3): number {
   }
   return Math.min(angle(p, s), angle(p, e));
 }
+
+/**
+ * Tangent axes of an object standing at `n` with rotation 0, the same frame `surfaceMatrix` in
+ * `craft/place.ts` builds (the shortest turn from +y to the normal, like three's
+ * `Quaternion.setFromUnitVectors`): returns where the object's local +x and +z point.
+ */
+export function surfaceAxes(n: Vec3): { x: Vec3; z: Vec3 } {
+  // q = normalise(cross(+y, n), 1 + n.y) = normalise(n.z, 0, -n.x, 1 + n.y)
+  const w0 = 1 + n[1];
+  if (w0 < 1e-9) return { x: [-1, 0, 0], z: [0, 0, 1] }; // south pole: three turns half around z
+  const ql = dhypot(n[2], n[0], w0);
+  const qx = n[2] / ql;
+  const qz = -n[0] / ql;
+  const qw = w0 / ql;
+  // Rotate a vector by the quaternion (qx, 0, qz, qw).
+  const rot = (v: Vec3): Vec3 => {
+    const tx = 2 * (0 * v[2] - qz * v[1]);
+    const ty = 2 * (qz * v[0] - qx * v[2]);
+    const tz = 2 * (qx * v[1] - 0 * v[0]);
+    return [
+      v[0] + qw * tx + (0 * tz - qz * ty),
+      v[1] + qw * ty + (qz * tx - qx * tz),
+      v[2] + qw * tz + (qx * ty - 0 * tx),
+    ];
+  };
+  return { x: rot([1, 0, 0]), z: rot([0, 0, 1]) };
+}
+
+/** Where an object at `n` turned by `rot` turns faces (its local +z), as a unit tangent. */
+export function facingOf(n: Vec3, rot: number): Vec3 {
+  const { x, z } = surfaceAxes(n);
+  const t = rot * Math.PI * 2;
+  const s = dsin(t);
+  const c = dcos(t);
+  // Turning by t around the normal maps +z to (sin t, 0, cos t) in the local frame.
+  return norm([x[0] * s + z[0] * c, x[1] * s + z[1] * c, x[2] * s + z[2] * c]);
+}
+
+/** The rotation (turns, 0..1) that makes an object at `n` face the point `target`. */
+export function rotTowards(n: Vec3, target: Vec3): number {
+  const { x, z } = surfaceAxes(n);
+  const d: Vec3 = [target[0] - n[0], target[1] - n[1], target[2] - n[2]];
+  let r = datan2(dot(d, x), dot(d, z)) / (Math.PI * 2);
+  if (r < 0) r += 1;
+  return r;
+}

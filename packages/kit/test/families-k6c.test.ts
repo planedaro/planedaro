@@ -129,7 +129,7 @@ describe('K6c families are registered', () => {
       expect(familyBuilder(f), f).toBeTruthy();
       expect(known.has(f), f).toBe(true);
     }
-    expect(availableFamilies()).toHaveLength(36);
+    expect(availableFamilies()).toHaveLength(37); // K6d: + tools
   });
 });
 

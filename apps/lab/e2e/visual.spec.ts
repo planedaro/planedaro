@@ -56,3 +56,25 @@ test('style planets look as recorded and stay within 120 draw calls', async ({ p
     });
   }
 });
+
+// K6d: one frozen planet per topic plus four more (fixtures/topic-planets.json), every style at
+// least twice, same threshold and draw-call limit. Shows how each topic's town, filled tables and
+// window boxes look.
+const TOPIC_COUNT = 20;
+
+test('topic planets look as recorded and stay within 120 draw calls', async ({ page }) => {
+  test.setTimeout(TOPIC_COUNT * 60_000);
+  await page.setViewportSize({ width: 640, height: 700 });
+  await page.goto('golden.html?webgl&set=topics');
+  await expect(page.locator('#status')).toHaveAttribute('data-state', 'ready', { timeout: 120_000 });
+  expect(await page.evaluate(() => window.goldenCount)).toBe(TOPIC_COUNT);
+  for (let i = 0; i < TOPIC_COUNT; i++) {
+    const r = await page.evaluate((n) => window.showGolden(n), i);
+    expect(r.calls, `${r.name} draw calls`).toBeLessThanOrEqual(120);
+    expect(r.triangles, `${r.name} triangles`).toBeLessThanOrEqual(150_000);
+    const png = Buffer.from(r.image.replace(/^data:image\/png;base64,/, ''), 'base64');
+    expect(png, r.name).toMatchSnapshot(`topic-${String(i + 1).padStart(2, '0')}.png`, {
+      maxDiffPixelRatio: MAX_DIFF,
+    });
+  }
+});

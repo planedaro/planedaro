@@ -223,6 +223,7 @@ describe('families', () => {
     forge: 3000,
     gramophone: 3500,
     mailbox: 1500,
+    tools: 500,
   };
 
   for (const id of availableFamilies()) {

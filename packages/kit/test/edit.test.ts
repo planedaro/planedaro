@@ -86,15 +86,21 @@ describe('editor: each operation', () => {
   });
 
   it('marks touched objects (and what they stand on) as kept', () => {
-    const { e, house, crate } = yard();
+    const { e, house } = yard();
     const mixed = mixPlanet({ seed: 5, mix: e.recipe.mix, palette: e.recipe.palette }).recipe;
     const f = createEditor(mixed);
     const target = f.recipe.nodes.find((n) => n.family !== 'pipe')!;
     expect(target.kept).toBeUndefined();
     f.apply({ op: 'rotate', id: target.id, rot: 0.1 });
     expect(f.recipe.nodes.find((n) => n.id === target.id)!.kept).toBe(true);
-    // Putting the crate on a sill marks the house too.
-    expect(e.apply({ op: 'slot', id: crate, parent: house, slot: 'sill-front' }).ok).toBe(true);
+    // Putting a pot on a sill marks the house too (a crate no longer fits a sill, K6d).
+    const pot = e.apply({
+      op: 'add',
+      family: 'pot',
+      at: near([0.3, 0.5], 0.4, 3),
+      params: { size: 0.009 },
+    }).id!;
+    expect(e.apply({ op: 'slot', id: pot, parent: house, slot: 'sill-front' }).ok).toBe(true);
     expect(e.recipe.nodes.find((n) => n.id === house)!.kept).toBe(true);
   });
 
@@ -175,10 +181,18 @@ describe('editor: slots and stacking', () => {
     const tower = e.apply({ op: 'add', family: 'tower', at: [0.8, 0.5] }).id!;
     expect(e.apply({ op: 'slot', id: tower, parent: house, slot: 'sill-front' }).reason).toBe('not-small');
     expect(e.apply({ op: 'slot', id: crate, parent: house, slot: 'roof' }).reason).toBe('not-allowed');
-    expect(e.apply({ op: 'slot', id: crate, parent: house, slot: 'sill-front' }).ok).toBe(true);
-    const n = e.recipe.nodes.find((x) => x.id === crate)!;
+    // A crate sticks out of a sill (K6d: sills take things up to footprint 0.016); a pot fits.
+    expect(e.apply({ op: 'slot', id: crate, parent: house, slot: 'sill-front' }).reason).toBe('too-big');
+    const pot = e.apply({
+      op: 'add',
+      family: 'pot',
+      at: near([0.3, 0.5], 0.4, 3),
+      params: { size: 0.009 },
+    }).id!;
+    expect(e.apply({ op: 'slot', id: pot, parent: house, slot: 'sill-front' }).ok).toBe(true);
+    const n = e.recipe.nodes.find((x) => x.id === pot)!;
     expect(n.at).toBeUndefined();
-    expect(e.apply({ op: 'scale', id: crate, scale: 2 }).reason).toBe('too-big');
+    expect(e.apply({ op: 'scale', id: pot, scale: 2 }).reason).toBe('too-big');
     expect(misfitSlotChildren(e.recipe.nodes).size).toBe(0);
   });
 

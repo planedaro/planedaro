@@ -12,7 +12,16 @@ import { buildCrate } from './crate';
 import { buildPot } from './pot';
 import { buildBridge, buildFence } from './connectors';
 import { buildBush, buildFlower, buildRock } from './garden';
-import { buildBook, buildChair, buildDesk, buildLamp, buildMug, buildShelf, buildTeapot } from './furniture';
+import {
+  buildBook,
+  buildTools,
+  buildChair,
+  buildDesk,
+  buildLamp,
+  buildMug,
+  buildShelf,
+  buildTeapot,
+} from './furniture';
 import { buildAntenna, buildBirdhouse, buildFlag, buildMailbox, buildPole, buildSign } from './street';
 import { buildGreenhouse, buildStairs, buildTent, buildWindmill } from './structures';
 import { buildBalloon, buildBoat, buildWagon } from './vehicles';
@@ -99,6 +108,8 @@ const BUILDERS = new Map<string, FamilyBuilder>([
   ['forge', grounded(buildForge)],
   ['gramophone', grounded(buildGramophone)],
   ['mailbox', grounded(buildMailbox)],
+  // K6d
+  ['tools', grounded(buildTools)],
 ]);
 
 export function familyBuilder(id: string): FamilyBuilder | undefined {

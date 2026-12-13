@@ -13,6 +13,7 @@ export default defineConfig({
         mixer: 'mixer.html',
         fingerprint: 'fingerprint.html',
         golden: 'golden.html',
+        gallery: 'gallery.html',
       },
     },
   },

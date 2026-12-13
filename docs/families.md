@@ -1,15 +1,15 @@
 # Families
 
-A family is a kind of object (house, desk, bridge…) that the planet builder can make from a few numbers. Since K6c all 36 catalogue families can be built. Each family has:
+A family is a kind of object (house, desk, bridge…) that the planet builder can make from a few numbers. Since K6c all catalogue families can be built (36, plus `tools` in K6d: 37). Each family has:
 
 - **parameters** (below): the recipe stores only these; the shape comes from code, so a recipe stays small.
 - a **footprint**: the radius of ground the object covers. Every part, rivets and lights included, stays inside it (`planet.test.ts`), so objects never grow into each other.
 - a **triangle bound** (`FamilySpec.cost`): an upper limit measured over every style and many random parameter sets, with 3 % headroom. The mixer and the editor plan the planet's triangle budget with it.
 - **outward faces** and a **look in all 8 styles** (`styles.test.ts`).
 
-**Kinds.** _Standing_ objects stand on the ground. _Small_ objects (lamp, book, mug, teapot, flower, pot, crate) can also sit in a slot of another object. _Connectors_ (pipe, fence, bridge) join two standing objects: the editor's `link` op takes `family` (default `pipe`), and each connector keeps its own width clear of other objects (`FamilySpec.spanWidth`).
+**Kinds.** _Standing_ objects stand on the ground. _Small_ objects (lamp, book, mug, teapot, flower, pot, crate, tools) can also sit in a slot of another object. _Connectors_ (pipe, fence, bridge) join two standing objects: the editor's `link` op takes `family` (default `pipe`), and each connector keeps its own width clear of other objects (`FamilySpec.spanWidth`).
 
-**Slots.** A desk has a `top`, a chair a `seat`, a shelf one slot per board (`level-1`…), a house its sills and a crate its lid. A slot has a capacity and a largest footprint; `families-k6c.test.ts` checks that every seat lies on the real surface and that anything that fits a shelf level by footprint also fits under the board above.
+**Slots.** A desk has a `top`, a chair a `seat`, a shelf one slot per board (`level-1`…), a house its sills and a crate its lid. Since K6d the sills that are slots are deep window boxes (things up to footprint 0.016, a pot's foot stays on the stone, nothing reaches into the window), and a workbench keeps the end with its vice free. A slot has a capacity and a largest footprint; `families-k6c.test.ts` checks that every seat lies on the real surface and that anything that fits a shelf level by footprint also fits under the board above.
 
 **Show.** Every standing object can `jump`, `spin`, `flash` and `wobble` in the poke show; the column below lists its own extra pose. Connectors do not move.
 
@@ -53,6 +53,7 @@ A family is a kind of object (house, desk, bridge…) that the planet builder ca
 | forge      | standing  | width 0.06–0.09; chimney 0.05–0.09; bellows (yes/no)                                                    | –                 | puff          | stone       |
 | gramophone | standing  | size 0.8–1.4; horn (flare/tulip); case (box/cabinet)                                                    | –                 | chime         | trim        |
 | mailbox    | standing  | kind (pillar/post); size 0.85–1.2                                                                       | –                 | chime         | metal       |
+| tools      | small     | kind (hammer/tongs/saw); size 0.9–1.15                                                                  | –                 | chime         | metal       |
 
 ## Adding a family
 

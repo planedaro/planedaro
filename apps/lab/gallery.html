@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Planedaro lab · topic gallery</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #0b0d14;
+        color: #e8e2d4;
+        font:
+          13px/1.4 ui-monospace,
+          monospace;
+      }
+      header {
+        padding: 10px 14px;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      button,
+      select {
+        font: inherit;
+        color: inherit;
+        background: #141a2e;
+        border: 1px solid #2a3150;
+        border-radius: 4px;
+        padding: 4px 8px;
+      }
+      #stage {
+        position: fixed;
+        left: -10000px;
+        width: 640px;
+        height: 640px;
+      }
+      table {
+        border-collapse: collapse;
+        margin: 0 14px 20px;
+      }
+      th {
+        font-weight: normal;
+        opacity: 0.7;
+        padding: 4px;
+        text-align: left;
+        white-space: nowrap;
+      }
+      td {
+        padding: 2px;
+      }
+      td button {
+        padding: 0;
+        border: 0;
+        background: #10131f;
+        width: 132px;
+        height: 132px;
+        display: block;
+        cursor: zoom-in;
+      }
+      td img {
+        width: 132px;
+        height: 132px;
+        display: block;
+      }
+      dialog {
+        background: #0b0d14;
+        color: inherit;
+        border: 1px solid #2a3150;
+        padding: 8px;
+      }
+      dialog img {
+        width: min(640px, 90vw);
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage" width="640" height="640"></canvas>
+    <header>
+      <strong>16 topics × 8 styles</strong>
+      <label>seed <input id="seed" type="number" value="2026" style="width: 7em" /></label>
+      <button id="all" type="button">draw all</button>
+      <button id="stop" type="button">stop</button>
+      <span id="status" data-state="loading">loading</span>
+    </header>
+    <table id="grid"></table>
+    <dialog id="big">
+      <img alt="" />
+      <div id="bigLabel"></div>
+    </dialog>
+    <script type="module" src="./src/gallery.ts"></script>
+  </body>
+</html>
