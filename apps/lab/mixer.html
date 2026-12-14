@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Planedaro Lab · Mixer</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%226%22 fill=%22%23e8c27a%22/%3E%3C/svg%3E"
+    />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #07080c;
+        color: #d8def0;
+        font:
+          13px/1.45 ui-monospace,
+          monospace;
+        overflow: hidden;
+      }
+      #stage {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      #panel {
+        position: fixed;
+        left: 12px;
+        top: 12px;
+        width: 280px;
+        max-height: calc(100% - 24px);
+        overflow: auto;
+        padding: 10px 12px;
+        background: rgb(7 8 12 / 0.78);
+        border: 1px solid #2a3150;
+        border-radius: 8px;
+        backdrop-filter: blur(6px);
+      }
+      h1 {
+        font-size: 13px;
+        margin: 0 0 8px;
+        letter-spacing: 0.08em;
+      }
+      .tabs {
+        display: flex;
+        gap: 4px;
+        margin-bottom: 10px;
+      }
+      button,
+      select,
+      input[type='number'] {
+        font: inherit;
+        color: inherit;
+        background: #141a2e;
+        border: 1px solid #2a3150;
+        border-radius: 4px;
+        padding: 4px 8px;
+        cursor: pointer;
+      }
+      button[aria-pressed='true'] {
+        background: #2a3460;
+        border-color: #5a6aa8;
+      }
+      label {
+        display: grid;
+        grid-template-columns: 80px 1fr;
+        align-items: center;
+        gap: 8px;
+        margin: 6px 0;
+      }
+      input[type='color'] {
+        width: 100%;
+        height: 26px;
+        padding: 0;
+        border: 1px solid #2a3150;
+        border-radius: 4px;
+        background: none;
+      }
+      input[type='range'] {
+        width: 100%;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 2px 10px;
+        margin: 10px 0 6px;
+        opacity: 0.9;
+      }
+      dt {
+        opacity: 0.6;
+      }
+      dd {
+        margin: 0;
+      }
+      .card {
+        display: grid;
+        grid-template-columns: 64px 1fr auto auto;
+        align-items: center;
+        gap: 6px;
+        margin: 5px 0;
+      }
+      .card > span {
+        opacity: 0.75;
+      }
+      .card.off > span {
+        opacity: 0.4;
+      }
+      .card select,
+      .card input {
+        min-width: 0;
+        width: 100%;
+        box-sizing: border-box;
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+      }
+      .icon {
+        padding: 3px 6px;
+        min-width: 30px;
+      }
+      .row {
+        display: flex;
+        gap: 6px;
+        margin: 10px 0 4px;
+        flex-wrap: wrap;
+      }
+      #code {
+        width: 100%;
+        box-sizing: border-box;
+        font: inherit;
+        font-size: 11px;
+        color: inherit;
+        background: #0d1120;
+        border: 1px solid #2a3150;
+        border-radius: 4px;
+        resize: none;
+        height: 46px;
+      }
+      #notes {
+        color: #e8c27a;
+        font-size: 11px;
+        margin: 6px 0 0;
+        white-space: pre-line;
+      }
+      #thumbs {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 4px;
+        margin-top: 8px;
+      }
+      #thumbs button {
+        padding: 0;
+        overflow: hidden;
+        display: grid;
+        font-size: 10px;
+        line-height: 1.2;
+        text-align: left;
+      }
+      #thumbs canvas {
+        width: 100%;
+        aspect-ratio: 2;
+        display: block;
+      }
+      #thumbs span {
+        padding: 2px 4px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .check {
+        display: flex;
+        margin: 0;
+        gap: 4px;
+      }
+      .row.tight {
+        margin: 4px 0;
+        gap: 4px;
+      }
+      #edit {
+        border-top: 1px solid #2a3150;
+        margin-top: 8px;
+        padding-top: 6px;
+      }
+      #ed-name {
+        margin: 2px 0 4px;
+        color: #7dffb0;
+      }
+      .sub {
+        margin: 8px 0 2px;
+        opacity: 0.6;
+        font-size: 11px;
+      }
+      #show-t {
+        flex: 1;
+      }
+      #cues {
+        margin: 4px 0;
+        padding-left: 18px;
+        font-size: 11px;
+      }
+      #cues li input {
+        width: 56px;
+        padding: 1px 4px;
+      }
+      #cues li span {
+        margin: 0 6px;
+      }
+      #long {
+        color: #ff9a6b;
+        font-size: 11px;
+        margin: 6px 0 0;
+      }
+      button:disabled,
+      select:disabled,
+      input:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      .note {
+        opacity: 0.6;
+        font-size: 11px;
+        margin: 8px 0 0;
+      }
+      a {
+        color: #b9c6ff;
+      }
+      @media (max-width: 640px) {
+        #panel {
+          top: auto;
+          bottom: 8px;
+          left: 8px;
+          right: 8px;
+          width: auto;
+          max-height: 46%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage"></canvas>
+    <aside id="panel">
+      <h1>PLANEDARO LAB · K4 MIXER + EDIT</h1>
+      <div id="cards" aria-label="Mixer cards"></div>
+      <label>name <input id="name" type="text" maxlength="24" autocomplete="off" /></label>
+      <div class="row">
+        <button type="button" id="remix">Mix again</button>
+        <button type="button" id="example">Example</button>
+        <button type="button" id="edit-mode" aria-pressed="false">Edit</button>
+        <label class="check">spin <input id="spin" type="checkbox" /></label>
+        <label class="check">motion <input id="play" type="checkbox" /></label>
+      </div>
+      <section id="edit" hidden aria-label="Edit">
+        <p id="ed-name">Tap an object</p>
+        <div class="row tight">
+          <button type="button" id="ed-reroll" data-needs title="New shape for this object">🎲</button>
+          <button type="button" id="ed-left" data-needs title="Turn left (Shift+R)">⟲</button>
+          <button type="button" id="ed-right" data-needs title="Turn right (R)">⟳</button>
+          <button type="button" id="ed-smaller" data-needs title="Smaller (-)">−</button>
+          <button type="button" id="ed-bigger" data-needs title="Bigger (+)">+</button>
+          <button type="button" id="ed-dup" data-needs title="Duplicate (D)">⧉</button>
+          <button
+            type="button"
+            id="ed-link"
+            data-needs
+            title="Join to another object (pipe, fence or bridge)"
+          >
+            ⌇
+          </button>
+          <select id="ed-link-as" aria-label="Join with"></select>
+          <button type="button" id="ed-del" data-needs title="Delete (Del)">🗑</button>
+        </div>
+        <label>colour <input id="ed-color" type="color" data-needs /></label>
+        <label
+          >material
+          <select id="ed-material" data-needs></select
+        ></label>
+        <label
+          >motion
+          <select id="ed-motion" data-needs></select
+        ></label>
+        <div class="row tight">
+          <button type="button" id="undo" title="Undo (Ctrl+Z)">↶ undo</button>
+          <button type="button" id="redo" title="Redo (Ctrl+Y)">↷ redo</button>
+          <label class="check" title="Snap to the centre of the surface cell"
+            >align <input id="snap" type="checkbox"
+          /></label>
+        </div>
+        <p class="sub">add</p>
+        <div id="add" class="row tight"></div>
+        <p class="sub">show (Canlandır)</p>
+        <div class="row tight">
+          <button type="button" id="poke">▶ poke</button>
+          <input id="show-t" type="range" min="0" max="6" step="0.05" value="0" aria-label="Show time" />
+        </div>
+        <div class="row tight">
+          <select id="show-do" data-needs aria-label="Action"></select>
+          <button type="button" id="show-add" data-needs>add cue here</button>
+        </div>
+        <ol id="cues"></ol>
+      </section>
+      <dl>
+        <dt>seed</dt>
+        <dd id="seed">–</dd>
+        <dt>catalogue</dt>
+        <dd id="catalog">–</dd>
+        <dt>objects</dt>
+        <dd id="objects">–</dd>
+        <dt>backend</dt>
+        <dd id="backend">–</dd>
+        <dt>fps</dt>
+        <dd id="fps">–</dd>
+        <dt>draw calls</dt>
+        <dd id="calls">–</dd>
+        <dt>triangles</dt>
+        <dd id="geometry" title="Triangles in the planet (budget 150,000)">–</dd>
+        <dt>drawn</dt>
+        <dd id="tris" title="Triangles the renderer drew in the last frame, shadow pass included">–</dd>
+        <dt>build</dt>
+        <dd id="paint">–</dd>
+        <dt>status</dt>
+        <dd id="status" data-state="loading">loading…</dd>
+      </dl>
+      <textarea id="code" readonly aria-label="Share code"></textarea>
+      <p id="long" hidden></p>
+      <p id="notes" role="status"></p>
+      <p class="note">
+        🎲 rolls one card, 🔒 keeps it when you mix again. Greyed cards arrive in later milestones. Tap the
+        planet to spin it. In Edit: tap an object, drag it, turn it with the ring, size it with the knob (two
+        fingers on touch); small objects snap into slots. Objects you change stay when you mix again.
+        <a href="./craft.html">K2 craft</a> ·
+        <a href="./">K0 proof</a>
+      </p>
+    </aside>
+    <script type="module" src="./src/mixer.ts"></script>
+  </body>
+</html>

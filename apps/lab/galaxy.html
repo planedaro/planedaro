@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Planedaro lab · galaxy</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #05060c;
+        color: #e8e2d4;
+        font:
+          13px/1.4 ui-monospace,
+          monospace;
+      }
+      #sky {
+        position: fixed;
+        inset: 0;
+      }
+      #bar {
+        position: fixed;
+        left: 8px;
+        top: 8px;
+        z-index: 1;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+        max-width: calc(100vw - 16px);
+        padding: 6px 8px;
+        border-radius: 8px;
+        background: #0b0d14d0;
+      }
+      #stats {
+        position: fixed;
+        right: 8px;
+        bottom: 8px;
+        z-index: 1;
+        padding: 6px 8px;
+        border-radius: 8px;
+        background: #0b0d14d0;
+        white-space: pre;
+      }
+      #label {
+        position: fixed;
+        z-index: 1;
+        pointer-events: none;
+        transform: translate(-50%, -150%);
+        padding: 2px 6px;
+        border-radius: 6px;
+        background: #0b0d14c0;
+        display: none;
+      }
+      button,
+      select {
+        font: inherit;
+        color: inherit;
+        background: #1a2036;
+        border: 1px solid #2c3556;
+        border-radius: 6px;
+        padding: 3px 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="sky"></div>
+    <div id="bar">
+      <label
+        >planets
+        <select id="count"></select
+      ></label>
+      <button id="play">pause</button>
+      <button id="prev">◀ planet</button>
+      <button id="next">planet ▶</button>
+      <button id="poke">poke</button>
+      <button id="home">overview</button>
+      <button id="remix">new galaxy</button>
+      <span id="name"></span>
+    </div>
+    <div id="label"></div>
+    <div id="stats"></div>
+    <script type="module" src="./src/galaxy.ts"></script>
+  </body>
+</html>

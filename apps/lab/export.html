@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Planedaro lab · export and birth card</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #0b0d14;
+        color: #e8e2d4;
+        font:
+          14px/1.4 ui-monospace,
+          monospace;
+      }
+      #bar {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        padding: 8px 12px;
+        background: #0b0d14e6;
+      }
+      #out {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        padding: 12px;
+        align-items: flex-start;
+      }
+      #card svg {
+        width: 432px;
+        height: auto;
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="bar">
+      <select id="pick"></select>
+      <select id="format"></select>
+      <select id="sky"></select>
+      <select id="lang">
+        <option>tr</option>
+        <option>en</option>
+      </select>
+      <button id="png" type="button">planet PNG</button> <button id="cardpng" type="button">card PNG</button>
+      <button id="cardsvg" type="button">card SVG</button> <button id="glb" type="button">GLB</button>
+      <button id="json" type="button">JSON</button> · <span id="status" data-state="loading">loading</span>
+    </div>
+    <div id="out">
+      <div id="card"></div>
+      <img id="shot" alt="" width="320" height="320" />
+    </div>
+    <script type="module" src="./src/export-page.ts"></script>
+  </body>
+</html>

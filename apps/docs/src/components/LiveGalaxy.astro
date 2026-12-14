@@ -1,0 +1,27 @@
+---
+/** A live <planedaro-galaxy>: a small galaxy mixed at build time from a fixed seed. */
+import { encodeGalaxy, mixGalaxy } from '@planedaro/kit/core';
+import { mixPlanet, rollCards, examplePlanet } from '@planedaro/kit/mixer';
+
+interface Props {
+  lang?: 'en' | 'tr';
+  caption?: string;
+}
+const { lang = 'en', caption } = Astro.props;
+const sample = examplePlanet();
+const planets = [11, 23, 37, 41, 59, 73].map((seed) => {
+  const cards = rollCards({ mix: sample.mix, palette: sample.palette }, new Set(), seed);
+  return mixPlanet({ seed, ...cards }).recipe;
+});
+const galaxy = mixGalaxy({ seed: 2026, planets });
+const code = await encodeGalaxy(galaxy);
+---
+
+<div class="live not-content">
+  <planedaro-galaxy code={code} lang={lang}></planedaro-galaxy>
+</div>
+{caption && <p class="live-caption">{caption}</p>}
+
+<script>
+  import '@planedaro/kit/element';
+</script>

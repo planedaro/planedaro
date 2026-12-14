@@ -1,0 +1,631 @@
+/**
+ * The editor: recipe in, recipe out. Every change is one operation; an operation either
+ * succeeds and gives a valid recipe, or fails, changes nothing and says why. No three.js, so it
+ * runs anywhere and is easy to test; the viewer rebuilds the planet from `editor.recipe`.
+ *
+ * Rules every operation keeps:
+ *  - objects on the surface never overlap (footprints plus a small gap),
+ *  - at most `LIMITS.cellCap` objects stand in one surface cell,
+ *  - the planet stays within its triangle budget,
+ *  - slots hold only small objects that fit, at most `LIMITS.stackDepth` levels deep,
+ *  - connectors (pipes) follow their ends; one that would become too long or blocked is
+ *    removed and the result says so,
+ *  - the validator accepts the result unchanged (checked after every operation).
+ *
+ * Touched nodes are marked `kept`, so "mix again" leaves them alone.
+ */
+import { cellAt, cellCenter } from '../core/cells';
+import { MOTIONS } from '../core/catalog';
+import {
+  LIMITS,
+  type Hex,
+  type ParamValue,
+  type PlanetNode,
+  type PlanetRecipe,
+  type ShowCue,
+} from '../core/recipe';
+import { isKnown } from '../core/registry';
+import { makeRng, subSeed } from '../core/rng';
+import { offset, toLonLat, toVec } from '../core/sphere';
+import { quant, validatePlanet } from '../core/validate';
+import { familySpec, readParams, rollParams } from '../mixer/families';
+import { AT_STEP, GAP, HULL_RADIUS, grid } from '../mixer/mix';
+import { showActions } from '../mixer/show';
+import {
+  cellCount,
+  connectorProblem,
+  connectorWidth,
+  connectorsOf,
+  depthOf,
+  fitsSlotNode,
+  footprintOf,
+  heightOf,
+  isStanding,
+  overlaps,
+  parentOf,
+  rootOf,
+  slotsOf,
+  specOf,
+  subtree,
+  withinBudget,
+} from './rules';
+
+/** One edit: add, move, turn, scale, recolour, re-roll, set a parameter or remove a node, or put it into a slot. */
+export type EditOp =
+  | {
+      op: 'add';
+      family: string;
+      at: [number, number];
+      /** Parameters to use; missing ones are rolled from `seed`. */
+      params?: Record<string, ParamValue>;
+      seed?: number;
+      rot?: number;
+      scale?: number;
+    }
+  | { op: 'move'; id: string; at: [number, number] }
+  | { op: 'rotate'; id: string; rot: number }
+  | { op: 'scale'; id: string; scale: number }
+  | { op: 'color'; id: string; slot: string; color: Hex | null }
+  | { op: 'material'; id: string; material: string | null }
+  | { op: 'duplicate'; id: string }
+  | { op: 'remove'; id: string }
+  /** New parameters for this object only, from a seed (same seed, same result). */
+  | { op: 'reroll'; id: string; seed: number }
+  | { op: 'motion'; id: string; motion: string[] }
+  /** Puts a small object into a slot of another object. */
+  | { op: 'slot'; id: string; parent: string; slot: string }
+  /** Takes an object out of its slot and stands it on the surface. */
+  | { op: 'unslot'; id: string; at: [number, number] }
+  /** Lays a connector between two objects: a pipe unless `family` names another (fence, bridge). */
+  | { op: 'link'; a: string; b: string; seed?: number; family?: string }
+  | { op: 'cue-add'; cue: ShowCue }
+  | { op: 'cue-move'; index: number; t: number }
+  | { op: 'cue-remove'; index: number };
+
+/** Why an edit was refused (unknown node, overlap, full cell, slot does not fit, over budget, …). */
+export type EditReason =
+  | 'unknown-node'
+  | 'unknown-family'
+  | 'overlap'
+  | 'cell-full'
+  | 'budget'
+  | 'limit'
+  | 'not-small'
+  | 'slot-full'
+  | 'too-big'
+  | 'too-deep'
+  | 'no-space'
+  | 'pipe-too-long'
+  | 'pipe-blocked'
+  | 'not-allowed'
+  | 'invalid';
+
+/** Result of an edit: whether it was applied, and why not. */
+export interface EditResult {
+  ok: boolean;
+  reason?: EditReason;
+  /** The node in the way, for `overlap`. */
+  with?: string;
+  /** The node an `add` or `duplicate` made. */
+  id?: string;
+  /** Side effects worth telling the user, e.g. "pipe n12 removed: too long". */
+  notes: string[];
+}
+
+/** Options of `createEditor()`. */
+export interface EditorOptions {
+  /** Snap surface positions to cell centres ("align"). Default off: positions stay free. */
+  snap?: boolean;
+  /** Undo steps kept (default 100). */
+  history?: number;
+}
+
+/** A planet editor: applies one edit at a time, keeps every placement rule, and can undo and redo. */
+export interface Editor {
+  /** The current recipe (always valid). Do not mutate it; apply operations instead. */
+  readonly recipe: PlanetRecipe;
+  apply(op: EditOp): EditResult;
+  /** Whether a node (or a new one of footprint `r`, with `id` null) could stand at `at`. */
+  canPlace(id: string | null, at: [number, number], r?: number): EditResult;
+  undo(): boolean;
+  redo(): boolean;
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+  snap: boolean;
+  /** Replaces the recipe (e.g. after "mix again"), clearing nothing: it can be undone. */
+  replace(recipe: PlanetRecipe): void;
+}
+
+const fail = (reason: EditReason, extra: Partial<EditResult> = {}): EditResult => ({
+  ok: false,
+  reason,
+  notes: [],
+  ...extra,
+});
+
+/** A position on the recipe grid, snapped to its cell centre when asked. */
+function placeAt(at: readonly [number, number], snap: boolean): [number, number] {
+  const [lon, lat] = snap ? toLonLat(cellCenter(cellAt(at))) : [at[0], at[1]];
+  const wrap = ((lon % 1) + 1) % 1;
+  return [grid(Math.min(1, Math.max(0, wrap)), AT_STEP), grid(Math.min(1, Math.max(0, lat)), AT_STEP)];
+}
+
+function nextId(nodes: readonly PlanetNode[]): string {
+  let max = 0;
+  for (const n of nodes) {
+    const m = /^n(\d+)$/.exec(n.id);
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `n${max + 1}`;
+}
+
+const find = (r: PlanetRecipe, id: string) => r.nodes.find((n) => n.id === id);
+
+/** After a move or resize: re-check the connectors of `id`; drop the ones that broke. */
+function fixConnectors(r: PlanetRecipe, id: string, notes: string[]): void {
+  for (const c of connectorsOf(r.nodes, id)) {
+    const problem = connectorProblem(r.nodes, c.link!, connectorWidth(c));
+    if (problem) {
+      r.nodes = r.nodes.filter((x) => x.id !== c.id);
+      r.show = r.show.filter((q) => q.node !== c.id);
+      notes.push(`pipe ${c.id} removed: ${problem === 'pipe-too-long' ? 'too long' : 'blocked'}`);
+    }
+  }
+}
+
+/** Marks a node and the surface object it stands on as changed by hand. */
+function touch(r: PlanetRecipe, id: string): void {
+  const n = find(r, id);
+  if (n) n.kept = true;
+  const root = find(r, rootOf(r.nodes, id));
+  if (root) root.kept = true;
+}
+
+/** Checks a surface position for a node (or a new footprint) in recipe `r`. */
+function placeCheck(r: PlanetRecipe, id: string | null, at: [number, number], rad?: number): EditResult {
+  const n = id ? find(r, id) : undefined;
+  if (id && !n) return fail('unknown-node');
+  const radius = rad ?? (n ? footprintOf(n) : 0);
+  const ignore = new Set(id ? [id] : []);
+  const hit = overlaps(r.nodes, toVec(at[0], at[1]), radius, ignore);
+  if (hit.length) return fail('overlap', { with: hit[0]!.id });
+  if (cellCount(r.nodes, at, ignore) >= LIMITS.cellCap) return fail('cell-full');
+  return { ok: true, notes: [] };
+}
+
+/** Whether everything in the slots of `id` still fits after its parameters or size changed. */
+function slotsFit(r: PlanetRecipe, id: string): boolean {
+  const n = find(r, id);
+  if (!n) return false;
+  const specs = slotsOf(n);
+  for (const key of Object.keys(n.slots)) {
+    const s = specs.find((x) => x.name === key);
+    const kids = n.slots[key] ?? [];
+    if (!s || kids.length > s.capacity) return false;
+    for (const k of kids) {
+      const child = find(r, k);
+      if (!child || !fitsSlotNode(child, s)) return false;
+    }
+  }
+  return true;
+}
+
+/** Starts an editor on a recipe (validated first). Every edit keeps the recipe valid; refused edits change nothing. */
+export function createEditor(start: PlanetRecipe, options: EditorOptions = {}): Editor {
+  let current = validatePlanet(start).recipe;
+  const past: PlanetRecipe[] = [];
+  const future: PlanetRecipe[] = [];
+  const keep = options.history ?? 100;
+  let snap = options.snap ?? false;
+
+  /** Commits a draft if the validator accepts it unchanged. */
+  const commit = (draft: PlanetRecipe, result: EditResult): EditResult => {
+    if (!withinBudget(draft.nodes)) return fail('budget');
+    // Nothing may stand in the way of any pipe (the moved or added object included).
+    for (const c of draft.nodes) {
+      if (!c.link) continue;
+      const problem = connectorProblem(draft.nodes, c.link, connectorWidth(c));
+      if (problem) return fail(problem, { with: c.id });
+    }
+    const check = validatePlanet(draft);
+    if (check.warnings.length) return fail('invalid', { notes: check.warnings.slice(0, 3) });
+    past.push(current);
+    if (past.length > keep) past.shift();
+    future.length = 0;
+    current = check.recipe;
+    return result;
+  };
+
+  /** A free spot near `from` for a footprint of radius `r`, searching outwards. */
+  const freeSpot = (r: PlanetRecipe, from: [number, number], rad: number): [number, number] | null => {
+    const c = toVec(from[0], from[1]);
+    for (let ring = 1; ring <= 8; ring++) {
+      const dist = (ring * (2 * rad + GAP)) / HULL_RADIUS;
+      const steps = 6 * ring;
+      for (let k = 0; k < steps; k++) {
+        const at = placeAt(toLonLat(offset(c, dist, (k / steps) * Math.PI * 2)), snap);
+        if (placeCheck(r, null, at, rad).ok) return at;
+      }
+    }
+    return null;
+  };
+
+  function run(op: EditOp): EditResult {
+    const r = structuredClone(current);
+    const notes: string[] = [];
+    switch (op.op) {
+      case 'add': {
+        const spec = familySpec(op.family);
+        if (!spec || !isKnown('families', op.family)) return fail('unknown-family');
+        if (spec.span) return fail('not-allowed');
+        if (r.nodes.length >= LIMITS.nodes) return fail('limit');
+        const rolled = rollParams(spec, makeRng(op.seed ?? 1));
+        const params = { ...rolled, ...op.params };
+        // On the same 0.001 grid the validator stores (a mug of size 0.0035 is built as
+        // 0.004), so the checks below see the object that will be built.
+        for (const [key, v] of Object.entries(readParams(spec, params)))
+          params[key] = typeof v === 'number' ? Math.round(quant(v, 0.001) * 1e6) / 1e6 + 0 : v;
+        const p = readParams(spec, params);
+        const scale = grid(Math.min(LIMITS.scaleMax, Math.max(LIMITS.scaleMin, op.scale ?? 1)), 0.01);
+        const at = placeAt(op.at, snap);
+        const check = placeCheck(r, null, at, spec.footprint(p) * scale);
+        if (!check.ok) return check;
+        const id = nextId(r.nodes);
+        r.nodes.push({
+          id,
+          family: op.family,
+          params,
+          at,
+          rot: grid((((op.rot ?? 0) % 1) + 1) % 1, 0.01) % 1,
+          scale,
+          colors: {},
+          motion: [],
+          slots: {},
+          kept: true,
+        });
+        return commit(r, { ok: true, id, notes });
+      }
+      case 'move': {
+        const n = find(r, op.id);
+        if (!n) return fail('unknown-node');
+        if (!isStanding(n)) return fail('not-allowed');
+        const at = placeAt(op.at, snap);
+        const check = placeCheck(r, n.id, at);
+        if (!check.ok) return check;
+        n.at = at;
+        touch(r, n.id);
+        fixConnectors(r, n.id, notes);
+        return commit(r, { ok: true, notes });
+      }
+      case 'rotate': {
+        const n = find(r, op.id);
+        if (!n) return fail('unknown-node');
+        if (n.link) return fail('not-allowed');
+        n.rot = grid(((op.rot % 1) + 1) % 1, 0.01) % 1;
+        // A long thing on a narrow seat (a cat on a sill) fits only turned along it.
+        const p = parentOf(r.nodes, n.id);
+        if (p) {
+          const slot = slotsOf(p.parent).find((s) => s.name === p.slot);
+          if (!slot || !fitsSlotNode(n, slot)) return fail('too-big');
+        }
+        touch(r, n.id);
+        return commit(r, { ok: true, notes });
+      }
+      case 'scale': {
+        const n = find(r, op.id);
+        if (!n) return fail('unknown-node');
+        if (n.link) return fail('not-allowed');
+        n.scale = grid(Math.min(LIMITS.scaleMax, Math.max(LIMITS.scaleMin, op.scale)), 0.01);
+        const p = parentOf(r.nodes, n.id);
+        if (p) {
+          const slot = slotsOf(p.parent).find((s) => s.name === p.slot);
+          if (!slot || !fitsSlotNode(n, slot)) return fail('too-big');
+        } else {
+          const check = placeCheck(r, n.id, n.at!);
+          if (!check.ok) return check;
+          // Bigger objects push their pipe ends further in; re-check them.
+          fixConnectors(r, n.id, notes);
+        }
+        // Slot positions live in the object's own frame, so what sits in its slots grows with
+        // it and still fits; only the object's own fit (above) can change.
+        touch(r, n.id);
+        return commit(r, { ok: true, notes });
+      }
+      case 'color': {
+        const n = find(r, op.id);
+        if (!n) return fail('unknown-node');
+        if (op.color === null) delete n.colors[op.slot];
+        else n.colors[op.slot] = op.color;
+        touch(r, n.id);
+        return commit(r, { ok: true, notes });
+      }
+      case 'material': {
+        const n = find(r, op.id);
+        if (!n) return fail('unknown-node');
+        if (op.material === null) delete n.material;
+        else if (isKnown('bodyMaterials', op.material)) n.material = op.material;
+        else return fail('not-allowed');
+        touch(r, n.id);
+        return commit(r, { ok: true, notes });
+      }
+      case 'motion': {
+        const n = find(r, op.id);
+        if (!n) return fail('unknown-node');
+        if (n.link) return fail('not-allowed');
+        const motion = [...new Set(op.motion)].filter((m) => (MOTIONS as readonly string[]).includes(m));
+        if (motion.length > LIMITS.motionsPerNode) return fail('limit');
+        const moving = new Set([
+          ...r.nodes.filter((x) => x.motion.length && x.id !== n.id).map((x) => x.id),
+          ...r.show.map((c) => c.node),
+        ]);
+        if (motion.length && !moving.has(n.id) && moving.size >= LIMITS.movingNodes) return fail('limit');
+        n.motion = motion;
+        touch(r, n.id);
+        return commit(r, { ok: true, notes });
+      }
+      case 'reroll': {
+        const n = find(r, op.id);
+        const spec = n ? specOf(n) : undefined;
+        if (!n || !spec) return fail('unknown-node');
+        // A few tries: new parameters can need more ground than the old ones had.
+        let last: EditResult = fail('overlap');
+        for (let k = 0; k < 8; k++) {
+          const trial = structuredClone(r);
+          const t = find(trial, n.id)!;
+          t.params = rollParams(spec, makeRng(subSeed(op.seed, `reroll:${k}`)));
+          touch(trial, t.id);
+          if (isStanding(t)) {
+            const check = placeCheck(trial, t.id, t.at!);
+            if (!check.ok) {
+              last = check;
+              continue;
+            }
+            const tn: string[] = [];
+            fixConnectors(trial, t.id, tn);
+            notes.push(...tn);
+          } else if (t.link) {
+            if (connectorProblem(trial.nodes, t.link, connectorWidth(t))) continue;
+          } else {
+            const p = parentOf(trial.nodes, t.id)!;
+            const slot = slotsOf(p.parent).find((s) => s.name === p.slot);
+            if (!slot || !fitsSlotNode(t, slot)) {
+              last = fail('too-big');
+              continue;
+            }
+          }
+          // Children must still fit the (new) slots.
+          if (!slotsFit(trial, t.id)) {
+            last = fail('too-big');
+            continue;
+          }
+          if (!withinBudget(trial.nodes)) {
+            last = fail('budget');
+            continue;
+          }
+          return commit(trial, { ok: true, notes });
+        }
+        return last;
+      }
+      case 'remove': {
+        const n = find(r, op.id);
+        if (!n) return fail('unknown-node');
+        const tree = subtree(r.nodes, n.id);
+        const gone = new Set(tree);
+        for (const id of tree) for (const c of connectorsOf(r.nodes, id)) gone.add(c.id);
+        const p = parentOf(r.nodes, n.id);
+        r.nodes = r.nodes.filter((x) => !gone.has(x.id));
+        if (p) {
+          const parent = find(r, p.parent.id)!;
+          parent.slots[p.slot] = (parent.slots[p.slot] ?? []).filter((c) => c !== n.id);
+          if (!parent.slots[p.slot]!.length) delete parent.slots[p.slot];
+          touch(r, parent.id);
+        }
+        r.show = r.show.filter((c) => !gone.has(c.node));
+        if (gone.size > 1) notes.push(`${gone.size - 1} more removed with it`);
+        return commit(r, { ok: true, notes });
+      }
+      case 'duplicate': {
+        const n = find(r, op.id);
+        if (!n) return fail('unknown-node');
+        if (n.link) return fail('not-allowed');
+        const ids = subtree(r.nodes, n.id);
+        if (r.nodes.length + ids.length > LIMITS.nodes) return fail('limit');
+        // Copies get fresh ids; links inside the copied tree are rewired.
+        const map = new Map<string, string>();
+        let scratch = [...r.nodes];
+        for (const id of ids) {
+          const nid = nextId(scratch);
+          map.set(id, nid);
+          scratch = [...scratch, { ...find(r, id)!, id: nid }];
+        }
+        const copies = ids.map((id) => {
+          const src = structuredClone(find(r, id)!);
+          src.id = map.get(id)!;
+          src.kept = true;
+          for (const k of Object.keys(src.slots)) src.slots[k] = (src.slots[k] ?? []).map((c) => map.get(c)!);
+          // Copies start without motion, so the moving-node limit is never crossed silently.
+          src.motion = [];
+          return src;
+        });
+        const top = copies[0]!;
+        const p = parentOf(r.nodes, n.id);
+        if (p) {
+          const slot = slotsOf(p.parent).find((s) => s.name === p.slot);
+          const list = p.parent.slots[p.slot] ?? [];
+          if (!slot || list.length >= slot.capacity) return fail('slot-full');
+          r.nodes.push(...copies);
+          find(r, p.parent.id)!.slots[p.slot] = [...list, top.id];
+        } else {
+          const at = freeSpot(r, n.at!, footprintOf(n));
+          if (!at) return fail('no-space');
+          top.at = at;
+          r.nodes.push(...copies);
+        }
+        return commit(r, { ok: true, id: top.id, notes });
+      }
+      case 'slot': {
+        const n = find(r, op.id);
+        const target = find(r, op.parent);
+        if (!n || !target) return fail('unknown-node');
+        if (!specOf(n)?.small) return fail('not-small');
+        if (subtree(r.nodes, n.id).includes(target.id)) return fail('not-allowed');
+        const slot = slotsOf(target).find((s) => s.name === op.slot);
+        if (!slot) return fail('not-allowed');
+        const old = parentOf(r.nodes, n.id);
+        const list = (target.slots[op.slot] ?? []).filter((c) => c !== n.id);
+        if (list.length >= slot.capacity) return fail('slot-full');
+        if (!fitsSlotNode(n, slot)) return fail('too-big');
+        if (depthOf(r.nodes, target.id) + 1 + heightOf(r.nodes, n.id) > LIMITS.stackDepth)
+          return fail('too-deep');
+        if (old) {
+          const op2 = find(r, old.parent.id)!;
+          op2.slots[old.slot] = (op2.slots[old.slot] ?? []).filter((c) => c !== n.id);
+          if (!op2.slots[old.slot]!.length) delete op2.slots[old.slot];
+        }
+        for (const c of connectorsOf(r.nodes, n.id)) {
+          r.nodes = r.nodes.filter((x) => x.id !== c.id);
+          r.show = r.show.filter((q) => q.node !== c.id);
+          notes.push(`pipe ${c.id} removed: its end went into a slot`);
+        }
+        delete n.at;
+        find(r, target.id)!.slots[op.slot] = [...list, n.id];
+        touch(r, target.id);
+        touch(r, n.id);
+        return commit(r, { ok: true, notes });
+      }
+      case 'unslot': {
+        const n = find(r, op.id);
+        if (!n) return fail('unknown-node');
+        const p = parentOf(r.nodes, n.id);
+        if (!p) return fail('not-allowed');
+        const at = placeAt(op.at, snap);
+        const check = placeCheck(r, null, at, footprintOf(n));
+        if (!check.ok) return check;
+        const parent = find(r, p.parent.id)!;
+        parent.slots[p.slot] = (parent.slots[p.slot] ?? []).filter((c) => c !== n.id);
+        if (!parent.slots[p.slot]!.length) delete parent.slots[p.slot];
+        n.at = at;
+        touch(r, parent.id);
+        touch(r, n.id);
+        fixConnectors(r, n.id, notes);
+        return commit(r, { ok: true, notes });
+      }
+      case 'link': {
+        const a = find(r, op.a);
+        const b = find(r, op.b);
+        if (!a || !b) return fail('unknown-node');
+        if (a.id === b.id || !isStanding(a) || !isStanding(b)) return fail('not-allowed');
+        if (specOf(a)?.small || specOf(b)?.small) return fail('not-allowed');
+        const pair = [a.id, b.id].sort().join('|');
+        if (r.nodes.some((x) => x.link && [...x.link].sort().join('|') === pair)) return fail('not-allowed');
+        if (connectorsOf(r.nodes, a.id).length >= LIMITS.linksPerNode) return fail('limit');
+        if (connectorsOf(r.nodes, b.id).length >= LIMITS.linksPerNode) return fail('limit');
+        if (r.nodes.length >= LIMITS.nodes) return fail('limit');
+        const family = op.family ?? 'pipe';
+        const spec = familySpec(family);
+        if (!spec || !isKnown('families', family)) return fail('unknown-family');
+        if (!spec.span) return fail('not-allowed');
+        const params = rollParams(spec, makeRng(op.seed ?? 1));
+        const problem = connectorProblem(
+          r.nodes,
+          [a.id, b.id],
+          spec.spanWidth?.(readParams(spec, params)) ?? 0,
+        );
+        if (problem) return fail(problem);
+        const id = nextId(r.nodes);
+        r.nodes.push({
+          id,
+          family,
+          params,
+          link: [a.id, b.id],
+          rot: 0,
+          scale: 1,
+          colors: {},
+          motion: [],
+          slots: {},
+          kept: true,
+        });
+        touch(r, a.id);
+        touch(r, b.id);
+        return commit(r, { ok: true, id, notes });
+      }
+      case 'cue-add': {
+        const n = find(r, op.cue.node);
+        if (!n) return fail('unknown-node');
+        if (!showActions(n.family).includes(op.cue.do)) return fail('not-allowed');
+        if (r.show.length >= LIMITS.showCues) return fail('limit');
+        const moving = new Set([
+          ...r.nodes.filter((x) => x.motion.length).map((x) => x.id),
+          ...r.show.map((c) => c.node),
+        ]);
+        if (!moving.has(n.id) && moving.size >= LIMITS.movingNodes) return fail('limit');
+        const t = grid(Math.min(LIMITS.showSeconds, Math.max(0, op.cue.t)), 0.05);
+        r.show = [...r.show, { t, node: n.id, do: op.cue.do }].sort((x, y) => x.t - y.t);
+        return commit(r, { ok: true, notes });
+      }
+      case 'cue-move': {
+        const c = r.show[op.index];
+        if (!c) return fail('not-allowed');
+        c.t = grid(Math.min(LIMITS.showSeconds, Math.max(0, op.t)), 0.05);
+        r.show.sort((x, y) => x.t - y.t);
+        return commit(r, { ok: true, notes });
+      }
+      case 'cue-remove': {
+        if (!r.show[op.index]) return fail('not-allowed');
+        r.show.splice(op.index, 1);
+        return commit(r, { ok: true, notes });
+      }
+      default:
+        // An operation this version does not know (e.g. from a newer app).
+        return fail('not-allowed');
+    }
+  }
+
+  return {
+    get recipe() {
+      return current;
+    },
+    apply(op) {
+      try {
+        return run(op);
+      } catch (err) {
+        return fail('invalid', { notes: [String(err).slice(0, 120)] });
+      }
+    },
+    canPlace(id, at, rad) {
+      return placeCheck(current, id, placeAt(at, snap), rad);
+    },
+    undo() {
+      const prev = past.pop();
+      if (!prev) return false;
+      future.push(current);
+      current = prev;
+      return true;
+    },
+    redo() {
+      const next = future.pop();
+      if (!next) return false;
+      past.push(current);
+      current = next;
+      return true;
+    },
+    get canUndo() {
+      return past.length > 0;
+    },
+    get canRedo() {
+      return future.length > 0;
+    },
+    get snap() {
+      return snap;
+    },
+    set snap(v: boolean) {
+      snap = v;
+    },
+    replace(recipe) {
+      past.push(current);
+      if (past.length > keep) past.shift();
+      future.length = 0;
+      current = validatePlanet(recipe).recipe;
+    },
+  };
+}

@@ -1,9 +1,14 @@
 # dependencies and build output
 node_modules/
 dist/
+dist-embed/
+.astro/
 coverage/
 .vite/
 *.tsbuildinfo
+
+# generated API reference (scripts/api-docs.mjs writes it before every docs build)
+apps/docs/src/content/docs/reference/
 
 # test artifacts
 test-results/

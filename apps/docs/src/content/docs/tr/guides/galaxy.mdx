@@ -1,0 +1,101 @@
+---
+title: Galaksiler
+description: Bir merkez ve yörüngelerde gezegenler; tek tariften, dört ayrıntı düzeyiyle hızlı çizilir.
+---
+
+import LiveGalaxy from '../../../../components/LiveGalaxy.astro';
+
+Galaksi bir merkez ve çevresindeki yörüngelerde dönen gezegenlerdir. Gezegen gibi o da tek küçük
+bir tariftir (`@planedaro/kit/core` içinde `GalaxyRecipe`): doğrulanır, `g1.…` kodu,
+`.galaxy.json` ya da galaksi kartı PNG'si olarak paylaşılır ve her yerde aynı çizilir.
+
+<LiveGalaxy
+  lang="tr"
+  caption="Sabit tohumlardan karıştırılmış altı gezegen. Sürükleyip çevir, kaydırıp yakınlaş, bir gezegene dokunup ona uç."
+/>
+
+## Öğe
+
+```html
+<planedaro-galaxy src="/kis-bahcesi.galaxy.json" style="height: 70vh"></planedaro-galaxy>
+```
+
+| Öznitelik | Ne yapar                                                           |
+| --------- | ------------------------------------------------------------------ |
+| `code`    | galaksi paylaşım kodu ya da bağlantısı (`src`'den önce gelir)      |
+| `src`     | kitin yaptığı bir `.galaxy.json` ya da galaksi kartı PNG'si adresi |
+| `still`   | saat duraklatılmış başlar                                          |
+| `lang`    | durum metni için `tr` ya da `en`                                   |
+
+Olaylar: `ready` \{name, planets\}, `focus` \{index, name\}, `poke` \{index\}, `secret` \{index, kind\},
+`failed` \{message\}. Yöntemler: `focusPlanet(i)` (`focus()` değil; DOM onu zaten her öğeye verir),
+`poke()`, `play(on)`. `view` özelliği aşağıdaki `GalaxyView`'dur.
+
+Öğeye bir yükseklik ver: kutusunu dolduran bir bloktur. Galaksinin kendi çizicisi vardır, çünkü
+sayfanın büyük bir bölümünü kaplar; sayfanın başka yerlerindeki gezegen öğeleri ortak çiziciyi
+kullanmaya devam eder.
+
+**Kontroller.** Sürükleyip çevir, tekerlek ya da iki parmakla yakınlaş, bir gezegene dokunup ona
+uç, odaktaki gezegenin nesnelerine dokunup dürt, boşluğa dokunup geri dön. Klavye: oklar çevirir,
+`+`/`-` yakınlaştırır, `Tab` gezegenler arasında gezer, `Enter` ya da `Boşluk` dürter, `Esc`
+geri döner.
+
+## Tarif
+
+```ts
+import { mixGalaxy, encodeGalaxy } from '@planedaro/kit/core';
+
+const galaxy = mixGalaxy({ seed: 2024, planets: tariflerim });
+const code = await encodeGalaxy(galaxy); // "g1.…"
+```
+
+- **Merkez**: bir çekirdek (`GALAXY_CORES`: güneş, ikili yıldız, pulsar, kara delik, fener
+  yıldızı, …), çevresinde bir taç (`flare`, `beams`, `halo-ring`, `plasma`, `petals`) ve bir
+  kuşak (`dust-belt`, `comet-shower`, `trinkets`, `asteroids`, `aurora`). Merkezin kendi dürtme
+  gösterisi vardır.
+- **Yörüngeler**: her gezegenin bir uzaklığı (3–90), bir eğimi (en çok turun 0,08'i; yörüngeler
+  hiç dikilmez), bir başlangıç açısı ve bir yönü vardır. `speed: 'kepler'` ile uzak gezegenler
+  daha yavaştır (yıl, uzaklığın 1,5. kuvvetiyle uzar); `free` ile her yörünge kendi hızını korur.
+- **Toz**: `spiral`, `elliptic`, `irregular` ya da hiç.
+
+Konumlar yalnızca zamandan gelir (`orbitPosition(g, orbit, t)`, yalnızca kesin matematik):
+galaksinin herhangi bir anı doğrudan gösterilebilir ve her tarayıcı aynı anı aynı gösterir.
+`GALAXY_LIMITS` gezegen sayısını (128), yörünge yarıçaplarını, eğimi ve serbest hızları sınırlar.
+
+## Halkalar ve aylar
+
+Bir gezegen tarifinde en çok üç **halka** (`RING_STYLES`: flat, lined, grainy, dust) ve en çok
+dört **ay** (`MOON_KINDS`: rock, ice, lava, crystal) olabilir. Gezegenin saatiyle döner, üçgen
+bütçesinden düşer; resimlerde, GLB'lerde ve kartlarda görünürler. `mixPlanet` `rings` (0–3) ve
+`moons` (0–4) alır; her biri kendi alt tohumundan çekilir, yani bir ay fazla istemek başka hiçbir
+şeyi değiştirmez.
+
+## Kendi kodunda görünüm
+
+```ts
+import { createGalaxyView } from '@planedaro/kit/galaxy';
+
+const view = await createGalaxyView(container, galaxy, { onFocus: (i) => console.log(i) });
+```
+
+Görünüm her gezegeni yalnızca ekrandaki boyunun gerektirdiği kadar ayrıntılı çizerek yüz
+gezegenle de hızlı kalır:
+
+| Düzey   | Ne zaman (gezegenin ekrandaki boyu) | Ne çizilir                                           |
+| ------- | ----------------------------------- | ---------------------------------------------------- |
+| `far`   | 12 pikselden küçük                  | tüm gezegenler için tek çizimde birer nokta          |
+| `mid`   | 12–72 piksel                        | yalnızca boyanmış gövde (128 piksel doku), nesne yok |
+| `near`  | 72 pikselden büyük                  | düşük ayrıntıda gezegenin tamamı                     |
+| `focus` | uçtuğun gezegen                     | orta ayrıntıda tamamı, gösterisiyle                  |
+
+Düzeyler gecikmeli (histerezisli) değişir; eşikteki bir gezegen titreşmez. Aynı anda en çok üç
+gezegen bütün olarak çizilir. Kurulmuş gezegenler ve boyanmış gövdeler küçük önbelleklerde (6 ve 64) tutulur ve en uzun süredir kullanılmayan önce bırakılır; `await view.releaseCaches()`
+ekranda olmayan her şeyi bırakır.
+
+**Yalnızca bir şey değişince.** Görünüm istek üzerine çizer: saat duraklatılmışken ve kamera
+dururken hiçbir şey çizmez; sayfa gizlenince ya da öğe ekran dışına çıkınca durur.
+`view.stats()` çizim çağrılarını, üçgenleri, düzey başına gezegenleri, önbellek kullanımını, kare
+süresini ve GPU belleğini bildirir.
+
+**Ölçülen** (100 gezegen, GPU'suz WebGL 2): genel görünümde yaklaşık 20 çizim çağrısı ve karede
+1–2 ms betik (20× CPU yavaşlatmasında 13,5 ms); yakından geçişte yaklaşık 81 çizim çağrısı.

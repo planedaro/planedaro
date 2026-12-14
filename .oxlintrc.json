@@ -5,7 +5,15 @@
     "correctness": "error",
     "suspicious": "warn"
   },
-  "ignorePatterns": ["**/dist/**", "**/node_modules/**", "docs/plan/**", "brand/**", "**/test-results/**"],
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/dist-embed/**",
+    "**/.astro/**",
+    "**/node_modules/**",
+    "docs/plan/**",
+    "brand/**",
+    "**/test-results/**"
+  ],
   "rules": {
     "no-restricted-properties": [
       "error",
@@ -29,6 +37,8 @@
     "typescript/no-explicit-any": "error",
     "typescript/no-unsafe-type-assertion": "off",
     "typescript/no-unsafe-class-instance-assignment": "off",
-    "unicorn/require-post-message-target-origin": "off"
+    "unicorn/require-post-message-target-origin": "off",
+    "unicorn/no-array-sort": "off",
+    "unicorn/no-array-reverse": "off"
   }
 }

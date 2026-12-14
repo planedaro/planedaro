@@ -1,10 +1,16 @@
 {
   "name": "@planedaro/kit",
-  "version": "0.0.0",
-  "description": "Seeded, framework-free planet and galaxy builder for three.js: recipes, detailed procedural planets, sketch-to-object, birth cards.",
+  "version": "0.1.0",
+  "description": "Seeded, framework-free planet and galaxy builder for three.js: recipes, detailed procedural planets, birth cards, GLB/PNG export and a <planedaro-planet> web component.",
   "license": "MIT",
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/paint-worker.js",
+    "./src/materials/paint-worker.ts",
+    "./dist/element.js",
+    "./src/element/index.ts",
+    "./dist/planedaro-element.js"
+  ],
   "files": [
     "dist",
     "README.md",
@@ -19,10 +25,66 @@
       "types": "./dist/core/index.d.ts",
       "import": "./dist/core.js"
     },
+    "./locales": {
+      "types": "./dist/locales/index.d.ts",
+      "import": "./dist/locales.js"
+    },
+    "./materials": {
+      "types": "./dist/materials/index.d.ts",
+      "import": "./dist/materials.js"
+    },
+    "./shapes": {
+      "types": "./dist/shapes/index.d.ts",
+      "import": "./dist/shapes.js"
+    },
+    "./craft": {
+      "types": "./dist/craft/index.d.ts",
+      "import": "./dist/craft.js"
+    },
+    "./mixer": {
+      "types": "./dist/mixer/index.d.ts",
+      "import": "./dist/mixer.js"
+    },
+    "./edit": {
+      "types": "./dist/edit/index.d.ts",
+      "import": "./dist/edit.js"
+    },
+    "./planet": {
+      "types": "./dist/planet/index.d.ts",
+      "import": "./dist/planet.js"
+    },
+    "./card": {
+      "types": "./dist/card/index.d.ts",
+      "import": "./dist/card.js"
+    },
+    "./card-font": {
+      "types": "./dist/card/font.d.ts",
+      "import": "./dist/card-font.js"
+    },
+    "./export": {
+      "types": "./dist/export/index.d.ts",
+      "import": "./dist/export.js"
+    },
+    "./view": {
+      "types": "./dist/view/index.d.ts",
+      "import": "./dist/view.js"
+    },
+    "./galaxy": {
+      "types": "./dist/galaxy/index.d.ts",
+      "import": "./dist/galaxy.js"
+    },
+    "./element": {
+      "types": "./dist/element/index.d.ts",
+      "import": "./dist/element.js"
+    },
+    "./paint-worker": {
+      "types": "./dist/materials/paint-worker.d.ts",
+      "import": "./dist/paint-worker.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
-    "build": "vite build && tsc -p tsconfig.build.json",
+    "build": "vite build && vite build -c vite.element.config.ts && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
@@ -36,6 +98,7 @@
   },
   "devDependencies": {
     "@types/three": "^0.187.0",
+    "gltf-validator": "2.0.0-dev.3.10",
     "three": "^0.187.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
@@ -50,5 +113,9 @@
     "galaxy",
     "generative",
     "sketch"
-  ]
+  ],
+  "dependencies": {
+    "fflate": "^0.8.4",
+    "manifold-3d": "^4.0.0"
+  }
 }

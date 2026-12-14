@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Planedaro lab · planet element</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #0b0d14;
+        color: #e8e2d4;
+        font:
+          14px/1.4 ui-monospace,
+          monospace;
+      }
+      #bar {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        padding: 8px 12px;
+        background: #0b0d14e6;
+      }
+      #grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+        gap: 10px;
+        padding: 10px;
+      }
+      planedaro-planet {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1;
+        border-radius: 12px;
+        background: #11162a;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="bar">
+      40 planets, one renderer · ready <span id="ready">0</span>/40 · live <span id="live">0</span> ·
+      <span id="status" data-state="loading">loading</span>
+    </div>
+    <div id="grid"></div>
+    <script type="module" src="./src/element.ts"></script>
+  </body>
+</html>

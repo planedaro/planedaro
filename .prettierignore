@@ -1,5 +1,8 @@
 node_modules
 dist
+dist-embed
+.astro
+apps/docs/src/content/docs/reference
 coverage
 pnpm-lock.yaml
 docs/plan

@@ -1,0 +1,3 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`catalogue number > is stable (golden value) 1`] = `"PL · M84B-YFKF"`;

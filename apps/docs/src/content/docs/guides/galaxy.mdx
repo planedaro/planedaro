@@ -1,0 +1,96 @@
+---
+title: Galaxies
+description: A centre and planets on orbits, from one recipe, drawn fast with four levels of detail.
+---
+
+import LiveGalaxy from '../../../components/LiveGalaxy.astro';
+
+A galaxy is a centre and planets on orbits around it. Like a planet, it is one small recipe
+(`GalaxyRecipe` in `@planedaro/kit/core`), validated, shared as a `g1.…` code, a `.galaxy.json`
+or a galaxy card PNG, and drawn the same way everywhere.
+
+<LiveGalaxy caption="Six planets mixed from fixed seeds. Drag to turn, scroll to zoom, tap a planet to fly to it." />
+
+## The element
+
+```html
+<planedaro-galaxy src="/winter-garden.galaxy.json" style="height: 70vh"></planedaro-galaxy>
+```
+
+| Attribute | What it does                                                 |
+| --------- | ------------------------------------------------------------ |
+| `code`    | galaxy share code or link (wins over `src`)                  |
+| `src`     | URL of a `.galaxy.json` or a galaxy card PNG made by the kit |
+| `still`   | the clock starts paused                                      |
+| `lang`    | `tr` or `en` for the status text                             |
+
+Events: `ready` \{name, planets\}, `focus` \{index, name\}, `poke` \{index\}, `secret` \{index, kind\},
+`failed` \{message\}. Methods: `focusPlanet(i)` (not `focus()`, which the DOM already gives every
+element), `poke()`, `play(on)`. Property `view`: the `GalaxyView` below.
+
+Give the element a height: it is a block that fills its box. The galaxy has its own renderer,
+because it fills a large part of the page; planet elements elsewhere keep the shared one.
+
+**Controls.** Drag to turn, wheel or pinch to zoom, tap a planet to fly to it, tap the focused
+planet's objects to poke them, tap empty space to go back. Keyboard: arrows turn, `+`/`-` zoom,
+`Tab` steps through the planets, `Enter` or `Space` pokes, `Esc` goes back.
+
+## The recipe
+
+```ts
+import { mixGalaxy, encodeGalaxy } from '@planedaro/kit/core';
+
+const galaxy = mixGalaxy({ seed: 2024, planets: myRecipes });
+const code = await encodeGalaxy(galaxy); // "g1.…"
+```
+
+- **Centre**: a core (`GALAXY_CORES`: a sun, a binary, a pulsar, a black hole, a lantern star,
+  …), a crown around it (`flare`, `beams`, `halo-ring`, `plasma`, `petals`) and a surround
+  (`dust-belt`, `comet-shower`, `trinkets`, `asteroids`, `aurora`). The centre has its own poke
+  show.
+- **Orbits**: each planet has a distance (3 to 90), a tilt (at most 0.08 of a turn, so orbits
+  never stand on edge), a start angle and a direction. With `speed: 'kepler'` farther planets
+  are slower (a year grows with distance^1.5); with `free` each orbit keeps its own speed.
+- **Dust**: `spiral`, `elliptic`, `irregular` or none.
+
+Positions come from time alone (`orbitPosition(g, orbit, t)`, exact maths only): any moment of
+the galaxy can be shown directly, and every browser shows the same moment the same way.
+`GALAXY_LIMITS` caps the planets (128), the orbit radii, the tilt and the free speeds.
+
+## Rings and moons
+
+A planet recipe may have up to three **rings** (`RING_STYLES`: flat, lined, grainy, dust) and up
+to four **moons** (`MOON_KINDS`: rock, ice, lava, crystal). They turn with the planet's clock,
+count against the triangle budget, and come out in pictures, GLBs and cards. `mixPlanet` takes
+`rings` (0–3) and `moons` (0–4); each is drawn from its own sub-seed, so asking for one more moon
+changes nothing else.
+
+## The view in your own code
+
+```ts
+import { createGalaxyView } from '@planedaro/kit/galaxy';
+
+const view = await createGalaxyView(container, galaxy, { onFocus: (i) => console.log(i) });
+```
+
+The view stays fast with a hundred planets by drawing each planet only as detailed as its size
+on screen needs:
+
+| Level   | When (planet's size on screen) | What is drawn                                      |
+| ------- | ------------------------------ | -------------------------------------------------- |
+| `far`   | under 12 px                    | one dot in a single instanced draw for all planets |
+| `mid`   | 12–72 px                       | the painted hull only (128 px texture), no objects |
+| `near`  | over 72 px                     | the whole planet at low detail                     |
+| `focus` | the planet you flew to         | the whole planet at medium detail, with its show   |
+
+Levels change with hysteresis, so a planet near a threshold does not flicker. At most three
+planets are drawn whole at once. Built planets and painted hulls are kept in small caches (6 and 64) and freed least recently used first; `await view.releaseCaches()` frees everything not on
+screen.
+
+**Only when something changes.** The view renders on demand: while the clock is paused and the
+camera is still it draws nothing, and it stops when the page is hidden or the element is off
+screen. `view.stats()` reports draw calls, triangles, planets per level, cache use, frame time
+and GPU memory.
+
+**Measured** (100 planets, WebGL 2 without a GPU): overview about 20 draw calls and 1–2 ms of
+script per frame (13.5 ms at 20× CPU slowdown); a close fly-by about 81 draw calls.

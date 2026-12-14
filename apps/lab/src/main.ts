@@ -20,7 +20,7 @@ import {
   positionViewDirection,
   smoothstep,
   texture,
-  time,
+  uniform,
   uv,
   vec3,
   dot,
@@ -28,6 +28,7 @@ import {
   sin,
 } from 'three/tsl';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { onTap } from './tap';
 import { RECIPE_VERSION, VERSION } from '@planedaro/kit/core';
 import { toGlb } from './export';
 
@@ -207,7 +208,10 @@ async function main() {
     blending: THREE.AdditiveBlending,
   });
   const fres = pow(float(1).sub(dot(normalView, positionViewDirection).abs()), float(3));
-  const pulse = sin(time.mul(0.6)).mul(0.08).add(0.92);
+  // The glow breathes only while the planet spins: its clock is advanced by the render loop,
+  // so a still planet needs no new frames.
+  const glowClock = uniform(0);
+  const pulse = sin(glowClock.mul(0.6)).mul(0.08).add(0.92);
   atmoMat.colorNode = vec3(0.55, 0.7, 1.0).mul(fres).mul(pulse);
   const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.12, 64, 48), atmoMat);
   atmo.userData.noExport = true;
@@ -215,19 +219,48 @@ async function main() {
   check('TSL materials', 'ok', 'patina (worley) + fresnel atmosphere');
 
   // Render loop with simple stats.
+  // The planet stays still until you tap it; dragging turns it by hand.
+  let spinning = false;
+  onTap(
+    canvas,
+    camera,
+    () => planet,
+    () => (spinning = !spinning),
+  );
+
+  // Render on demand: a frame is drawn only when something changed (camera, spin, size).
+  // An idle page then costs no CPU or GPU, and stays responsive even without a graphics card.
+  let dirty = true;
+  const requestRender = () => {
+    dirty = true;
+  };
+  controls.addEventListener('change', requestRender);
+
   let frames = 0;
+  let framesTotal = 0;
   let last = performance.now();
+  // The fps readout runs on a timer, not in the frame loop: with nothing to draw, the browser may
+  // stop calling the loop at all, and the readout must still show that the page is idle.
+  setInterval(() => {
+    const now = performance.now();
+    $('fps').textContent = frames ? String(Math.round((frames * 1000) / (now - last))) : 'idle';
+    frames = 0;
+    last = now;
+  }, 500);
+  const clock = new THREE.Timer();
   void renderer.setAnimationLoop(() => {
-    planet.rotation.y += 0.0015;
-    controls.update();
+    clock.update();
+    controls.update(); // fires 'change' while damping is still settling
+    if (spinning) {
+      planet.rotation.y += 0.0015;
+      glowClock.value += Math.min(0.05, clock.getDelta());
+      dirty = true;
+    }
+    if (!dirty) return;
+    dirty = false;
     renderer.render(scene, camera);
     frames++;
-    const now = performance.now();
-    if (now - last > 500) {
-      $('fps').textContent = String(Math.round((frames * 1000) / (now - last)));
-      frames = 0;
-      last = now;
-    }
+    framesTotal++;
     $('calls').textContent = String(renderer.info.render.drawCalls);
     $('tris').textContent = renderer.info.render.triangles.toLocaleString('en');
   });
@@ -236,6 +269,7 @@ async function main() {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
+    requestRender();
   });
 
   async function exportGlb() {
@@ -269,6 +303,7 @@ async function main() {
     let n = 0;
     for (let i = 0; i < px.length; i += 4) if (px[i]! + px[i + 1]! + px[i + 2]! > 40) n++;
     rt.dispose();
+    requestRender();
     return n;
   }
 
@@ -289,7 +324,9 @@ async function main() {
   const status = $('status');
   status.textContent = 'ready';
   status.dataset.state = 'ready';
-  Object.assign(window, { __lab: { backend, checks, renderer, exportGlb, snapshotPng, litPixels } });
+  Object.assign(window, {
+    __lab: { backend, checks, renderer, exportGlb, snapshotPng, litPixels, frames: () => framesTotal },
+  });
 }
 
 main().catch((err) => {

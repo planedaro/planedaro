@@ -1,0 +1,10 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`galaxy card > is the same string every time 1`] = `
+[
+  "jh747p",
+  "f215y1",
+  "1dd5sf2",
+  "1h6n1ci",
+]
+`;

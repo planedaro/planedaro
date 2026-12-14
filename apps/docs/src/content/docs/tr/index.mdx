@@ -1,0 +1,38 @@
+---
+title: Planedaro
+description: three.js için tohumlu, çerçevesiz gezegen ve galaksi kurucusu.
+template: splash
+hero:
+  tagline: Birkaç karttan ayrıntılı küçük gezegenler ve koca galaksiler. Aynı tarif her cihazda aynı gezegeni verir; sunucu yok, hesap yok.
+  actions:
+    - text: Başla
+      link: getting-started/
+      icon: right-arrow
+    - text: Atölyeyi dene
+      link: playground/
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+import LivePlanet from '../../../components/LivePlanet.astro';
+
+<LivePlanet lang="tr" spin caption="Kitin örnek gezegeni Buhar Dairesi. Sürükleyip çevir, dokunup dürt." />
+
+<CardGrid>
+  <Card title="Tek küçük tarif" icon="document">
+    Bir gezegen kısa bir JSON tarifidir: kartlar (konu, üslup, renkler, iklim, …), yüzeydeki
+    nesneler, halkalar ve aylar. Bir bağlantıya sığar.
+  </Card>
+  <Card title="Tohumlu ve kesin" icon="random">
+    Aynı tohum her tarayıcıda ve Node'da aynı tarifi, aynı gezegeni verir: tarif kodu yalnızca
+    kesin aritmetik kullanır.
+  </Card>
+  <Card title="Sayfaya bırak" icon="puzzle">
+    `<planedaro-planet>`, `<planedaro-galaxy>` ve `<planedaro-workshop>` web bileşenleridir:
+    tek bir script etiketi, çerçeve yok.
+  </Card>
+  <Card title="Yanında götür" icon="download">
+    Doğum kartları (SVG, PNG), gezegen resimleri, bayt bayt aynı GLB modelleri ve JSON. Her dosya
+    yeniden açılabilir.
+  </Card>
+</CardGrid>

@@ -8,16 +8,19 @@
   },
   "scripts": {
     "dev": "pnpm --filter @planedaro/kit build && pnpm --filter @planedaro/lab dev",
+    "docs": "pnpm --filter @planedaro/docs dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "e2e": "pnpm --filter @planedaro/lab e2e",
+    "e2e": "pnpm --filter @planedaro/lab e2e && pnpm --filter @planedaro/workshop e2e",
     "lint": "oxlint --type-aware",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:boundaries": "node scripts/check-boundaries.mjs",
-    "check": "pnpm format:check && pnpm lint && pnpm check:boundaries && pnpm build && pnpm typecheck && pnpm test",
-    "changeset": "changeset"
+    "check:docs": "node scripts/api-docs.mjs --check",
+    "check": "pnpm format:check && pnpm build && pnpm check:docs && pnpm lint && pnpm check:boundaries && pnpm typecheck && pnpm test",
+    "changeset": "changeset",
+    "release:version": "changeset version && node scripts/sync-version.mjs && prettier --write packages/kit/CHANGELOG.md"
   },
   "devDependencies": {
     "@changesets/cli": "^3.1.0",
