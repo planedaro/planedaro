@@ -1,5 +1,0 @@
----
-'@planedaro/kit': minor
----
-
-Living planets (K7): the dweller, action and secret cards now do something. Eight dwellers (cat, dog, fox, robot, snail, owl, a flock of birds, a school of fish; fish live in a bowl on dry planets) are placed by the mixer on free ground or in a free slot, walk round everything on the ground (A* on a visibility graph, exact maths, the same in every browser: `livingFingerprint()`), fly from roof to roof, leap from the sea, sit, look around and sleep, and hop when tapped (`BuiltPlanet.tap`). The poke show ends with the action's finale (steam, sparks, leaves, letters, notes, sparkles or radio rings at the hero; creatures cheer). Rainy and festive moods have their own light, rain and fireworks; the recipe's atmosphere is drawn (a soft rim glow and drifting clouds). Each secret hides behind a keeper object with a faint glint, opens once with a short scene and calls `onSecret`; a site that remembers it passes `secretFound`. Recipes without a dweller mix exactly as before.
