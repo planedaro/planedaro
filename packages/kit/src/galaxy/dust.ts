@@ -15,6 +15,7 @@ import { makeNoise3 } from '../core/noise';
 import type { GalaxyRecipe } from '../core/galaxy';
 import { spriteCloud, type SpriteCloud } from './sprites';
 
+/** Built galaxy dust: object, update and dispose. */
 export interface Dust {
   object: Group;
   /** Turns the dust slowly with the galaxy clock (seconds). */
@@ -28,6 +29,7 @@ export interface Dust {
   dispose(): void;
 }
 
+/** Options of `makeDust()`. */
 export interface DustOptions {
   /** Dots of dust (default 5200; the view uses fewer on small screens). */
   count?: number;
@@ -49,6 +51,7 @@ const gauss = (next: () => number) => {
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 };
 
+/** Builds the galaxy's dust as sprite clouds shaped by the recipe (spiral, elliptic, irregular). */
 export function makeDust(g: GalaxyRecipe, opts: DustOptions = {}): Dust {
   const root = new Group();
   root.name = 'galaxy-dust';

@@ -50,6 +50,7 @@ export interface Atmosphere {
   clouds: number;
 }
 
+/** One group a topic places: which family, how many, and where. */
 export interface GroupRule {
   family: string;
   count: [number, number];
@@ -80,6 +81,7 @@ export interface ShowRule {
   waves: { family: string; do: string; max: number }[];
 }
 
+/** A topic: its landmark, groups, fill sets, atmosphere and show. */
 export interface TopicRule {
   id: string;
   /** The landmark at the centre of the front town. */
@@ -89,12 +91,13 @@ export interface TopicRule {
   pipes: [number, number];
   /** Other connectors (K6d). */
   connectors?: ConnectorRule[];
-  /** Default show (K6d); without it the K3 clockwork show is used. */
+  /** Default show (K6d); without it the clockwork show is used. */
   show?: ShowRule;
   /** Palettes, times of day and air (K6d); without it the general dice are used. */
   atmosphere?: Atmosphere;
 }
 
+/** The "clockwork" topic: landmark, groups, fill sets and atmosphere. */
 export const CLOCKWORK: TopicRule = {
   id: 'clockwork',
   hero: { family: 'clock', fixed: { kind: 'tower' } },
@@ -211,6 +214,7 @@ const trees = (front: [number, number], any: [number, number]): GroupRule[] => [
   { family: 'tree', count: any, zone: 'any', scale: [0.9, 1.15] },
 ];
 
+/** The "tea-house" topic: landmark, groups, fill sets and atmosphere. */
 export const TEA_HOUSE: TopicRule = {
   id: 'tea-house',
   // A one-floor pavilion with a dome roof, flowers on its sills.
@@ -245,6 +249,7 @@ export const TEA_HOUSE: TopicRule = {
   },
 };
 
+/** The "music" topic: landmark, groups, fill sets and atmosphere. */
 export const MUSIC: TopicRule = {
   id: 'music',
   hero: { family: 'gramophone', fixed: { size: 1.4 }, scale: 1.3 },
@@ -278,6 +283,7 @@ export const MUSIC: TopicRule = {
   },
 };
 
+/** The "lighthouse" topic: landmark, groups, fill sets and atmosphere. */
 export const LIGHTHOUSE: TopicRule = {
   id: 'lighthouse',
   hero: { family: 'tower', fixed: { top: 'lookout', height: 0.34, shape: 'round' }, scale: 1.15 },
@@ -312,6 +318,7 @@ export const LIGHTHOUSE: TopicRule = {
   },
 };
 
+/** The "books" topic: landmark, groups, fill sets and atmosphere. */
 export const BOOKS: TopicRule = {
   id: 'books',
   // The library tower.
@@ -344,6 +351,7 @@ export const BOOKS: TopicRule = {
   },
 };
 
+/** The "code" topic: landmark, groups, fill sets and atmosphere. */
 export const CODE: TopicRule = {
   id: 'code',
   hero: { family: 'antenna', fixed: { kind: 'both', height: 0.24 }, scale: 1.2 },
@@ -378,6 +386,7 @@ export const CODE: TopicRule = {
   },
 };
 
+/** The "garden" topic: landmark, groups, fill sets and atmosphere. */
 export const GARDEN: TopicRule = {
   id: 'garden',
   hero: { family: 'greenhouse', fixed: { roof: 'arch', length: 0.16 }, scale: 1.15 },
@@ -413,6 +422,7 @@ export const GARDEN: TopicRule = {
   },
 };
 
+/** The "post" topic: landmark, groups, fill sets and atmosphere. */
 export const POST: TopicRule = {
   id: 'post',
   // The post office: a two-floor house with mailboxes at its door.
@@ -448,6 +458,7 @@ export const POST: TopicRule = {
   },
 };
 
+/** The "observatory" topic: landmark, groups, fill sets and atmosphere. */
 export const OBSERVATORY: TopicRule = {
   id: 'observatory',
   hero: { family: 'telescope', fixed: { size: 1.3 }, scale: 1.3 },
@@ -484,6 +495,7 @@ export const OBSERVATORY: TopicRule = {
   },
 };
 
+/** The "smithy" topic: landmark, groups, fill sets and atmosphere. */
 export const SMITHY: TopicRule = {
   id: 'smithy',
   hero: { family: 'forge', fixed: { bellows: true, width: 0.09 }, scale: 1.3 },
@@ -517,6 +529,7 @@ export const SMITHY: TopicRule = {
   },
 };
 
+/** The "station" topic: landmark, groups, fill sets and atmosphere. */
 export const STATION: TopicRule = {
   id: 'station',
   // The station building, with a station clock on a post nearby.
@@ -550,6 +563,7 @@ export const STATION: TopicRule = {
   },
 };
 
+/** The "bakery" topic: landmark, groups, fill sets and atmosphere. */
 export const BAKERY: TopicRule = {
   id: 'bakery',
   // A big bakery with two chimneys.
@@ -584,6 +598,7 @@ export const BAKERY: TopicRule = {
   },
 };
 
+/** The "radio" topic: landmark, groups, fill sets and atmosphere. */
 export const RADIO: TopicRule = {
   id: 'radio',
   hero: { family: 'antenna', fixed: { kind: 'mast', height: 0.24 }, scale: 1.25 },
@@ -618,6 +633,7 @@ export const RADIO: TopicRule = {
   },
 };
 
+/** The "theatre" topic: landmark, groups, fill sets and atmosphere. */
 export const THEATRE: TopicRule = {
   id: 'theatre',
   // The stage tent, with an audience on chairs facing it.
@@ -651,6 +667,7 @@ export const THEATRE: TopicRule = {
   },
 };
 
+/** The "harbor" topic: landmark, groups, fill sets and atmosphere. */
 export const HARBOR: TopicRule = {
   id: 'harbor',
   hero: { family: 'boat', fixed: { kind: 'steamer', length: 0.11 }, scale: 1.25 },
@@ -687,6 +704,7 @@ export const HARBOR: TopicRule = {
   },
 };
 
+/** The "school" topic: landmark, groups, fill sets and atmosphere. */
 export const SCHOOL: TopicRule = {
   id: 'school',
   hero: { family: 'house', fixed: { floors: 3, roof: 'hip', width: 0.22 }, fill: SILL_PLANTS, scale: 1.15 },
@@ -754,6 +772,7 @@ export function topicRule(id: string): TopicRule {
   return RULES.get(id) ?? CLOCKWORK;
 }
 
+/** Adds a topic rule (or replaces one with the same id). */
 export function registerTopic(rule: TopicRule): void {
   RULES.set(rule.id, rule);
 }

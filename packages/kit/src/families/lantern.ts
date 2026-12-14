@@ -39,6 +39,7 @@ function cage(c: FamilyContext, square: boolean, x: number, y: number, z: number
   return g;
 }
 
+/** Builds one lantern from its checked params and colours (a family builder). */
 export const buildLantern: FamilyBuilder = (p, c) => {
   const g = new Group();
   const h = p.height as number;

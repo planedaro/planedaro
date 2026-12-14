@@ -79,7 +79,7 @@ export function defaultShow(nodes: readonly PlanetNode[], seed: number): ShowCue
 }
 
 /**
- * The default show of a K6d topic: the hero does its action first, then each wave runs over
+ * The default show of a topic: the hero does its action first, then each wave runs over
  * up to `max` objects of a family (slot children included, so cups on a table can chime).
  */
 export function topicShow(

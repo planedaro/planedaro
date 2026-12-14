@@ -5,6 +5,7 @@
  */
 import { CARD_METRICS } from './metrics';
 
+/** A card font face with known letter widths (see `card/metrics.ts`). */
 export type Face = keyof typeof CARD_METRICS;
 
 const maps = new Map<Face, Map<string, number>>();
@@ -36,6 +37,7 @@ export function measure(text: string, face: Face, size: number, spacing = 0): nu
   return em * size + Math.max(0, n - 1) * spacing;
 }
 
+/** Result of `fit()`: the font size, letter spacing and width a line ends up with. */
 export interface Fitted {
   size: number;
   spacing: number;

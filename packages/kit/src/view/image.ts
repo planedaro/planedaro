@@ -19,6 +19,7 @@ import type { BuiltPlanet } from '../planet/build';
 import { createStage } from './stage';
 import { sharedRenderer, releaseSharedRenderer, type SharedRenderer } from './renderer';
 
+/** Options of `planetPng()`: mood, size, background, the code to store and the renderer. */
 export interface PlanetPngOptions {
   /** Mood whose light to use (default the recipe's, else calm morning). */
   mood?: string;
@@ -35,6 +36,7 @@ export interface PlanetPngOptions {
   zoom?: number;
 }
 
+/** Thrown when a picture is bigger than the renderer can draw on this device. */
 export class PictureTooLargeError extends Error {
   constructor(
     readonly size: number,
@@ -105,6 +107,7 @@ export async function planetPng(built: BuiltPlanet, opts: PlanetPngOptions = {})
   }
 }
 
+/** Options of `cardPng()`: the card options plus pixel scale and whether to store the code. */
 export interface CardPngOptions extends BirthCardOptions {
   /** Pixel scale of the PNG (default 1 = the card's own size, e.g. 1080 × 1350). */
   scale?: number;
@@ -124,6 +127,7 @@ export async function cardPng(recipe: PlanetRecipe, opts: CardPngOptions): Promi
   return opts.withCode !== false ? withCode(bytes, (await encodePlanet(recipe)).code) : bytes;
 }
 
+/** Options of `galaxyCardPng()`: the galaxy card options plus pixel scale and whether to store the code. */
 export interface GalaxyCardPngOptions extends GalaxyCardOptions {
   scale?: number;
   /** Store the galaxy's share code in the PNG (default true), so the card opens the galaxy. */

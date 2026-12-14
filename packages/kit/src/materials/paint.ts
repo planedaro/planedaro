@@ -6,6 +6,7 @@ import { tones } from './color';
 import { getPainter } from './painters';
 import { Surface, type PaintedMaps } from './surface';
 
+/** What to paint: material id, colours, wear, seed and texture size. */
 export interface PaintRequest {
   /** Material id, e.g. "copper-plates" (see BODY_MATERIALS or registerPainter). */
   material: string;
@@ -21,6 +22,7 @@ export interface PaintRequest {
   wrapX?: boolean;
 }
 
+/** Painted maps (colour, normal, roughness, metalness, glow) and the time it took. */
 export interface PaintResult extends PaintedMaps {
   /** Milliseconds spent painting. */
   ms: number;
@@ -28,6 +30,7 @@ export interface PaintResult extends PaintedMaps {
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
+/** Paints a material on the calling thread. Same request, same pixels, everywhere. */
 export function paintMaterial(req: PaintRequest): PaintResult {
   const t0 = now();
   const spec = getPainter(req.material) ?? getPainter('rock');

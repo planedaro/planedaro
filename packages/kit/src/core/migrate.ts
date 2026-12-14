@@ -12,6 +12,7 @@ type Step = (r: Raw) => Raw;
 
 const STEPS: Record<number, Step> = {};
 
+/** Upgrades a raw recipe from an older recipe version to the current one, reporting each change through `warn`. */
 export function migrate(raw: Raw, warn: (w: string) => void): Raw {
   let r = raw;
   let v = typeof r.v === 'number' && Number.isInteger(r.v) ? r.v : RECIPE_VERSION;

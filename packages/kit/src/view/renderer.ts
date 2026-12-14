@@ -9,6 +9,7 @@ import { WebGPURenderer } from 'three/webgpu';
 import { setupRenderer } from './stage';
 import type { Camera, Scene } from 'three';
 
+/** The page's one renderer and its canvas, shared by every planet element. */
 export interface SharedRenderer {
   renderer: WebGPURenderer;
   canvas: HTMLCanvasElement;
@@ -19,6 +20,8 @@ export interface SharedRenderer {
 
 let shared: Promise<SharedRenderer> | null = null;
 let users = 0;
+/** GPU work in flight on the shared renderer (shader compiles); see `sharedRendererWork()`. */
+const inFlight = new Set<Promise<unknown>>();
 
 /** Largest render size of a renderer: the device texture limit, at most 8192. */
 export function maxRenderSize(renderer: WebGPURenderer): number {
@@ -76,14 +79,32 @@ export function sharedRenderer(opts: { forceWebGL?: boolean } = {}): Promise<Sha
   return shared;
 }
 
+/** Gives back one use of the shared renderer; the last one to give it back frees it. */
 export function releaseSharedRenderer(): void {
   if (users <= 0) return;
   users--;
   if (users === 0 && shared) {
     const s = shared;
     shared = null;
-    void s.then((r) => r.renderer.dispose()).catch(() => undefined);
+    // Freed only after the work still running on it (a compile started before the last user
+    // left) has finished: freeing a renderer under a running compile makes the compile start over.
+    const pending = [...inFlight];
+    void Promise.allSettled(pending)
+      .then(() => s)
+      .then((r) => r.renderer.dispose())
+      .catch(() => undefined);
   }
+}
+
+/**
+ * Runs GPU work (for example `renderer.compileAsync(...)`) on the shared renderer and keeps
+ * the renderer alive until it has finished, even if every user gives it back meanwhile.
+ */
+export function sharedRendererWork<T>(work: Promise<T>): Promise<T> {
+  inFlight.add(work);
+  const done = () => inFlight.delete(work);
+  work.then(done, done);
+  return work;
 }
 
 /** How many users hold the shared renderer (tests and the lab show it). */

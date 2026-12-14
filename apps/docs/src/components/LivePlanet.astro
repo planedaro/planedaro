@@ -1,0 +1,29 @@
+---
+/**
+ * A live <planedaro-planet>. Without a `code` it shows the kit's sample planet; the share
+ * code is made at build time (core and mixer need no browser).
+ */
+import { encodePlanet } from '@planedaro/kit/core';
+import { examplePlanet } from '@planedaro/kit/mixer';
+
+interface Props {
+  code?: string;
+  lang?: 'en' | 'tr';
+  spin?: boolean;
+  living?: boolean;
+  mood?: string;
+  caption?: string;
+}
+const { code, lang = 'en', spin = false, living = false, mood, caption } = Astro.props;
+const planetCode = code ?? (await encodePlanet(examplePlanet())).code;
+---
+
+<div class="live not-content">
+  <planedaro-planet code={planetCode} lang={lang} spin={spin || undefined} living={living || undefined} mood={mood}
+  ></planedaro-planet>
+</div>
+{caption && <p class="live-caption">{caption}</p>}
+
+<script>
+  import '@planedaro/kit/element';
+</script>

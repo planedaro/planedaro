@@ -5,6 +5,7 @@
  */
 import { CanvasTexture, EquirectangularReflectionMapping, SRGBColorSpace } from 'three';
 
+/** Colours of the studio environment: sky top, horizon and ground. */
 export interface EnvOptions {
   top?: string;
   horizon?: string;
@@ -15,6 +16,7 @@ export interface EnvOptions {
   fill?: string;
 }
 
+/** A soft studio environment map (canvas texture) for reflections on metal and glass. */
 export function studioEnvironment(o: EnvOptions = {}): CanvasTexture {
   const w = 512;
   const h = 256;

@@ -16,11 +16,13 @@ import type { Locale } from '../locales/types';
 /** Crockford base32 without I, L, O, U: readable, no look-alike letters. */
 export const CATALOG_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
+/** Options of `derive()`. */
 export interface DeriveConfig {
   /** One to four capital letters in front of the catalogue number. Default "PL". */
   catalogPrefix?: string;
 }
 
+/** One star of a planet's constellation, on a 0..1000 grid, with its brightness. */
 export interface Star {
   /** Position on a 0..1000 grid (y grows downwards, like SVG). */
   x: number;
@@ -29,6 +31,7 @@ export interface Star {
   mag: 1 | 2 | 3;
 }
 
+/** A planet's own constellation: stars and the lines between them. */
 export interface Constellation {
   stars: Star[];
   /** Lines between stars, as index pairs. */
@@ -40,6 +43,7 @@ export interface Constellation {
   noun: number;
 }
 
+/** Made-up physical facts of a planet for its birth card: diameter, day, year, temperature. */
 export interface Physical {
   diameterKm: number;
   dayHours: number;
@@ -47,6 +51,7 @@ export interface Physical {
   temperatureC: number;
 }
 
+/** Everything `derive()` works out for the birth card: catalogue number, constellation, sign, temperament, motto, physical facts and a one-line description. */
 export interface BirthFacts {
   catalog: string;
   constellation: Constellation & { name: string };

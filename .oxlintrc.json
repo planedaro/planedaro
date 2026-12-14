@@ -5,7 +5,15 @@
     "correctness": "error",
     "suspicious": "warn"
   },
-  "ignorePatterns": ["**/dist/**", "**/node_modules/**", "docs/plan/**", "brand/**", "**/test-results/**"],
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/dist-embed/**",
+    "**/.astro/**",
+    "**/node_modules/**",
+    "docs/plan/**",
+    "brand/**",
+    "**/test-results/**"
+  ],
   "rules": {
     "no-restricted-properties": [
       "error",

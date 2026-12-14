@@ -33,7 +33,9 @@ export const GALAXY_CORES = [
   'clockwork-sun',
   'lantern-star',
 ] as const;
+/** Looks of the light around a galaxy's centre. */
 export const GALAXY_CROWNS = ['none', 'flare', 'beams', 'halo-ring', 'plasma', 'petals'] as const;
+/** What circles close around a galaxy's centre. */
 export const GALAXY_SURROUNDS = [
   'none',
   'dust-belt',
@@ -42,11 +44,14 @@ export const GALAXY_SURROUNDS = [
   'asteroids',
   'aurora',
 ] as const;
+/** Shapes of a galaxy's dust: none, spiral, elliptic or irregular. */
 export const DUST_SHAPES = ['none', 'spiral', 'elliptic', 'irregular'] as const;
+/** How orbit speeds are set: `kepler` (outer planets slower) or `free` (each orbit its own). */
 export const ORBIT_SPEEDS = ['kepler', 'free'] as const;
 
+/** Limits the galaxy validator keeps: planets, orbit radii, tilt and speed. */
 export const GALAXY_LIMITS = {
-  /** A galaxy holds at most this many planets (the K9 target is 100 smooth on a mid phone). */
+  /** A galaxy holds at most this many planets (the target is 100 drawn smoothly on a mid-range phone). */
   orbits: 128,
   rMin: 3,
   rMax: 90,
@@ -56,6 +61,7 @@ export const GALAXY_LIMITS = {
   speedMax: 2,
 } as const;
 
+/** The centre of a galaxy, made of four modules: core, crown, surround and colours. */
 export interface GalaxyCenter {
   core: string;
   crown: string;
@@ -64,6 +70,7 @@ export interface GalaxyCenter {
   accent: Hex;
 }
 
+/** One planet on its orbit: radius, start angle, tilt, speed and the planet's recipe. */
 export interface GalaxyOrbit {
   /** Orbit radius in galaxy units (a planet is about 0.5 across at the galaxy's own scale). */
   r: number;
@@ -78,6 +85,7 @@ export interface GalaxyOrbit {
   planet: PlanetRecipe;
 }
 
+/** A whole galaxy as data: name, maker, centre, dust and up to 128 planets on orbits. */
 export interface GalaxyRecipe {
   v: 1;
   kind: 'galaxy';
@@ -91,11 +99,13 @@ export interface GalaxyRecipe {
   orbits: GalaxyOrbit[];
 }
 
+/** Result of `validateGalaxy()`: a safe galaxy and notes about what was changed. */
 export interface GalaxyValidation {
   galaxy: GalaxyRecipe;
   warnings: string[];
 }
 
+/** An empty galaxy with a plain centre, from a seed. */
 export function defaultGalaxy(seed = 1): GalaxyRecipe {
   return {
     v: 1,
@@ -198,9 +208,11 @@ export function validateGalaxy(input: unknown): GalaxyValidation {
 
 // --- share codes -----------------------------------------------------------------------------
 
+/** Every galaxy share code starts with this ("g1."). */
 export const GALAXY_CODE_PREFIX = 'g1.';
 /** A galaxy may hold 128 planets: its JSON may be much bigger than a planet's. */
 export const MAX_GALAXY_JSON = 8 * 1024 * 1024;
+/** Longest galaxy share code accepted. */
 export const MAX_GALAXY_CODE = 4 * 1024 * 1024;
 
 /** Galaxy as compact JSON: each planet with its defaults left out (as in its own code). */
@@ -213,6 +225,7 @@ export function galaxyJson(g: GalaxyRecipe): string {
   return `${JSON.stringify(head).slice(0, -1)},"orbits":[${orbits.join(',')}]}`;
 }
 
+/** Galaxy → share code ("g1." + base64url of the compressed JSON). */
 export async function encodeGalaxy(g: GalaxyRecipe): Promise<string> {
   const bytes = await deflate(new TextEncoder().encode(galaxyJson(g)));
   return GALAXY_CODE_PREFIX + toBase64Url(bytes);
@@ -274,6 +287,7 @@ export function orbitPosition(
 
 // --- mixing a galaxy ---------------------------------------------------------------------------
 
+/** Input of `mixGalaxy()`: a seed, the planets and optional name, maker, centre, dust and speed rule. */
 export interface MixGalaxyInput {
   seed: number;
   planets: readonly PlanetRecipe[];
@@ -345,6 +359,7 @@ export function mixGalaxy(input: MixGalaxyInput): GalaxyRecipe {
 
 // --- derived facts (for the galaxy card) -------------------------------------------------------
 
+/** Facts for the galaxy card: catalogue number, planet count, farthest orbit, longest year. */
 export interface GalaxyFacts {
   catalog: string;
   planets: number;
@@ -384,6 +399,7 @@ export function galaxyCatalog(g: GalaxyRecipe, prefix = 'GX'): string {
   return `${p} · ${out}`;
 }
 
+/** Works out the galaxy card facts of a galaxy. */
 export function galaxyFacts(g: GalaxyRecipe, prefix?: string): GalaxyFacts {
   let farthest = 0;
   let longest = 0;

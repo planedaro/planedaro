@@ -16,6 +16,7 @@ function lonLat(v: Vector3): [number, number] {
   return [lon, Math.asin(Math.max(-1, Math.min(1, v.y))) / Math.PI + 0.5];
 }
 
+/** Builds one pipe from its checked params and colours (a family builder). */
 export const buildPipe: FamilyBuilder = (p, c) => {
   const g = new Group();
   const R = c.radius;

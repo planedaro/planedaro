@@ -41,6 +41,7 @@ export function totalCost(nodes: readonly PlanetNode[]): number {
   return t;
 }
 
+/** True when the nodes stay within the planet's triangle budget. */
 export const withinBudget = (nodes: readonly PlanetNode[]) => totalCost(nodes) <= TRIANGLE_BUDGET;
 
 /** Slot specs of a node (empty when its family has none). */
@@ -49,6 +50,7 @@ export function slotsOf(n: PlanetNode): SlotSpec[] {
   return spec?.slots ? spec.slots(readParams(spec, n.params)) : [];
 }
 
+/** Family spec of a node, or undefined for a sketch or an unknown family. */
 export function specOf(n: PlanetNode): FamilySpec | undefined {
   return n.family ? familySpec(n.family) : undefined;
 }
@@ -148,6 +150,7 @@ export function connectorWidth(n: PlanetNode): number {
   return spec?.span && spec.spanWidth ? spec.spanWidth(readParams(spec, n.params)) : 0;
 }
 
+/** What is wrong with a connector (pipe, fence, bridge) between two nodes, or null when it is fine. */
 export function connectorProblem(
   nodes: readonly PlanetNode[],
   link: readonly [string, string],
@@ -169,6 +172,7 @@ export const connectorsOf = (nodes: readonly PlanetNode[], id: string) =>
 
 export { LIMITS };
 
+/** One rule a recipe breaks: an overlap, a misfit in a slot, a full cell or a bad connector. */
 export interface PlacementProblem {
   kind: 'overlap' | 'slot' | 'cell-full' | 'connector';
   id: string;

@@ -21,6 +21,7 @@ export function outlineMaterial(style: StyleSpec): MeshBasicMaterial {
 const box = new Box3();
 const centre = new Vector3();
 
+/** Limits for outline shells of a form (style) object: the cost it may use. */
 export interface FormLimits {
   /** The object's promised cost (`FamilySpec.cost`): outline shells only use what is left. */
   cost?: number;

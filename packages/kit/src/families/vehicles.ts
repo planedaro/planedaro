@@ -32,6 +32,7 @@ function wheel(c: FamilyContext, r: number, x: number, y: number, z: number, spo
   return g;
 }
 
+/** Builds one wagon from its checked params and colours (a family builder). */
 export const buildWagon: FamilyBuilder = (p, c) => {
   const g = new Group();
   const L = p.length as number;
@@ -104,6 +105,7 @@ export const buildWagon: FamilyBuilder = (p, c) => {
   return g;
 };
 
+/** Builds one balloon from its checked params and colours (a family builder). */
 export const buildBalloon: FamilyBuilder = (p, c) => {
   const g = new Group();
   const r = p.size as number;
@@ -179,6 +181,7 @@ function hull(mat: Material, L: number, W: number, H: number, stern: number): Me
   return new Mesh(boxUV(geo, 0.2), mat);
 }
 
+/** Builds one boat from its checked params and colours (a family builder). */
 export const buildBoat: FamilyBuilder = (p, c) => {
   const g = new Group();
   const L = p.length as number;

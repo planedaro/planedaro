@@ -66,6 +66,7 @@ export function dsin(x: number): number {
   }
 }
 
+/** Cosine that gives the same bits in every JavaScript engine (use it instead of `Math.cos` in recipe code). */
 export function dcos(x: number): number {
   if (!Number.isFinite(x)) return Number.NaN;
   const [n, r] = reduce(x);
@@ -91,6 +92,7 @@ const AT = [
   4.9768779946159324e-2, -3.6531572744216916e-2, 1.6285820115365782e-2,
 ];
 
+/** Arctangent that gives the same bits in every engine. */
 export function datan(x: number): number {
   if (Number.isNaN(x)) return Number.NaN;
   const sign = x < 0 ? -1 : 1;
@@ -118,6 +120,7 @@ export function datan(x: number): number {
   return sign * (ATAN_HI[id]! - (a * (s1 + s2) - ATAN_LO[id]! - a));
 }
 
+/** Two-argument arctangent (angle of the point x, y) that gives the same bits in every engine. */
 export function datan2(y: number, x: number): number {
   if (Number.isNaN(x) || Number.isNaN(y)) return Number.NaN;
   if (x === 0) return y > 0 ? Math.PI / 2 : y < 0 ? -Math.PI / 2 : 0;
@@ -126,12 +129,14 @@ export function datan2(y: number, x: number): number {
   return y >= 0 ? t + Math.PI : t - Math.PI;
 }
 
+/** Arcsine that gives the same bits in every engine; the input is clamped to [-1, 1]. */
 export function dasin(x: number): number {
   const c = Math.max(-1, Math.min(1, x));
   // (1 - c)(1 + c) instead of 1 - c²: near ±1 the subtraction would cancel most digits.
   return datan2(c, Math.sqrt((1 - c) * (1 + c)));
 }
 
+/** Arccosine that gives the same bits in every engine; the input is clamped to [-1, 1]. */
 export function dacos(x: number): number {
   const c = Math.max(-1, Math.min(1, x));
   return datan2(Math.sqrt((1 - c) * (1 + c)), c);

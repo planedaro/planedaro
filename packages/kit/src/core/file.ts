@@ -102,7 +102,9 @@ export function readGlbCode(bytes: Uint8Array): string | null {
   }
 }
 
+/** What `readPlanet()` found the planet in: a share code, a link, JSON, a PNG or a GLB. */
 export type PlanetSource = 'code' | 'link' | 'json' | 'png' | 'glb';
+/** Result of `readPlanet()`: the validated recipe, its warnings and where it came from. */
 export interface ReadPlanetResult extends ValidationResult {
   /** What the input turned out to be. */
   source: PlanetSource;
@@ -177,6 +179,7 @@ export async function readPlanet(
   }
 }
 
+/** Result of `readGalaxy()`: the validated galaxy, its warnings and where it came from. */
 export interface ReadGalaxyResult extends GalaxyValidation {
   source: PlanetSource;
 }

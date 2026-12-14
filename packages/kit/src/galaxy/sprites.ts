@@ -12,6 +12,7 @@ import { instancedBufferAttribute, texture, uniform, uv, vec3, vec4 } from 'thre
 import type { DataTexture } from 'three';
 import { glowTexture } from './glow';
 
+/** Many glowing dots drawn as one sprite: positions, colours and dispose. */
 export interface SpriteCloud {
   object: Sprite;
   /** Positions (xyz per dot): change them and set `needsUpdate` to move dots. */
@@ -24,6 +25,7 @@ export interface SpriteCloud {
   dispose(): void;
 }
 
+/** Options of `spriteCloud()`: dot size, opacity, colour, texture. */
 export interface SpriteCloudOptions {
   size: number;
   opacity?: number;

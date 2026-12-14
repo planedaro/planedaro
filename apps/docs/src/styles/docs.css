@@ -1,0 +1,43 @@
+/* Planedaro colours on top of Starlight's defaults (lilac star of the logo). */
+:root {
+  --sl-color-accent-low: #23264d;
+  --sl-color-accent: #6870d8;
+  --sl-color-accent-high: #c9cdfa;
+}
+:root[data-theme='light'] {
+  --sl-color-accent-low: #dcdffb;
+  --sl-color-accent: #5159c4;
+  --sl-color-accent-high: #262a6b;
+}
+
+/* Live examples: a planet or galaxy needs a box with a height. */
+.live {
+  display: block;
+  margin-block: 1.5rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.75rem;
+  overflow: hidden;
+  background: #10152a;
+}
+.live planedaro-planet {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 26rem;
+}
+.live planedaro-galaxy {
+  display: block;
+  width: 100%;
+  height: 28rem;
+}
+.live-caption {
+  font-size: var(--sl-text-sm);
+  color: var(--sl-color-gray-3);
+  margin-top: -1rem;
+}
+
+/* The workshop takes the full width of a splash page. */
+.workshop-wrap {
+  max-width: 76rem;
+  margin-inline: auto;
+}

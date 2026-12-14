@@ -38,6 +38,7 @@ function texture(
   return t;
 }
 
+/** Options of `makeMaterial()`: texture repeat and wrapping. */
 export interface MaterialOptions {
   /** Repeat the texture (objects); default 1 × 1. */
   repeat?: [number, number];
@@ -74,6 +75,7 @@ export function makeMaterial(maps: PaintedMaps, opts: MaterialOptions = {}): Mes
   return m;
 }
 
+/** Frees a material and every texture it holds (`Material.dispose()` alone leaves the textures). */
 export function disposeMaterial(m: MeshStandardMaterial): void {
   for (const t of new Set([m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.emissiveMap])) t?.dispose();
   m.dispose();

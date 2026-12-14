@@ -111,6 +111,7 @@ function fourLegs(
   }
 }
 
+/** Builds one cat from its checked params and colours (a family builder). */
 export const buildCat: FamilyBuilder = (p, c) => {
   const k = p.size as number;
   const s = skinOf(c);
@@ -150,6 +151,7 @@ export const buildCat: FamilyBuilder = (p, c) => {
   return g;
 };
 
+/** Builds one dog from its checked params and colours (a family builder). */
 export const buildDog: FamilyBuilder = (p, c) => {
   const k = p.size as number;
   const s = skinOf(c);
@@ -193,6 +195,7 @@ export const buildDog: FamilyBuilder = (p, c) => {
   return g;
 };
 
+/** Builds one fox from its checked params and colours (a family builder). */
 export const buildFox: FamilyBuilder = (p, c) => {
   const k = p.size as number;
   const s = skinOf(c);
@@ -236,6 +239,7 @@ export const buildFox: FamilyBuilder = (p, c) => {
   return g;
 };
 
+/** Builds one robot from its checked params and colours (a family builder). */
 export const buildRobot: FamilyBuilder = (p, c) => {
   const k = p.size as number;
   const { metal, trim } = c.mats;
@@ -295,6 +299,7 @@ export const buildRobot: FamilyBuilder = (p, c) => {
   return g;
 };
 
+/** Builds one snail from its checked params and colours (a family builder). */
 export const buildSnail: FamilyBuilder = (p, c) => {
   const k = p.size as number;
   const s = skinOf(c);
@@ -331,6 +336,7 @@ export const buildSnail: FamilyBuilder = (p, c) => {
   return g;
 };
 
+/** Builds one owl from its checked params and colours (a family builder). */
 export const buildOwl: FamilyBuilder = (p, c) => {
   const k = p.size as number;
   const s = skinOf(c);
@@ -373,6 +379,7 @@ export const buildOwl: FamilyBuilder = (p, c) => {
 
 /** Spacing of the birds in a flock and of fish in a school (rest positions). */
 export const FLOCK_SPACING = 0.0085;
+/** How far apart the members of a flock or school sit, in planet units. */
 export const SCHOOL_RADIUS = 0.013;
 
 /** Rest position of member `i` of `count` in a flock (a loose V, leader at the front). */
@@ -383,6 +390,7 @@ export function flockOffset(i: number): [number, number] {
   return [side * row * FLOCK_SPACING * 0.8, -row * FLOCK_SPACING * 0.75];
 }
 
+/** Builds one bird flock from its checked params and colours (a family builder). */
 export const buildBirdFlock: FamilyBuilder = (p, c) => {
   const count = p.count as number;
   const s = skinOf(c);
@@ -416,6 +424,7 @@ export const buildBirdFlock: FamilyBuilder = (p, c) => {
   return g;
 };
 
+/** Builds one fish school from its checked params and colours (a family builder). */
 export const buildFishSchool: FamilyBuilder = (p, c) => {
   const count = p.count as number;
   const s = skinOf(c);
@@ -438,6 +447,7 @@ export const buildFishSchool: FamilyBuilder = (p, c) => {
   return g;
 };
 
+/** Builds one bowl from its checked params and colours (a family builder). */
 export const buildBowl: FamilyBuilder = (p, c) => {
   const k = p.size as number;
   const s = skinOf(c);

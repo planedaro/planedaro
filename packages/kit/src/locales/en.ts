@@ -15,6 +15,7 @@ const MONTHS = [
   'December',
 ] as const;
 
+/** English texts for cards, names and descriptions. */
 export const en: Locale = {
   code: 'en',
   names: {

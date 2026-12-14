@@ -11,16 +11,17 @@ Planedaro is a library and a workshop for building detailed, original planets an
 
 The same recipe always gives the same planet, on every device. Everything runs in the browser, with no server and no accounts.
 
-> Status: early development (milestone K0: repository skeleton and rendering proof). Nothing is published yet.
+> Status: 0.1.0, an internal release. Nothing is published yet and the API may still change.
 
 ## Repository
 
 ```
-packages/kit   @planedaro/kit: the library (MIT, framework-free TypeScript, three.js peer dependency)
-apps/lab       development bench and rendering proofs
-apps/docs      documentation site (later)
-apps/web       the Planedaro workshop site (later)
-brand/         logo and icons
+packages/kit    @planedaro/kit: the library (MIT, framework-free TypeScript, three.js peer dependency)
+apps/workshop   <planedaro-workshop>: the no-code planet maker as one web component
+apps/docs       documentation site (Astro Starlight, English and Turkish) with a live playground
+apps/lab        development bench, rendering proofs and visual tests
+docs/           notes for contributors (families, topics, living planets, styles)
+brand/          logo and icons (not covered by the MIT license)
 ```
 
 ## Getting started
@@ -30,8 +31,10 @@ Requirements: Node 22+, pnpm 10+ (`corepack enable` installs it).
 ```bash
 pnpm install
 pnpm dev          # builds the kit, then opens the lab at http://localhost:5173
-pnpm check        # format, lint, boundaries, build, types, unit tests
-pnpm e2e          # browser tests (WebGL 2 fallback; add PLANEDARO_REAL_GPU=1 on a machine with a GPU)
+pnpm docs         # the documentation site at http://localhost:4321
+pnpm --filter @planedaro/workshop dev   # the workshop at http://localhost:5174
+pnpm check        # format, build, API docs coverage, lint, boundaries, types, unit tests
+pnpm e2e          # browser tests for the lab and the workshop (WebGL 2 fallback; for the lab add PLANEDARO_REAL_GPU=1 on a machine with a GPU)
 ```
 
 ## Tech

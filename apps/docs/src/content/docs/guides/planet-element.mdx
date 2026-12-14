@@ -1,0 +1,67 @@
+---
+title: The planet element
+description: <planedaro-planet> puts one planet on any page, with no three.js code.
+---
+
+import LivePlanet from '../../../components/LivePlanet.astro';
+
+```html
+<script type="module">
+  import '@planedaro/kit/element'; // registers <planedaro-planet> and <planedaro-galaxy>
+</script>
+
+<planedaro-planet code="p2.…" spin living></planedaro-planet>
+```
+
+<LivePlanet spin living caption="spin and living: the planet turns once a minute and its dwellers walk." />
+
+Importing the entry registers both elements unless the names are already taken. To use other
+names, call `definePlanetElement('my-planet')` (and `defineGalaxyElement('my-galaxy')`).
+Without a bundler, load the single file `dist/planedaro-element.js` instead.
+
+The element picks its language from `lang` (else the page's `lang`, else English), respects
+`prefers-reduced-motion` (nothing moves until the visitor asks), can be reached with the
+keyboard, and reports trouble with a `failed` event (not `error`, which the DOM keeps for
+`ErrorEvent`).
+
+## Attributes
+
+| Attribute | What it does                                                                        |
+| --------- | ----------------------------------------------------------------------------------- |
+| `code`    | share code or link (wins over `src`)                                                |
+| `src`     | URL of a `.planet.json`, a planet PNG or a GLB made by the kit                      |
+| `spin`    | turns slowly (one turn a minute)                                                    |
+| `living`  | plays the planet's clock: dwellers walk, lamps flicker                              |
+| `lang`    | `tr` or `en`: label, status text and card language                                  |
+| `mood`    | overrides the recipe's mood (`night` is short for `night-lamp`)                     |
+| `detail`  | `low`, `medium` or `high` texture detail; by default chosen from the element's size |
+
+## Events, methods and properties
+
+| Kind       | Name                                                                                              |
+| ---------- | ------------------------------------------------------------------------------------------------- |
+| Events     | `ready` \{name, triangles, warnings\}, `poke` \{length\}, `secret` \{kind\}, `failed` \{message\} |
+| Methods    | `show(recipe)`, `poke()`, `toPng(opts)`, `toGlb()`, `cardSvg(opts)`, `cardPng(opts)`              |
+| Properties | `recipe` (the validated recipe), `built` (the three.js planet, once ready)                        |
+
+All events bubble and cross shadow roots (`composed`), so a page can listen on any ancestor.
+
+```js
+const el = document.querySelector('planedaro-planet');
+el.addEventListener('ready', (e) => console.log(`${e.detail.name}: ${e.detail.triangles} triangles`));
+const png = await el.toPng({ size: 1024, transparent: true }); // Uint8Array
+```
+
+## Many planets on one page
+
+Every planet element draws with the page's one shared renderer and one shared frame loop:
+forty planets use one GPU context, at most six move at the same time, a planet is built only
+when it first comes near the screen, at most two build at once, and a planet that leaves the
+page frees what it holds. `configurePlanetElements({ forceWebGL: true })` makes every element
+use WebGL 2.
+
+## Content Security Policy
+
+Materials are painted in a Web Worker that the kit creates from a `blob:` URL. If your page's
+CSP has no `worker-src blob:` (or `script-src blob:`), painting falls back to the main thread:
+the planet still appears, a little more slowly. The element loads nothing from other origins.

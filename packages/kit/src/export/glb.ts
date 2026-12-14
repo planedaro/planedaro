@@ -36,6 +36,7 @@ import {
 import { GLB_EXTRAS_KEY } from '../core/file';
 import { encodePng, shrink } from './png-encode';
 
+/** Options of `toGlb()`: the share code to store, a name, texture size limits. */
 export interface GlbOptions {
   /** Share code stored in `asset.extras.planedaro`, so `readPlanet()` can open the file again. */
   code?: string;
@@ -47,6 +48,7 @@ export interface GlbOptions {
   maxTexture?: number;
 }
 
+/** What `toGlb()` wrote: bytes, triangles, meshes, materials and textures. */
 export interface GlbStats {
   bytes: number;
   triangles: number;
@@ -422,7 +424,7 @@ const asBytes = (a: Float32Array | Uint32Array | Uint16Array) =>
 
 /**
  * Writes `root` (for example `built.object` of a planet) as a GLB file. Synchronous; a full
- * planet with 1024 px textures takes about a second on a laptop (see docs/export.md).
+ * planet with 1024 px textures takes about a second on a laptop (see the export guide in apps/docs).
  */
 export function toGlb(root: Object3D, opts: GlbOptions = {}): { bytes: Uint8Array; stats: GlbStats } {
   root.updateMatrixWorld(true);

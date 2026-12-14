@@ -31,6 +31,7 @@ export interface StageRenderer {
   shadowMap: { enabled: boolean };
 }
 
+/** The standard stage for a planet: scene, camera, lights and mood. */
 export interface Stage {
   scene: Scene;
   camera: PerspectiveCamera;
@@ -53,7 +54,7 @@ export interface Stage {
   dispose(): void;
 }
 
-/** The standard view (same numbers as the lab's golden pictures since K6a). */
+/** The standard view (same numbers as the lab's golden pictures). */
 export const STAGE_CAMERA = { fov: 32, position: [0.4, 1.55, 4.2] as const, target: [0, 0.22, 0] as const };
 
 /** Tone mapping and shadows as the stage was tuned for. */
@@ -63,11 +64,13 @@ export function setupRenderer(renderer: StageRenderer): void {
   renderer.shadowMap.enabled = true;
 }
 
+/** Options of `createStage()`. */
 export interface StageOptions {
   /** Shadow map size of the key light (default 2048; 1024 is plenty for small views). */
   shadowSize?: number;
 }
 
+/** A stage with the kit's standard camera, key light, fill and studio environment. */
 export function createStage(opts: StageOptions = {}): Stage {
   const scene = new Scene();
   scene.background = new Color('#0c1020');

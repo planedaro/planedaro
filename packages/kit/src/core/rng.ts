@@ -30,6 +30,7 @@ export function subSeed(seed: number, label: string): number {
   return mix32((seed >>> 0) ^ hash32(label));
 }
 
+/** A seeded random number generator (`makeRng`). Same seed, same numbers, in every engine. */
 export interface Rng {
   /** Float in [0, 1). */
   next(): number;

@@ -11,11 +11,13 @@ import type { ShapeFn, Surface } from './surface';
 
 const sq = (x: number) => x * x;
 
+/** What a painter gets besides the surface and tones: wear and the seed. */
 export interface PaintOptions {
   /** Wear, grime and patina, 0..1. */
   wear: number;
 }
 
+/** Optional answer of a painter: normal strength, roughness and metalness overrides. */
 export interface PainterResult {
   /** Normal-map strength (default 2). */
   normal?: number;
@@ -23,6 +25,7 @@ export interface PainterResult {
   bevel?: number;
 }
 
+/** A material painter: draws onto a `Surface` using the material's tones. */
 export type Painter = (s: Surface, t: Tones, o: PaintOptions) => PainterResult | void;
 
 /** Starting roughness and metalness per material, before painting. */
@@ -34,14 +37,17 @@ export interface PainterSpec {
 
 const painters = new Map<string, PainterSpec>();
 
+/** Adds a material painter under an id (or replaces one). */
 export function registerPainter(id: string, spec: PainterSpec): void {
   painters.set(id, spec);
 }
 
+/** The painter registered under an id, or undefined. */
 export function getPainter(id: string): PainterSpec | undefined {
   return painters.get(id);
 }
 
+/** Ids of every registered painter. */
 export function painterIds(): string[] {
   return [...painters.keys()];
 }

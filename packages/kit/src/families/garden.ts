@@ -10,6 +10,7 @@ import { boxUV } from '../shapes/index';
 import { cyl, spun, type FamilyBuilder, type FamilyContext } from './parts';
 import { lump, styledCrown } from './tree';
 
+/** Builds one bush from its checked params and colours (a family builder). */
 export const buildBush: FamilyBuilder = (p, c) => {
   const g = new Group();
   const s = p.size as number;
@@ -91,6 +92,7 @@ function bloom(c: FamilyContext, kind: string, x: number, z: number, h: number, 
   return g;
 }
 
+/** Builds one flower from its checked params and colours (a family builder). */
 export const buildFlower: FamilyBuilder = (p, c) => {
   const g = new Group();
   const k = p.size as number;
@@ -105,6 +107,7 @@ export const buildFlower: FamilyBuilder = (p, c) => {
   return g;
 };
 
+/** Builds one rock from its checked params and colours (a family builder). */
 export const buildRock: FamilyBuilder = (p, c) => {
   const g = new Group();
   const s = p.size as number;

@@ -5,6 +5,7 @@
 import { BufferAttribute, type BufferGeometry } from 'three';
 import { makeNoise3 } from '../core/noise';
 
+/** Options of `weather()`: how worn, and the seed. */
 export interface WeatherOptions {
   /** 0..1 */
   amount: number;
@@ -13,6 +14,7 @@ export interface WeatherOptions {
   patch?: number;
 }
 
+/** Wears a geometry: pushes its vertices slightly with seeded noise so edges look used, not machine-cut. */
 export function weather(g: BufferGeometry, o: WeatherOptions): BufferGeometry {
   const p = g.getAttribute('position') as BufferAttribute;
   g.computeBoundingBox();

@@ -30,3 +30,10 @@ If you change `@planedaro/kit` in a way users will notice, run `pnpm changeset` 
 - Write custom materials in TSL, because `ShaderMaterial` and `onBeforeCompile` do not work with `WebGPURenderer`. Anything that must survive GLB export goes into painted textures.
 - When you fix a bug, add a test that would have caught it.
 - When a change affects how things look, update the visual tests on purpose and say so in the pull request.
+
+## Documentation
+
+- Every public name of `@planedaro/kit` has a JSDoc comment. `pnpm check:docs` fails otherwise, and so does the docs build.
+- The API reference is generated from the kit's declaration files (`scripts/api-docs.mjs`); never edit `apps/docs/src/content/docs/reference/`.
+- Guides live in `apps/docs/src/content/docs/` (English) with a Turkish translation under `tr/`. Change both in the same pull request.
+- Code examples in the guides must compile against the current API.

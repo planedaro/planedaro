@@ -23,6 +23,7 @@ import { ID_PATTERN, isKnown, type IdListName } from './registry';
 import { migrate } from './migrate';
 import { cellAt } from './cells';
 
+/** Result of `validatePlanet()`: a safe recipe and notes about what was changed. */
 export interface ValidationResult {
   recipe: PlanetRecipe;
   /** Human-readable notes about what was changed. Empty for a clean recipe. */

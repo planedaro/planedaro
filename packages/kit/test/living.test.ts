@@ -181,12 +181,18 @@ describe('K7 routes', () => {
               seed: 1,
             });
             for (const leg of route.legs) if (leg.kind === 'move') moving++;
+            // One expect per walker for its closest pass to any obstacle: the same check as one
+            // expect per point, without two million expect calls (they made the test slow).
+            let worst = { gap: Infinity, at: -1 };
             for (let i = 0; i <= 400; i++) {
               const st = routeAt(route, (i / 400) * route.period);
-              for (const o of obstacles)
-                expect(angle(st.at, o.v), `${d} ${topic} ${seed} at ${i}`).toBeGreaterThanOrEqual(o.r - 1e-9);
+              for (const o of obstacles) {
+                const gap = angle(st.at, o.v) - o.r;
+                if (gap < worst.gap) worst = { gap, at: i };
+              }
               checked++;
             }
+            expect(worst.gap, `${d} ${topic} ${seed} at ${worst.at}`).toBeGreaterThanOrEqual(-1e-9);
             const a = routeAt(route, 0).at;
             const b = routeAt(route, route.period - 1e-6).at;
             expect(angle(a, b)).toBeLessThan(1e-6);

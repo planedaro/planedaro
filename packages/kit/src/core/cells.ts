@@ -21,6 +21,7 @@ import { toVec } from './sphere';
 
 /** Face divisions. Cells = 10 · FREQ² + 2. */
 export const CELL_FREQ = 12;
+/** Number of surface cells on every planet (10 · CELL_FREQ² + 2). */
 export const CELL_COUNT = 10 * CELL_FREQ * CELL_FREQ + 2;
 /** Weight warp that evens out cell areas (see the file comment). */
 const WARP = 3.2;

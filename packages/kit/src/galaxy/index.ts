@@ -1,5 +1,5 @@
 /**
- * @planedaro/kit/galaxy — the galaxy view (K9): centre, dust, stars and planets on orbits with
+ * @planedaro/kit/galaxy — the galaxy view: centre, dust, stars and planets on orbits with
  * four levels of detail. Recipes, codes and orbit maths are in `@planedaro/kit/core`
  * (`mixGalaxy`, `encodeGalaxy`, `orbitPosition`, …) so a server can read a galaxy without three.js.
  */

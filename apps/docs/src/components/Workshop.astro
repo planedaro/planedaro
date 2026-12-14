@@ -1,0 +1,15 @@
+---
+/** The workshop element, full width. */
+interface Props {
+  lang?: 'en' | 'tr';
+}
+const { lang = 'en' } = Astro.props;
+---
+
+<div class="workshop-wrap not-content">
+  <planedaro-workshop lang={lang}></planedaro-workshop>
+</div>
+
+<script>
+  import '@planedaro/workshop';
+</script>

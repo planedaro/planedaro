@@ -41,6 +41,7 @@ export function lump(c: FamilyContext, size: number, detail: number, amount = 0.
   return new Mesh(boxUV(g, 0.15), c.mats.foliage);
 }
 
+/** Builds one tree from its checked params and colours (a family builder). */
 export const buildTree: FamilyBuilder = (p, c) => {
   const g = new Group();
   const h = p.height as number;

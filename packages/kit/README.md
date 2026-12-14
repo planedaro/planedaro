@@ -2,7 +2,9 @@
 
 Seeded, framework-free planet and galaxy builder for [three.js](https://threejs.org).
 
-> Status: early development (milestone K3: first style and the mixer). Nothing is published yet and the API will change.
+> Status: 0.1.0, an internal release. Nothing is published yet and the API may still change.
+>
+> Full documentation, guides and the generated API reference: `apps/docs` in this repository (`pnpm docs`).
 
 The same recipe always gives the same planet, on every device. Planets are built from a small JSON recipe: a mixer of cards (topic, style, dweller, ...), objects placed on the surface, and your own drawings turned into 3D objects. The library adds the craft layer (bevels, painted materials, wear, lights) so every planet looks detailed.
 
@@ -10,16 +12,23 @@ The same recipe always gives the same planet, on every device. Planets are built
 
 | Import                        | What                                                                                                        | Needs three.js            |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------- |
-| `@planedaro/kit/core`         | Recipes, validation, share codes, seeded RNG, derived facts                                                 | no                        |
+| `@planedaro/kit/core`         | Recipes, validation, share codes, seeded RNG, derived facts, galaxy recipes, `readPlanet`/`readGalaxy`      | no                        |
 | `@planedaro/kit/locales`      | Turkish and English texts (`tr`, `en`)                                                                      | no                        |
+| `@planedaro/kit/mixer`        | Cards → recipe: styles, object families, topics, placement, triangle budget, the sample planet              | no                        |
+| `@planedaro/kit/edit`         | Touch and edit: one operation at a time on a recipe, with undo and redo                                     | no                        |
+| `@planedaro/kit/card`         | Birth card and galaxy card as SVG text                                                                      | no                        |
+| `@planedaro/kit/card-font`    | The card font (Texturina), for PNG cards                                                                    | no                        |
 | `@planedaro/kit/materials`    | Material painters (worn copper, cut stone, paper collage, knit, …) and `makeMaterial`                       | painting no, material yes |
+| `@planedaro/kit/paint-worker` | Worker entry for painting off the main thread                                                               | no                        |
 | `@planedaro/kit/shapes`       | Bevelled primitives, extrude, lathe, inflate, tube, paper cut-out, carve (manifold-3d)                      | yes                       |
 | `@planedaro/kit/craft`        | Surface placement, rivet and window rows, warm lights and night glow, weathering, baker, studio environment | yes                       |
-| `@planedaro/kit/mixer`        | Cards → recipe: styles, object families, topics, placement, triangle budget, the sample planet              | no                        |
-| `@planedaro/kit/planet`       | `buildPlanet(recipe)`: hull, objects, rivets, lights, steam, moods; `dispose()` frees everything            | yes                       |
-| `@planedaro/kit/paint-worker` | Worker entry for painting off the main thread                                                               | no                        |
+| `@planedaro/kit/planet`       | `buildPlanet(recipe)`: hull, objects, rings, moons, lights, steam, moods, dwellers; `dispose()`             | yes                       |
+| `@planedaro/kit/export`       | GLB model (byte-identical everywhere) and PNG encoder; also runs in Node                                    | core only                 |
+| `@planedaro/kit/view`         | Standard stage, the page's shared renderer and frame loop, planet PNG, PNG cards                            | yes                       |
+| `@planedaro/kit/galaxy`       | Galaxy view with four levels of detail                                                                      | yes                       |
+| `@planedaro/kit/element`      | `<planedaro-planet>` and `<planedaro-galaxy>` web components                                                | yes                       |
 
-More entry points (`sketch`, `galaxy`, `card`, `export`, `element`, ...) arrive with later milestones.
+A single-file build of the elements for a plain `<script type="module">` tag is in `dist/planedaro-element.js`.
 
 ## Core in short
 

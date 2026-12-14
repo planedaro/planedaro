@@ -1,5 +1,5 @@
 /**
- * Level of detail for galaxy planets (K9; plan: "galaxy 4-level LOD"). Pure numbers, no three.js,
+ * Level of detail for galaxy planets (four levels). Pure numbers, no three.js,
  * so the rules are tested in Node.
  *
  *   far    a dot: one instance of a shared InstancedMesh (all far planets = one draw call)
@@ -16,10 +16,12 @@
 
 export type Lod = 'far' | 'mid' | 'near' | 'focus';
 
+/** Detail levels from least to most: far, mid, near, focus. */
 export const LOD_ORDER: readonly Lod[] = ['far', 'mid', 'near', 'focus'];
 
 /** Screen diameters (CSS px) where a planet goes up a level; it comes down at `× LOD_HYSTERESIS`. */
 export const LOD_UP = { mid: 12, near: 72 } as const;
+/** A planet goes down a level only below this share of the size that took it up, so it does not flicker between levels. */
 export const LOD_HYSTERESIS = 0.75;
 /**
  * Full planets at once (near + focus). A planet up close may use up to 120 draw calls (plan,
@@ -52,6 +54,7 @@ export function lodForSize(px: number, current: Lod = 'far'): Lod {
   return 'far';
 }
 
+/** What `assignLods()` needs per planet: its size on screen and whether it is the focus. */
 export interface LodInput {
   /** Screen diameter (CSS px); 0 or less when behind the camera or off screen. */
   px: number;

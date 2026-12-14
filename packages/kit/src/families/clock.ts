@@ -79,6 +79,7 @@ function gear(mat: Material, teeth: number, ro: number, speed: number): Group {
   return moving(g, { axis: 'z', speed }) as Group;
 }
 
+/** Builds one clock from its checked params and colours (a family builder). */
 export const buildClock: FamilyBuilder = (p, c) => {
   const g = new Group();
   const s = p.size as number;

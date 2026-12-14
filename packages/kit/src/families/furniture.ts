@@ -13,6 +13,7 @@ import { CHAIR_SEAT, DESK_HEIGHT, SHELF_BOARD, SHELF_DEPTH, SHELF_LEVEL } from '
 
 const LEG = 0.0034;
 
+/** Builds one desk from its checked params and colours (a family builder). */
 export const buildDesk: FamilyBuilder = (p, c) => {
   const g = new Group();
   const w = p.width as number;
@@ -55,6 +56,7 @@ export const buildDesk: FamilyBuilder = (p, c) => {
   return g;
 };
 
+/** Builds one chair from its checked params and colours (a family builder). */
 export const buildChair: FamilyBuilder = (p, c) => {
   const g = new Group();
   const k = p.size as number;
@@ -118,6 +120,7 @@ export const buildChair: FamilyBuilder = (p, c) => {
   return g;
 };
 
+/** Builds one shelf from its checked params and colours (a family builder). */
 export const buildShelf: FamilyBuilder = (p, c) => {
   const g = new Group();
   const w = p.width as number;
@@ -150,6 +153,7 @@ export const buildShelf: FamilyBuilder = (p, c) => {
   return g;
 };
 
+/** Builds one lamp from its checked params and colours (a family builder). */
 export const buildLamp: FamilyBuilder = (p, c) => {
   const g = new Group();
   const k = p.size as number;
@@ -265,6 +269,7 @@ export const buildLamp: FamilyBuilder = (p, c) => {
 
 const COVERS = ['wall', 'roof', 'trim', 'wood', 'metal'] as const;
 
+/** Builds one book from its checked params and colours (a family builder). */
 export const buildBook: FamilyBuilder = (p, c) => {
   const g = new Group();
   const k = p.size as number;
@@ -293,6 +298,7 @@ function handle(c: FamilyContext, mat: Material, r: number, x: number, y: number
   return m;
 }
 
+/** Builds one mug from its checked params and colours (a family builder). */
 export const buildMug: FamilyBuilder = (p, c) => {
   const g = new Group();
   const r = p.size as number;
@@ -348,6 +354,7 @@ export const buildMug: FamilyBuilder = (p, c) => {
   return g;
 };
 
+/** Builds one teapot from its checked params and colours (a family builder). */
 export const buildTeapot: FamilyBuilder = (p, c) => {
   const g = new Group();
   const r = p.size as number;

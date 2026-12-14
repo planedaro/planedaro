@@ -18,6 +18,7 @@ const MONTHS = [
 /** Lower-cases Turkish text correctly (I → ı, İ → i). */
 const lower = (s: string) => s.toLocaleLowerCase('tr-TR');
 
+/** Turkish texts for cards, names and descriptions. */
 export const tr: Locale = {
   code: 'tr',
   names: {

@@ -31,9 +31,12 @@ export interface Obstacle {
   id: string;
 }
 
+/** What a creature does while it rests. */
 export type RestGait = 'sit' | 'sleep' | 'look' | 'idle' | 'perch';
+/** How a creature moves: walk or fly. */
 export type MoveGait = 'walk' | 'fly';
 
+/** One part of a creature's route: a move along a path or a rest. */
 export type RouteLeg =
   | {
       kind: 'move';
@@ -47,12 +50,14 @@ export type RouteLeg =
     }
   | { kind: 'rest'; gait: RestGait; at: Vec3; look: Vec3; seconds: number; height: number };
 
+/** A creature's whole looping route. */
 export interface Route {
   legs: RouteLeg[];
   /** Seconds of one whole loop; the route repeats seamlessly. */
   period: number;
 }
 
+/** Where a creature is on its route at a moment, and what it is doing. */
 export interface RouteState {
   /** Where the creature stands (unit vector). */
   at: Vec3;
@@ -78,6 +83,7 @@ export const WALK_SPEED: Record<string, number> = {
 };
 /** How far from home a walker wanders (radians). */
 export const ROAM: Record<string, number> = { cat: 0.3, dog: 0.34, fox: 0.36, robot: 0.24, snail: 0.06 };
+/** Flying speed of birds and owls, in planet radii per second. */
 export const FLY_SPEED = 0.09;
 
 const R = HULL_RADIUS;
@@ -192,6 +198,7 @@ function moveLeg(gait: MoveGait, path: Vec3[], speed: number, from: number, to: 
   return { kind: 'move', gait, path, lengths, total, seconds: Math.max(0.5, total / speed), from, to };
 }
 
+/** Input of the route planner: family, home, roaming radius, seed and obstacles. */
 export interface WalkInput {
   family: string;
   home: Vec3;

@@ -8,6 +8,7 @@ import { fbm, makeNoise3 } from '../core/noise';
 import { boxUV } from '../shapes/index';
 import { radialOf, spun, type FamilyBuilder } from './parts';
 
+/** Builds one pot from its checked params and colours (a family builder). */
 export const buildPot: FamilyBuilder = (p, c) => {
   const g = new Group();
   const r = p.size as number;

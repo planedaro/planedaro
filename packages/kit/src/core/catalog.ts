@@ -35,6 +35,7 @@ export const TRAITS = [
   'festive',
   'wild',
 ] as const;
+/** One of the temperament traits in `TRAITS`. */
 export type Trait = (typeof TRAITS)[number];
 
 /** Mixer card: what the planet is about. */
@@ -113,6 +114,7 @@ export const SECRETS = [
   'whale-cloud',
 ] as const;
 
+/** Planet sizes: dwarf, mid and giant. */
 export const SIZES = ['dwarf', 'mid', 'giant'] as const;
 
 /** Materials painted by the material painters: hulls first, then object surfaces. */
@@ -237,8 +239,11 @@ export const MOTIONS = [
  */
 export const ORBIT_MOTION = { radius: 0.012, seconds: 7 } as const;
 
+/** Looks a planet ring can have. */
 export const RING_STYLES = ['flat', 'lined', 'grainy', 'dust'] as const;
+/** Kinds of moon: rock, ice, lava and crystal. */
 export const MOON_KINDS = ['rock', 'ice', 'lava', 'crystal'] as const;
+/** Mirror symmetry of a sketch: none, across x or across y. */
 export const SYMMETRY = ['none', 'x', 'y'] as const;
 
 /**

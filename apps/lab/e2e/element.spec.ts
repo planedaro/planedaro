@@ -6,6 +6,25 @@ import { expect, test } from '@playwright/test';
 test('planet element: 40 planets, one GPU context, events, clean up', async ({ page }, info) => {
   const q = (info.project.metadata as { query?: string }).query ?? '';
   test.skip(q === '' && !process.env.PLANEDARO_REAL_GPU, 'WebGPU project needs a real GPU');
+  // Diagnostics only (CI #53, #54): page errors and the page's long tasks, printed if the last
+  // check fails, so a failure on the CI machine says what the page was busy with.
+  const pageErrors: string[] = [];
+  page.on('pageerror', (e) => pageErrors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') pageErrors.push(m.text());
+  });
+  await page.addInitScript(() => {
+    const d = window as unknown as { longTasks: number[][] };
+    d.longTasks = [];
+    try {
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries())
+          d.longTasks.push([Math.round(e.startTime), Math.round(e.duration)]);
+      }).observe({ type: 'longtask', buffered: true });
+    } catch {
+      // No long task timing in this browser: the diagnostics just stay empty.
+    }
+  });
   await page.addInitScript(() => {
     const w = window as unknown as { gpuContexts: string[] };
     w.gpuContexts = [];
@@ -92,7 +111,88 @@ test('planet element: 40 planets, one GPU context, events, clean up', async ({ p
   expect(failed).toMatch(/no planet/);
 
   // Removing every element releases the shared renderer and stops the loop.
-  await page.evaluate(() => document.querySelectorAll('planedaro-planet').forEach((el) => el.remove()));
-  await expect.poll(() => page.evaluate(() => window.elementStats().rendererUsers)).toBe(0);
-  await expect.poll(() => page.evaluate(() => window.elementStats().loop.views)).toBe(0);
+  // Diagnostics only: a CPU profile of the seconds after the removal (Chromium), printed on failure.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Profiler.enable');
+  await cdp.send('Profiler.setSamplingInterval', { interval: 1000 });
+  await cdp.send('Profiler.start');
+  const removeStart = Date.now();
+  const removedAt = await page.evaluate(() => {
+    document.querySelectorAll('planedaro-planet').forEach((el) => el.remove());
+    return performance.now();
+  });
+  const removeMs = Date.now() - removeStart;
+  try {
+    await expect.poll(() => page.evaluate(() => window.elementStats().rendererUsers)).toBe(0);
+    await expect.poll(() => page.evaluate(() => window.elementStats().loop.views)).toBe(0);
+    await cdp.send('Profiler.stop').catch(() => undefined);
+  } catch (err) {
+    const top = await Promise.race([
+      cdp.send('Profiler.stop').then(({ profile }) => topFunctions(profile)),
+      new Promise((ok) => setTimeout(() => ok('no profile within 15 s'), 15_000)),
+    ]).catch((e: unknown) => String(e));
+    console.log('element profile (ms, function url:line:col):', JSON.stringify(top));
+    // Diagnostics only: what the page did around the removal, then the same failure.
+    const late = await Promise.race([
+      page.evaluate(
+        (at) => ({
+          sinceRemovalMs: Math.round(performance.now() - at),
+          stats: window.elementStats(),
+          longTasks: (window as unknown as { longTasks: number[][] }).longTasks
+            .filter(([start, length]) => start! + length! > at - 10_000)
+            .map(([start, length]) => [Math.round(start! - at), length]),
+        }),
+        removedAt,
+      ),
+      new Promise((ok) => setTimeout(() => ok('the page did not answer within 15 s'), 15_000)),
+    ]);
+    console.log(
+      'element diagnostics:',
+      JSON.stringify({ removeMs, late, pageErrors: pageErrors.slice(-10) }),
+    );
+    throw err;
+  }
 });
+
+/** Diagnostics only: the functions that took the most time in a CPU profile (self and total). */
+function topFunctions(profile: {
+  nodes: {
+    id: number;
+    callFrame: { functionName: string; url: string; lineNumber: number; columnNumber: number };
+    children?: number[];
+  }[];
+  samples?: number[];
+  timeDeltas?: number[];
+}) {
+  const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+  const parent = new Map<number, number>();
+  for (const n of profile.nodes) for (const c of n.children ?? []) parent.set(c, n.id);
+  const name = (id: number) => {
+    const f = byId.get(id)!.callFrame;
+    return `${f.functionName || '(anonymous)'} ${f.url.split('/').pop()}:${f.lineNumber}:${f.columnNumber}`;
+  };
+  const self = new Map<string, number>();
+  const total = new Map<string, number>();
+  const samples = profile.samples ?? [];
+  const deltas = profile.timeDeltas ?? [];
+  samples.forEach((id, i) => {
+    const ms = (deltas[i] ?? 0) / 1000;
+    self.set(name(id), (self.get(name(id)) ?? 0) + ms);
+    const seen = new Set<string>();
+    for (let at: number | undefined = id; at !== undefined; at = parent.get(at)) {
+      const k = name(at);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      total.set(k, (total.get(k) ?? 0) + ms);
+    }
+  });
+  return { self: best(self, 12), total: best(total, 25) };
+}
+
+/** The `n` largest entries of a time map, as "ms name" lines. */
+function best(m: Map<string, number>, n: number): string[] {
+  return [...m]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, n)
+    .map(([k, v]) => `${Math.round(v)} ${k}`);
+}

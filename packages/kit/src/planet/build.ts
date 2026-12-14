@@ -106,6 +106,7 @@ export function hullRequest(recipe: PlanetRecipe, width: number): MaterialReques
   };
 }
 
+/** Options of `buildPlanet()`: where materials come from, hull detail and night. */
 export interface BuildOptions {
   materials: MaterialSource;
   /** Hull sphere segments around, 16..128 (default 128; the triangle budget assumes 128 at most). */
@@ -120,8 +121,15 @@ export interface BuildOptions {
   secretFound?: boolean;
   /** K7: called once, when the secret opens (tap on its keeper). */
   onSecret?: (kind: string) => void;
+  /**
+   * Stops the build: after each painting step the build checks it and, once aborted, frees
+   * what it made so far and rejects with the signal's reason. A page that removes a planet
+   * while it builds then does no more work for it.
+   */
+  signal?: AbortSignal;
 }
 
+/** What `buildPlanet()` built: nodes built and skipped, triangles, draw calls, time. */
 export interface BuildStats {
   /** Nodes built (slot children included) and nodes skipped (unknown family, a slot child that does not fit its slot, a pipe whose ends are missing or too far apart). */
   built: number;
@@ -141,6 +149,7 @@ export interface BuildStats {
   ms: number;
 }
 
+/** A see-through copy of an object for previews while editing. */
 export interface Ghost {
   object: Object3D;
   /** Stands the ghost at a surface position (recipe coordinates), turned and scaled. */
@@ -148,6 +157,7 @@ export interface Ghost {
   dispose(): void;
 }
 
+/** A built planet: the three.js object, per-frame update, poke, picking helpers and dispose. */
 export interface BuiltPlanet {
   /** Add this to your scene. Turn `object.rotation.y` to spin the planet. */
   object: Group;
@@ -300,6 +310,7 @@ function skinKey(n: PlanetNode): string | null {
   return skinColors(n.family, coat) ? `${n.family}|${coat}` : null;
 }
 
+/** Builds a planet from a recipe (validated first). Objects that would go over the triangle budget are left out, so a hostile recipe cannot build a planet too heavy to draw. */
 export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Promise<BuiltPlanet> {
   const t0 = now();
   const { recipe, warnings } = validatePlanet(input);
@@ -331,8 +342,19 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       },
     })),
   ];
+  // Aborted while painting: free everything made so far and stop.
+  const stopIfAborted = () => {
+    if (!opts.signal?.aborted) return;
+    for (const m of painted) {
+      if (m instanceof MeshStandardMaterial) disposeMaterial(m);
+      else m.dispose();
+    }
+    for (const m of own) m.dispose();
+    throw opts.signal.reason ?? new Error('planedaro: build aborted');
+  };
   const made = await Promise.all(requests.map((r) => opts.materials(r)));
   made.forEach((m) => painted.add(m));
+  stopIfAborted();
   const [hullMat, ...roleMats] = made as [Material, ...Material[]];
   const mats = Object.fromEntries(MATERIAL_ROLES.map((r, i) => [r, roleMats[i]!])) as Record<
     MaterialRole,
@@ -377,6 +399,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       looks.set(k, madeLooks[i]!);
       painted.add(madeLooks[i]!);
     });
+    stopIfAborted();
   }
 
   // --- creature skins (K7): one painted coat per creature kind and coat colour
@@ -417,6 +440,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       own.add(accent);
       skins.set(k, { fur: furs[i]!, belly, accent });
     });
+    stopIfAborted();
   }
   const clearGlass = recipe.nodes.some((n) => n.family === 'bowl') ? clearGlassMaterial() : undefined;
   if (clearGlass) own.add(clearGlass);

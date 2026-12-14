@@ -23,8 +23,10 @@ export const MATERIAL_ROLES = [
   'foliage',
   'stone',
 ] as const;
+/** A material role in a style (hull, wall, roof, metal, wood, glass, …). */
 export type MaterialRole = (typeof MATERIAL_ROLES)[number];
 
+/** How a style paints one role: painter id, colours and wear. */
 export interface RoleSpec {
   /** Painter id (see BODY_MATERIALS / registerPainter). */
   material: string;
@@ -77,6 +79,7 @@ export interface HullForm {
   shading: 'smooth' | 'flat';
 }
 
+/** A style: materials per role, shape language and craft rules. */
 export interface StyleSpec {
   id: string;
   roles: Record<MaterialRole, RoleSpec>;
@@ -120,6 +123,7 @@ const CLASSIC_FORM: FormSpec = {
 };
 const ROUND_HULL: HullForm = { segments: 128, shading: 'smooth' };
 
+/** The "steam-copper" style: riveted copper, brass and warm windows. */
 export const STEAM_COPPER: StyleSpec = {
   id: 'steam-copper',
   roles: {

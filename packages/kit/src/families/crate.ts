@@ -5,6 +5,7 @@
 import { Group, Vector3 } from 'three';
 import { box, mark, type FamilyBuilder } from './parts';
 
+/** Builds one crate from its checked params and colours (a family builder). */
 export const buildCrate: FamilyBuilder = (p, c) => {
   const g = new Group();
   const s = p.size as number;

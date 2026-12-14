@@ -21,6 +21,7 @@ import {
   TOPICS,
 } from './catalog';
 
+/** Names of the id lists that `register()` can extend. */
 export type IdListName =
   | 'topics'
   | 'styles'
@@ -73,6 +74,7 @@ export function isKnown(list: IdListName, id: unknown): id is string {
   return typeof id === 'string' && (lists.get(list)?.includes(id) ?? false);
 }
 
+/** What `register()` takes: extra ids per list, e.g. `{ families: ['my-boat'] }`. */
 export interface Registration {
   [list: string]: readonly string[] | undefined;
 }

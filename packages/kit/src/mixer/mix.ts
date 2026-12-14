@@ -72,6 +72,7 @@ export const TRIANGLE_BUDGET = 150_000;
 /** What the hull itself costs (a 128 × 64 sphere), reserved before any object. */
 export const HULL_COST = 128 * 64 * 2;
 
+/** Input of `mixPlanet()`: seed, cards, palette, name, maker, nodes to keep, rings and moons. */
 export interface MixInput {
   seed: number;
   mix: MixCards;
@@ -86,13 +87,14 @@ export interface MixInput {
   keep?: readonly PlanetNode[];
   /**
    * K9: how many rings (0..3) and moons (0..4) to give the planet. Left out = none, so every
-   * planet mixed before K9 comes out exactly the same. Their look, size and orbits come from the
+   * planet mixed without rings and moons comes out exactly the same. Their look, size and orbits come from the
    * seed; their triangles are reserved before any object is placed.
    */
   rings?: number;
   moons?: number;
 }
 
+/** Result of `mixPlanet()`: the recipe and notes about fallbacks and left-out objects. */
 export interface MixResult {
   recipe: PlanetRecipe;
   /** Notes about fallbacks (a card value that is not built yet) and skipped objects. */
@@ -142,6 +144,7 @@ const BACK: Vec3 = toVec(0.5, 0.45);
 /** Clear ground left between two objects' footprints, in planet units. */
 export const GAP = 0.006;
 
+/** Cards → a valid recipe. Same input, same recipe, in every browser; it never goes over the triangle budget. */
 export function mixPlanet(input: MixInput): MixResult {
   const notes: string[] = [];
   const seed = input.seed >>> 0;
@@ -643,6 +646,7 @@ function kepler(d: number): number {
 
 /** Triangles of one ring and one moon (same numbers as planet/orbiters.ts, checked by a test). */
 export const RING_TRIANGLES = 256;
+/** Triangles one moon costs. */
 export const MOON_TRIANGLES = 320;
 
 /**
@@ -841,6 +845,7 @@ export const CARDS = [
   'action',
   'secret',
 ] as const;
+/** Name of one mixer card. */
 export type CardName = (typeof CARDS)[number];
 
 /** Values a card can roll to in this version (empty = the card is not built yet). */
@@ -865,6 +870,7 @@ export function cardChoices(card: CardName): readonly string[] {
   }
 }
 
+/** The card values the mixer reads: the mix cards and the palette. */
 export interface Cards {
   mix: MixCards;
   palette: Palette;

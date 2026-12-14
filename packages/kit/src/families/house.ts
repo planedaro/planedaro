@@ -97,6 +97,7 @@ function doorAt(c: FamilyContext, x: number, lights: Vector3[], face: Face): Gro
   return g;
 }
 
+/** Builds one house from its checked params and colours (a family builder). */
 export const buildHouse: FamilyBuilder = (p, c) => {
   const g = new Group();
   const w = p.width as number;

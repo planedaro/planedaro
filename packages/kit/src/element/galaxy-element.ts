@@ -26,6 +26,7 @@ const TEXT = {
   en: { loading: 'preparing the galaxy…', failed: 'the galaxy could not be opened', empty: 'no galaxy' },
 } as const;
 
+/** The `<planedaro-galaxy>` element: a whole galaxy from a code or a file, with four levels of detail. */
 export class PlanedaroGalaxy extends HTMLElement {
   static get observedAttributes(): readonly string[] {
     return ['code', 'src', 'still', 'lang'];
@@ -141,6 +142,7 @@ export class PlanedaroGalaxy extends HTMLElement {
   }
 }
 
+/** Registers `<planedaro-galaxy>` (or another tag name) unless the name is taken. */
 export function defineGalaxyElement(tag = 'planedaro-galaxy'): void {
   if (typeof customElements === 'undefined' || customElements.get(tag)) return;
   customElements.define(tag, tag === 'planedaro-galaxy' ? PlanedaroGalaxy : class extends PlanedaroGalaxy {});

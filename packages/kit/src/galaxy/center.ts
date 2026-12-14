@@ -46,14 +46,17 @@ import type { GalaxyCenter } from '../core/galaxy';
 import { glowMaterial, glowSprite, streakTexture } from './glow';
 import { spriteCloud } from './sprites';
 
+/** Length of the centre's poke show, in seconds. */
 export const CENTER_SHOW_SECONDS = 3;
 
+/** One module of a galaxy centre: its object and a per-frame update. */
 export interface CenterPart {
   object: Object3D;
   /** `t` = galaxy clock (s); `show` = 0..1 strength of the poke show right now. */
   update(t: number, show: number, showT: number): void;
 }
 
+/** A built galaxy centre: object, light, update and dispose. */
 export interface Center {
   object: Group;
   /** The light the planets get from the centre (add it to the galaxy scene with the object). */

@@ -32,6 +32,7 @@ export function roundedBox(w: number, h: number, d: number, radius = 0.006, segm
   return new RoundedBoxGeometry(w, h, d, segments, r);
 }
 
+/** Options of `roundedCylinder()`: radii, height, bevel and segments. */
 export interface CylinderOptions {
   radiusTop: number;
   radiusBottom?: number;
@@ -75,6 +76,7 @@ export function lathe(profile: Outline, o: { segments?: number } = {}): BufferGe
   return g;
 }
 
+/** Options of `extrudeOutline()`: depth and bevel. */
 export interface ExtrudeOptions {
   depth: number;
   /** Bevel size (default 0.004). 0 = sharp paper-like edge. */
@@ -126,6 +128,7 @@ export function extrudeOutline(outline: Outline, o: ExtrudeOptions): BufferGeome
   return g;
 }
 
+/** Options of `tube()`: radius and segments. */
 export interface TubeOptions {
   radius: number;
   radialSegments?: number;
@@ -145,6 +148,7 @@ export function tube(points: readonly number[], o: TubeOptions): BufferGeometry 
   return new TubeGeometry(curve, Math.min(400, segs), o.radius, o.radialSegments ?? 10, o.closed ?? false);
 }
 
+/** Options of `inflate()`: puffiness and detail. */
 export interface InflateOptions {
   /** Puffiness: height of the front at the thickest point, relative to the shape's inner radius (default 0.8). */
   puff?: number;
@@ -263,6 +267,7 @@ export function inflate(outline: Outline, o: InflateOptions = {}): BufferGeometr
   return g;
 }
 
+/** Options of `paperCut()`: paper thickness and fold. */
 export interface PaperOptions {
   /** Paper thickness (default 0.006). */
   thickness?: number;

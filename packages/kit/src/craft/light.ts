@@ -75,6 +75,7 @@ export function glowMaterial(color: ColorRepresentation, day = 0.15, night = 2.2
   return m;
 }
 
+/** Lit bulbs made by `bulbs()`: their object and a per-frame update that turns the halos to the camera. */
 export interface Bulbs {
   object: Object3D;
   /** Turns the halos to face the camera; call once per frame (cheap). */

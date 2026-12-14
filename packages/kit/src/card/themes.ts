@@ -14,8 +14,10 @@ export interface CardTheme {
   stars: number;
 }
 
+/** Background of a card: a starry `night`, a `dusk` or a pale `day` sky. */
 export type CardSky = 'night' | 'dusk' | 'day';
 
+/** Colours of the three card skies. Override single colours with `BirthCardOptions.theme`. */
 export const CARD_THEMES: Record<CardSky, CardTheme> = {
   night: { bg: '#0b0d17', glow: '#1a1f3a', ink: '#f3f1ff', muted: '#a7a6c4', accent: '#a9b0f5', stars: 90 },
   dusk: { bg: '#1e2a4c', glow: '#3a3f6b', ink: '#f7efe8', muted: '#c5bfd0', accent: '#f4b393', stars: 55 },

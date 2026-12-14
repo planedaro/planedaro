@@ -5,6 +5,7 @@
 import { Group, Mesh, TorusGeometry, Vector3 } from 'three';
 import { box, circle, cyl, dome, mark, radialOf, rivetStep, spun, type FamilyBuilder } from './parts';
 
+/** Builds one tower from its checked params and colours (a family builder). */
 export const buildTower: FamilyBuilder = (p, c) => {
   const g = new Group();
   const r = p.radius as number;

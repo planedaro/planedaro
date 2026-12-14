@@ -4,6 +4,7 @@
  */
 import { paintMaterial, type PaintRequest, type PaintResult } from './paint';
 
+/** Paints materials, in workers or on the main thread, with a shared cache. Made by `createPainter()`. */
 export interface PaintClient {
   paint(req: PaintRequest): Promise<PaintResult>;
   /** Stops the worker and clears the cache. */

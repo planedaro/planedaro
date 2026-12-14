@@ -12,6 +12,7 @@ import {
   Vector3,
 } from 'three';
 
+/** Steam puffs from vents: one instanced mesh and its per-frame update. */
 export interface Steam {
   object: InstancedMesh;
   /**
@@ -21,6 +22,7 @@ export interface Steam {
   update(dt: number, hidden?: ReadonlySet<number>): void;
 }
 
+/** Makes steam puffs that rise from the given vents. */
 export function steamVents(vents: Vector3[], perVent = 4, size = 0.012, rate = 1): Steam {
   const mat = new MeshStandardMaterial({
     color: '#ebe6dc',

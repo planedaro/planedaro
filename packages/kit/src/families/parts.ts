@@ -24,6 +24,7 @@ import type { Params } from '../mixer/families';
 import type { PlanetNode } from '../core/recipe';
 import { boxUV, cylinderUV, roundedBox, roundedCylinder, type CylinderOptions } from '../shapes/index';
 
+/** What a family builder gets: materials per role, the seeded RNG, the style and helpers. */
 export interface FamilyContext {
   /** One material per role, painted in the planet's colours. */
   mats: Record<MaterialRole, Material>;
@@ -55,6 +56,7 @@ export interface FamilyContext {
 /** Builds one object from read parameters. Standing families build in local space (y up, front +z). */
 export type FamilyBuilder = (p: Params, ctx: FamilyContext) => Object3D;
 
+/** Kinds of marker a builder can leave for the craft pass: rivet, light or steam. */
 export type MarkKind = 'rivet' | 'light' | 'steam';
 
 /** Leaves a marker for rivets, lights or steam vents at local points of `parent`. */
@@ -204,7 +206,7 @@ export function gearOutline(teeth: number, ro: number): number[] {
 /**
  * Removes the triangles that lie flat on the ground facing down (normal y < -0.9, centre below
  * `y` in the object's own space). They are never seen, since the planet is under them, but
- * still cost the GPU. The K3 lesson: count hidden triangles and drop them where it is safe.
+ * still cost the GPU. Lesson learned: count hidden triangles and drop them where it is safe.
  */
 export function dropGroundFaces(root: Object3D, y = 0.004): void {
   root.updateMatrixWorld(true);

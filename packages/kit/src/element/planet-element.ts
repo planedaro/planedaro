@@ -31,11 +31,18 @@ import { birthCardSvg, type BirthCardOptions } from '../card/index';
 import { buildPlanet, type BuiltPlanet } from '../planet/build';
 import { toGlb, type GlbStats } from '../export/glb';
 import { createStage, type Stage } from '../view/stage';
-import { drawInto, releaseSharedRenderer, sharedRenderer, type SharedRenderer } from '../view/renderer';
+import {
+  drawInto,
+  releaseSharedRenderer,
+  sharedRenderer,
+  sharedRendererWork,
+  type SharedRenderer,
+} from '../view/renderer';
 import { addView, removeView, wake, type LoopView } from '../view/loop';
 import { cardPng, planetPng, pngDataUrl, type PlanetPngOptions } from '../view/image';
 import { elementMaterials } from './painter';
 
+/** Texture detail of a planet element: low, medium or high. */
 export type Detail = 'low' | 'medium' | 'high';
 
 /** Texture sizes and shadow size per detail level. */
@@ -97,6 +104,7 @@ export interface ElementConfig {
 }
 const config: ElementConfig = {};
 
+/** Settings for every planet and galaxy element on the page (e.g. `forceWebGL`). Call before the first element is built. */
 export function configurePlanetElements(c: ElementConfig): void {
   Object.assign(config, c);
 }
@@ -106,6 +114,7 @@ export function configuredForceWebGL(): boolean {
   return config.forceWebGL === true;
 }
 
+/** The `<planedaro-planet>` element: a planet from a share code, link or file, drawn with the page's shared renderer. */
 export class PlanedaroPlanet extends HTMLElement {
   static get observedAttributes(): readonly string[] {
     return OBSERVED;
@@ -119,6 +128,8 @@ export class PlanedaroPlanet extends HTMLElement {
   #stage: Stage | null = null;
   #renderer: SharedRenderer | null = null;
   #holdsRenderer = false;
+  /** Stops the build in progress (the element was removed or got a new planet). */
+  #abort: AbortController | null = null;
   /** The renderer this element is waiting for (one request, however many builds ask). */
   #rendererReady: Promise<SharedRenderer> | null = null;
   #onScreen = false;
@@ -257,6 +268,8 @@ export class PlanedaroPlanet extends HTMLElement {
   disconnectedCallback(): void {
     instances--;
     this.#loadId++;
+    this.#abort?.abort();
+    this.#abort = null;
     // The renderer goes back first and whatever happens below: a page that removes its planets
     // must never keep the shared renderer alive.
     this.#releaseRenderer();
@@ -294,6 +307,8 @@ export class PlanedaroPlanet extends HTMLElement {
 
   async #load(): Promise<void> {
     const id = ++this.#loadId;
+    this.#abort?.abort();
+    this.#abort = null;
     const code = this.getAttribute('code');
     const src = this.getAttribute('src');
     if (!code && !src) {
@@ -353,6 +368,9 @@ export class PlanedaroPlanet extends HTMLElement {
         this.#renderer = r;
       }
       const d = DETAIL[this.#detail()];
+      this.#abort?.abort();
+      const abort = new AbortController();
+      this.#abort = abort;
       const built = await buildSlot(() => {
         // Gone or replaced while waiting in the queue: give the slot to the next planet.
         if (id !== this.#loadId || !this.isConnected) return Promise.resolve(null);
@@ -362,6 +380,7 @@ export class PlanedaroPlanet extends HTMLElement {
           hullTexture: d.hullTexture,
           hullSegments: d.hullSegments,
           secretFound: this.#secretFound,
+          signal: abort.signal,
           onSecret: (kind) => {
             this.#secretFound = true;
             this.#emit('secret', { kind });
@@ -381,7 +400,7 @@ export class PlanedaroPlanet extends HTMLElement {
       stage.showPlanet(built, this.#mood());
       this.#fit();
       built.update(0, stage.camera, false, 0);
-      await this.#renderer.renderer.compileAsync(stage.scene, stage.camera);
+      await sharedRendererWork(this.#renderer.renderer.compileAsync(stage.scene, stage.camera));
       if (id !== this.#loadId) return;
       this.#setStatus('');
       this.#view.dirty = true;

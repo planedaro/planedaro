@@ -7,12 +7,14 @@
 import { dsin, dcos, dasin, dacos, datan2, dhypot } from './dmath';
 export type Vec3 = [number, number, number];
 
+/** Surface position (lon, lat in 0..1) → unit vector, with exact maths. */
 export function toVec(lon: number, lat: number): Vec3 {
   const phi = lon * Math.PI * 2;
   const theta = (lat - 0.5) * Math.PI;
   return [dcos(theta) * dsin(phi), dsin(theta), dcos(theta) * dcos(phi)];
 }
 
+/** Unit vector → surface position (lon, lat in 0..1), with exact maths. */
 export function toLonLat(v: Vec3): [number, number] {
   const len = dhypot(v[0], v[1], v[2]) || 1;
   const y = Math.max(-1, Math.min(1, v[1] / len));

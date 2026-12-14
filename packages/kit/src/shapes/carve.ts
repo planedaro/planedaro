@@ -34,6 +34,7 @@ function solid(g: BufferGeometry): { vert: Float32Array; tri: Uint32Array } {
   };
 }
 
+/** How `carve()` combines two shapes: subtract, add or intersect. */
 export type CarveOp = 'subtract' | 'add' | 'intersect';
 
 /**

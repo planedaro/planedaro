@@ -7,9 +7,24 @@
  * stops itself when nothing is left to draw, so an idle page uses no CPU or GPU.
  */
 
-/** How many views may move at once (the K8 proposal: about six live planets on a phone). */
+/** How many views may move at once (about six live planets is what a phone keeps smooth). */
 export const LIVE_LIMIT = 6;
 
+/**
+ * Milliseconds of drawing one frame may take. Each view's frame copies the shared renderer's
+ * picture into its own canvas, which can be slow without a GPU; past the budget the remaining
+ * views wait for the next frame (least recently drawn first), so a page with many planets never
+ * blocks the main thread for long. At least one view is drawn every frame.
+ *
+ * After a frame that drew for longer than the budget, the loop rests for as long as it drew
+ * before it asks for the next frame. Without a GPU one planet's frame can take a second, and a
+ * spinning planet would then keep the main thread busy all the time: clicks, file reading and
+ * other scripts would wait for seconds. With the rest the page always gets at least half of
+ * the time. On a device with a GPU frames stay far below the budget and nothing changes.
+ */
+export const FRAME_BUDGET_MS = 12;
+
+/** Something the page's shared frame loop draws: whether it is visible, wants motion, its priority and its frame. */
 export interface LoopView {
   /** On screen (IntersectionObserver) and the tab is visible. */
   visible(): boolean;
@@ -28,13 +43,19 @@ export interface LoopView {
 
 const views = new Set<LoopView>();
 const lastTime = new WeakMap<LoopView, number>();
+/** When each view was last drawn (a running count), so views left out by the budget go first next. */
+const lastDrawn = new WeakMap<LoopView, number>();
+let drawCount = 0;
 let raf = 0;
+/** The rest timer after a slow frame (0 when not resting). */
+let rest: ReturnType<typeof setTimeout> | 0 = 0;
 let liveNow: LoopView[] = [];
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 function tick(): void {
   raf = 0;
+  if (views.size === 0) return;
   const t = now();
   const visible = [...views].filter((v) => v.visible());
   const movers = visible.filter((v) => v.wantsMotion());
@@ -43,41 +64,59 @@ function tick(): void {
   movers.sort((a, b) => b.priority() - a.priority() || order.indexOf(a) - order.indexOf(b));
   const live = new Set(movers.slice(0, LIVE_LIMIT));
   liveNow = [...live];
-  for (const v of visible) {
+  for (const v of visible) if (!live.has(v)) lastTime.delete(v);
+  // Live views first (the one waiting longest first), then the still views that need a redraw.
+  const todo = [
+    ...[...live].sort((a, b) => (lastDrawn.get(a) ?? -1) - (lastDrawn.get(b) ?? -1)),
+    ...visible.filter((v) => !live.has(v) && v.dirty),
+  ];
+  let left = false;
+  for (const [i, v] of todo.entries()) {
+    if (i > 0 && now() - t >= FRAME_BUDGET_MS) {
+      left = true;
+      break;
+    }
     if (live.has(v)) {
       const last = lastTime.get(v) ?? t;
       // Cap the step: after a hidden tab or a long task, motion resumes instead of jumping.
       v.frame(Math.min(0.25, Math.max(0, (t - last) / 1000)), true);
       lastTime.set(v, t);
-      v.dirty = false;
-    } else {
-      lastTime.delete(v);
-      if (v.dirty) {
-        v.dirty = false;
-        v.frame(0, false);
-      }
-    }
+    } else v.frame(0, false);
+    v.dirty = false;
+    lastDrawn.set(v, ++drawCount);
   }
-  if (live.size > 0 || visible.some((v) => v.dirty)) schedule();
+  if (live.size === 0 && !left) return;
+  const spent = now() - t;
+  if (spent > FRAME_BUDGET_MS) {
+    rest = setTimeout(() => {
+      rest = 0;
+      schedule();
+    }, spent);
+  } else schedule();
 }
 
 function schedule(): void {
-  if (raf || views.size === 0) return;
+  if (raf || rest || views.size === 0) return;
   raf = typeof requestAnimationFrame !== 'undefined' ? requestAnimationFrame(tick) : 0;
 }
 
+/** Adds a view to the shared frame loop. */
 export function addView(v: LoopView): void {
   views.add(v);
   schedule();
 }
 
+/** Takes a view out of the shared frame loop. */
 export function removeView(v: LoopView): void {
   views.delete(v);
   lastTime.delete(v);
+  lastDrawn.delete(v);
   liveNow = liveNow.filter((x) => x !== v);
-  if (views.size === 0 && raf && typeof cancelAnimationFrame !== 'undefined') {
-    cancelAnimationFrame(raf);
+  if (views.size === 0) {
+    if (raf && typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(raf);
     raf = 0;
+    if (rest) clearTimeout(rest);
+    rest = 0;
   }
 }
 
@@ -88,5 +127,5 @@ export function wake(): void {
 
 /** Views registered and views that moved in the last frame (for tests and the lab). */
 export function loopStats(): { views: number; live: number; running: boolean } {
-  return { views: views.size, live: liveNow.length, running: raf !== 0 };
+  return { views: views.size, live: liveNow.length, running: raf !== 0 || rest !== 0 };
 }

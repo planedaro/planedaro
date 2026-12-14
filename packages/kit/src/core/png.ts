@@ -34,10 +34,12 @@ export function crc32(bytes: Uint8Array, start = 0, end = bytes.length): number 
   return (c ^ 0xffffffff) >>> 0;
 }
 
+/** True when the bytes start with the PNG signature. */
 export function isPng(bytes: Uint8Array): boolean {
   return bytes.length >= 8 && PNG_SIGNATURE.every((b, i) => bytes[i] === b);
 }
 
+/** One chunk of a PNG file: its type and where its data sits. */
 export interface PngChunk {
   type: string;
   /** Offset of the chunk (its length field) in the file. */

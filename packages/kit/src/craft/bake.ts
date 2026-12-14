@@ -6,6 +6,7 @@
 import { BufferAttribute, BufferGeometry, Matrix4, Mesh, Object3D, type Material } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
+/** What `bake()` did: draw calls before and after. */
 export interface BakeStats {
   before: number;
   after: number;
@@ -19,6 +20,7 @@ function normalise(g: BufferGeometry, names: string[]): BufferGeometry {
   return out;
 }
 
+/** Options of `bake()`. */
 export interface BakeOptions {
   /**
    * A number to remember per mesh (e.g. which object it belongs to). It is written into a
@@ -27,6 +29,7 @@ export interface BakeOptions {
   tag?: (mesh: Mesh) => number;
 }
 
+/** Merges the meshes under `root` that share a material into one mesh each, so a planet draws in a few calls. */
 export function bake(root: Object3D, opts: BakeOptions = {}): BakeStats {
   root.updateMatrixWorld(true);
   const inv = new Matrix4().copy(root.matrixWorld).invert();

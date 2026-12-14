@@ -22,6 +22,7 @@ import {
 /** Telescope measures shared by the builder and the footprint in mixer/families.ts. */
 export const TELESCOPE = { pier: 0.055, fork: 0.024, refractor: 0.17, reflector: 0.12 } as const;
 
+/** Builds one telescope from its checked params and colours (a family builder). */
 export const buildTelescope: FamilyBuilder = (p, c) => {
   const g = new Group();
   const k = p.size as number;
@@ -172,6 +173,7 @@ const ANVIL = [
   -0.3, 0.55, -0.22, 0.3, -0.34, 0.2,
 ];
 
+/** Builds one forge from its checked params and colours (a family builder). */
 export const buildForge: FamilyBuilder = (p, c) => {
   const g = new Group();
   const w = p.width as number;
@@ -291,6 +293,7 @@ function horn(c: FamilyContext, r0: number, r1: number, h: number, tulip: boolea
   return spun(c.mats.trim, prof, radialOf(c, 24));
 }
 
+/** Builds one gramophone from its checked params and colours (a family builder). */
 export const buildGramophone: FamilyBuilder = (p, c) => {
   const g = new Group();
   const k = p.size as number;

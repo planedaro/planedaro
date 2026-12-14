@@ -5,5 +5,5 @@
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": ["@planedaro/lab"]
+  "ignore": ["@planedaro/lab", "@planedaro/workshop", "@planedaro/docs"]
 }

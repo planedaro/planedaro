@@ -1,0 +1,38 @@
+---
+title: Planedaro
+description: Seeded, framework-free planet and galaxy builder for three.js.
+template: splash
+hero:
+  tagline: Detailed little planets and whole galaxies from a few cards. The same recipe gives the same planet on every device, with no server and no accounts.
+  actions:
+    - text: Get started
+      link: getting-started/
+      icon: right-arrow
+    - text: Try the workshop
+      link: playground/
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+import LivePlanet from '../../components/LivePlanet.astro';
+
+<LivePlanet spin caption="The kit's sample planet, Buhar Dairesi. Drag to turn it, tap it to poke it." />
+
+<CardGrid>
+  <Card title="One small recipe" icon="document">
+    A planet is a short JSON recipe: cards (topic, style, colours, climate, …), objects on the
+    surface, rings and moons. It fits in a link.
+  </Card>
+  <Card title="Seeded and exact" icon="random">
+    The same seed gives the same recipe and the same planet in every browser and in Node:
+    recipe code uses exact arithmetic only.
+  </Card>
+  <Card title="Drop it on a page" icon="puzzle">
+    `<planedaro-planet>`, `<planedaro-galaxy>` and `<planedaro-workshop>` are web components:
+    one script tag, no framework.
+  </Card>
+  <Card title="Take it with you" icon="download">
+    Birth cards (SVG, PNG), planet pictures, byte-identical GLB models and JSON. Every file can
+    be opened again.
+  </Card>
+</CardGrid>

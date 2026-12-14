@@ -12,8 +12,10 @@
 
 export const RECIPE_VERSION = 2;
 
+/** A colour as "#rrggbb". */
 export type Hex = `#${string}`;
 
+/** The mixer cards a planet was made from: topic, style, dweller, action, mood, climate, secret and tempo. */
 export interface MixCards {
   topic: string;
   style: string;
@@ -26,6 +28,7 @@ export interface MixCards {
   tempo: number;
 }
 
+/** A planet's colours: main, accent and up to a few extra. */
 export interface Palette {
   main: Hex;
   accent: Hex;
@@ -33,6 +36,7 @@ export interface Palette {
   extra: Hex[];
 }
 
+/** The planet's hull: material, size and wear. */
 export interface Body {
   material: string;
   size: string;
@@ -40,6 +44,7 @@ export interface Body {
   wear: number;
 }
 
+/** Glow, clouds and tint around the hull. */
 export interface Atmosphere {
   /** Rim glow strength, 0..1 (0 = none). */
   glow: number;
@@ -49,6 +54,7 @@ export interface Atmosphere {
   tint: Hex | null;
 }
 
+/** One ring around the planet: inner and outer radius, tilt, style and colour. */
 export interface Ring {
   /** Inner and outer radius in planet radii. */
   inner: number;
@@ -59,6 +65,7 @@ export interface Ring {
   color: Hex | null;
 }
 
+/** One moon: kind, size, distance, speed and colour. */
 export interface Moon {
   kind: string;
   /** Radius relative to the planet, 0.05..0.4. */
@@ -72,6 +79,7 @@ export interface Moon {
 /** A primitive parameter value. Families validate their own parameters later. */
 export type ParamValue = number | string | boolean;
 
+/** One object in the planet's scene tree: a family generator (or a sketch), where it stands, how it is turned and coloured, how it moves and what sits in its slots. */
 export interface PlanetNode {
   /** Short id, unique within the recipe. */
   id: string;
@@ -109,6 +117,7 @@ export interface PlanetNode {
   link?: [string, string];
 }
 
+/** A drawing kept in the recipe: strokes, colours, widths and symmetry. */
 export interface Sketch {
   /** Strokes as flat [x0, y0, x1, y1, ...] integer coordinates on a 0..1000 grid. */
   strokes: number[][];
@@ -120,6 +129,7 @@ export interface Sketch {
   sym: string;
 }
 
+/** One step of the poke show: at time `t`, node `node` does `do`. */
 export interface ShowCue {
   /** Seconds from the start of the poke show, 0..12. */
   t: number;
@@ -128,6 +138,7 @@ export interface ShowCue {
   do: string;
 }
 
+/** A whole planet as data. The same recipe always builds the same planet, on every device. Validate untrusted recipes with `validatePlanet()`. */
 export interface PlanetRecipe {
   v: typeof RECIPE_VERSION;
   kind: 'planet';

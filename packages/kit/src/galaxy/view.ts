@@ -74,6 +74,7 @@ const FOV = 42;
 /** Planet spin in the galaxy (radians per galaxy second). */
 const SPIN = 0.35;
 
+/** Options of `createGalaxyView()`: materials, backend, starting play state and event callbacks. */
 export interface GalaxyViewOptions {
   /** How materials are painted (pass a worker-backed source for speed; default: main thread). */
   materials?: MaterialSource;
@@ -95,6 +96,7 @@ export interface GalaxyViewOptions {
   secretsFound?: readonly number[];
 }
 
+/** Numbers about the galaxy view right now: draw calls, triangles, levels, caches, frame time, memory. */
 export interface GalaxyViewStats {
   drawCalls: number;
   triangles: number;
@@ -117,6 +119,7 @@ export interface GalaxyViewStats {
   backend: 'webgpu' | 'webgl2';
 }
 
+/** A running galaxy view: change the galaxy, fly to a planet, poke, play or pause, read stats, dispose. */
 export interface GalaxyView {
   canvas: HTMLCanvasElement;
   readonly galaxy: GalaxyRecipe;
@@ -179,6 +182,7 @@ const nearestAngle = (from: number, to: number) => to + Math.round((from - to) /
 /** Smooth step toward a target that does not depend on the frame rate. */
 const ease = (dt: number, rate: number) => 1 - Math.exp(-dt * rate);
 
+/** Puts a galaxy view into `container` (a canvas that fills it) and starts drawing on demand. */
 export async function createGalaxyView(
   container: HTMLElement,
   input: GalaxyRecipe,

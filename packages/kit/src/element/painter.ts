@@ -5,7 +5,7 @@
  * back to the main thread for good (slower, never broken).
  *
  * Honest note: painting is shared, GPU textures are not. Each built planet owns its textures,
- * because `BuiltPlanet.dispose()` and night light change its materials (see docs/element.md).
+ * because `BuiltPlanet.dispose()` and night light change its materials (see the planet element guide in apps/docs).
  */
 import { createPainter, type PaintClient } from '../materials/client';
 import { makeMaterial } from '../materials/material';

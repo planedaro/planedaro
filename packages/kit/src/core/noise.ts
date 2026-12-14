@@ -19,6 +19,7 @@ const G3 = [
   [0, -1, -1],
 ] as const;
 
+/** A 3D noise function: (x, y, z) → a value in about [-1, 1]. */
 export type Noise3 = (x: number, y: number, z: number) => number;
 
 /** Returns a seeded simplex noise function with output in roughly [-1, 1]. */

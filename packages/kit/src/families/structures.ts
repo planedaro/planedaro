@@ -58,6 +58,7 @@ export function gored(profile: number[], gores: number, a: Material, b: Material
   return g;
 }
 
+/** Builds one tent from its checked params and colours (a family builder). */
 export const buildTent: FamilyBuilder = (p, c) => {
   const g = new Group();
   const r = p.size as number;
@@ -132,6 +133,7 @@ export const buildTent: FamilyBuilder = (p, c) => {
   return g;
 };
 
+/** Builds one greenhouse from its checked params and colours (a family builder). */
 export const buildGreenhouse: FamilyBuilder = (p, c) => {
   const g = new Group();
   const w = p.width as number;
@@ -261,6 +263,7 @@ function ribBand(r: number, rise: number, y: number, z: number, t: number): Buff
   return boxUV(geo, 0.25);
 }
 
+/** Builds one windmill from its checked params and colours (a family builder). */
 export const buildWindmill: FamilyBuilder = (p, c) => {
   const g = new Group();
   const h = p.height as number;
@@ -330,6 +333,7 @@ function rail(c: FamilyContext, g: Group, pts: Vector3[]): void {
     g.add(cyl(c.mats.trim, { radiusTop: 0.0007, height: 0.012, radial: 4 }, v.x, v.y + 0.006, v.z));
 }
 
+/** Builds one stairs from its checked params and colours (a family builder). */
 export const buildStairs: FamilyBuilder = (p, c) => {
   const g = new Group();
   const h = p.height as number;

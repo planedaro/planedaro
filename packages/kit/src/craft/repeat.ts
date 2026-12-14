@@ -37,6 +37,7 @@ export function alongPath(
   return out;
 }
 
+/** Options of `instances()`: scale and turn variation, seed. */
 export interface InstanceOptions {
   /** Random scale variation, e.g. 0.1 = ±10 %. */
   scaleJitter?: number;
@@ -95,6 +96,7 @@ export function rivetRow(
   return instances(geometry, material, at, { normal, rng, scaleJitter: 0.08, colorJitter: 0.15 });
 }
 
+/** Options of `windowRow()`: how many windows, their size and gap, and frames. */
 export interface WindowRowOptions {
   count: number;
   /** Window size and gap between windows. */

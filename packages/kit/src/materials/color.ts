@@ -25,6 +25,7 @@ const hex2 = (x: number) =>
     .toString(16)
     .padStart(2, '0');
 
+/** RGB (0..255) → "#rrggbb". */
 export function toHex([r, g, b]: Rgb): string {
   const h = hex2;
   return `#${h(r)}${h(g)}${h(b)}`;
@@ -80,6 +81,7 @@ export function mix(a: Rgb, b: Rgb, t: number): Rgb {
   return fromOklab([x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t]);
 }
 
+/** Perceived lightness of a colour (Oklab L, 0..1). */
 export function lightness(c: Rgb): number {
   return toOklab(c)[0];
 }

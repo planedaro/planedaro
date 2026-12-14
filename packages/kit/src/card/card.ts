@@ -16,6 +16,7 @@ import { ellipsize, fit, measure, wrap, type Face } from './fit';
 import { cardTheme, type CardSky, type CardTheme } from './themes';
 import type { CardFontFace } from './font-data';
 
+/** Shape of a birth card: `portrait` 1080 × 1350, `story` 1080 × 1920, `landscape` 1200 × 630, `square` 1080 × 1080. */
 export type CardFormat = 'portrait' | 'story' | 'landscape' | 'square';
 
 /** Pixel sizes of the four formats. */
@@ -26,6 +27,7 @@ export const CARD_SIZES: Record<CardFormat, { width: number; height: number }> =
   square: { width: 1080, height: 1080 },
 };
 
+/** Options of `birthCardSvg()`: language, format, sky, colours, the planet picture, signature and fonts. */
 export interface BirthCardOptions {
   /** Language of every word on the card (`tr` or `en` from `@planedaro/kit/locales`, or your own). */
   locale: Locale;
@@ -579,6 +581,7 @@ export function birthCardSvg(r: PlanetRecipe, opts: BirthCardOptions): string {
 
 // --- galaxy card (K9) --------------------------------------------------------------------------
 
+/** Options of `galaxyCardSvg()`: the birth card options without the planet picture, with the galaxy's own catalogue prefix. */
 export interface GalaxyCardOptions extends Omit<BirthCardOptions, 'image' | 'catalogPrefix'> {
   /** Prefix of the galaxy catalogue number (default "GX"). */
   catalogPrefix?: string;

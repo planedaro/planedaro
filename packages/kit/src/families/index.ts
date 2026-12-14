@@ -143,6 +143,7 @@ const BUILDERS = new Map<string, FamilyBuilder>([
   ['bowl', grounded(buildBowl)],
 ]);
 
+/** The builder function of a family id, or undefined when no builder is registered. */
 export function familyBuilder(id: string): FamilyBuilder | undefined {
   return BUILDERS.get(id);
 }

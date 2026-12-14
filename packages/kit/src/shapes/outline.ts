@@ -5,6 +5,7 @@
 
 export type Outline = number[];
 
+/** Number of points in a flat outline (x, y pairs). */
 export function pointCount(o: Outline): number {
   return Math.floor(o.length / 2);
 }
@@ -28,6 +29,7 @@ export function ccw(o: Outline): Outline {
   return out;
 }
 
+/** Length of an outline, closed by default. */
 export function perimeter(o: Outline, closed = true): number {
   let p = 0;
   const n = pointCount(o);
@@ -137,6 +139,7 @@ export function normalize(o: Outline, size = 1, flipY = false): Outline {
   return out;
 }
 
+/** True when the point lies inside the outline. */
 export function pointInPolygon(x: number, y: number, o: Outline): boolean {
   let inside = false;
   const n = pointCount(o);

@@ -10,6 +10,7 @@
 import { defaultPlanet, type PlanetRecipe } from './recipe';
 import { validatePlanet, type ValidationResult } from './validate';
 
+/** Every planet share code starts with this ("p2.", recipe version 2). */
 export const CODE_PREFIX = 'p2.';
 /** Longest code accepted at all. */
 export const MAX_CODE = 200_000;
@@ -21,12 +22,14 @@ export const LINK_SAFE = 8_000;
 const enc = new TextEncoder();
 const dec = new TextDecoder('utf-8', { fatal: true });
 
+/** Bytes → URL-safe base64 without padding (the alphabet of share codes). */
 export function toBase64Url(bytes: Uint8Array): string {
   let s = '';
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+/** URL-safe base64 → bytes, or null when the text is not base64url. */
 export function fromBase64Url(text: string): Uint8Array | null {
   if (!/^[A-Za-z0-9_-]*$/.test(text)) return null;
   try {
@@ -128,6 +131,7 @@ export function compactJson(r: PlanetRecipe): string {
   return JSON.stringify({ v: r.v, seed: r.seed, ...stripped });
 }
 
+/** Result of `encodePlanet()`: the share code and whether it is short enough for a link. */
 export interface Encoded {
   code: string;
   /** True if the code is short enough to share as a link. */

@@ -35,6 +35,7 @@ function footing(c: FamilyContext, g: Group, r: number): void {
   );
 }
 
+/** Builds one pole from its checked params and colours (a family builder). */
 export const buildPole: FamilyBuilder = (p, c) => {
   const g = new Group();
   const h = p.height as number;
@@ -136,6 +137,7 @@ export const buildPole: FamilyBuilder = (p, c) => {
   return g;
 };
 
+/** Builds one sign from its checked params and colours (a family builder). */
 export const buildSign: FamilyBuilder = (p, c) => {
   const g = new Group();
   const h = p.height as number;
@@ -201,6 +203,7 @@ function clothOutline(kind: string, L: number, H: number): number[] {
   return [0, 0, L, 0, L, H, 0, H];
 }
 
+/** Builds one flag from its checked params and colours (a family builder). */
 export const buildFlag: FamilyBuilder = (p, c) => {
   const g = new Group();
   const h = p.height as number;
@@ -248,6 +251,7 @@ function dish(c: FamilyContext, r: number): Mesh {
   return spun(c.mats.metal, prof, radialOf(c, 20));
 }
 
+/** Builds one antenna from its checked params and colours (a family builder). */
 export const buildAntenna: FamilyBuilder = (p, c) => {
   const g = new Group();
   const h = p.height as number;
@@ -312,6 +316,7 @@ export const buildAntenna: FamilyBuilder = (p, c) => {
   return g;
 };
 
+/** Builds one mailbox from its checked params and colours (a family builder). */
 export const buildMailbox: FamilyBuilder = (p, c) => {
   const g = new Group();
   const k = p.size as number;
@@ -377,6 +382,7 @@ export const buildMailbox: FamilyBuilder = (p, c) => {
   return g;
 };
 
+/** Builds one birdhouse from its checked params and colours (a family builder). */
 export const buildBirdhouse: FamilyBuilder = (p, c) => {
   const g = new Group();
   const h = p.height as number;

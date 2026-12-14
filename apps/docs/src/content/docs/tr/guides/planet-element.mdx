@@ -1,0 +1,72 @@
+---
+title: Gezegen öğesi
+description: <planedaro-planet> tek bir gezegeni, three.js kodu yazmadan her sayfaya koyar.
+---
+
+import LivePlanet from '../../../../components/LivePlanet.astro';
+
+```html
+<script type="module">
+  import '@planedaro/kit/element'; // <planedaro-planet> ve <planedaro-galaxy> kaydolur
+</script>
+
+<planedaro-planet code="p2.…" spin living></planedaro-planet>
+```
+
+<LivePlanet
+  lang="tr"
+  spin
+  living
+  caption="spin ve living: gezegen dakikada bir tur döner, sakinleri yürür."
+/>
+
+Giriş içe aktarılınca iki öğe de kaydolur (adlar başkası tarafından alınmamışsa). Başka adlar
+için `definePlanetElement('benim-gezegenim')` (ve `defineGalaxyElement('benim-galaksim')`) çağır.
+Paketleyici yoksa bunun yerine tek dosyalık `dist/planedaro-element.js`'i yükle.
+
+Öğe dilini `lang`'den alır (yoksa sayfanın `lang`'inden, o da yoksa İngilizce),
+`prefers-reduced-motion`'a uyar (ziyaretçi istemeden hiçbir şey kıpırdamaz), klavyeyle
+ulaşılabilir ve sorunları `failed` olayıyla bildirir (`error` değil; DOM onu `ErrorEvent` için
+ayırır).
+
+## Öznitelikler
+
+| Öznitelik | Ne yapar                                                                           |
+| --------- | ---------------------------------------------------------------------------------- |
+| `code`    | paylaşım kodu ya da bağlantısı (`src`'den önce gelir)                              |
+| `src`     | kitin yaptığı bir `.planet.json`, gezegen PNG'si ya da GLB'nin adresi              |
+| `spin`    | yavaşça döner (dakikada bir tur)                                                   |
+| `living`  | gezegenin saatini oynatır: sakinler yürür, lambalar titrer                         |
+| `lang`    | `tr` ya da `en`: etiket, durum metni ve kart dili                                  |
+| `mood`    | tarifin saat ve havasının yerine geçer (`night`, `night-lamp`'in kısaltmasıdır)    |
+| `detail`  | `low`, `medium` ya da `high` doku ayrıntısı; verilmezse öğenin boyuna göre seçilir |
+
+## Olaylar, yöntemler ve özellikler
+
+| Tür        | Ad                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------- |
+| Olaylar    | `ready` \{name, triangles, warnings\}, `poke` \{length\}, `secret` \{kind\}, `failed` \{message\} |
+| Yöntemler  | `show(recipe)`, `poke()`, `toPng(opts)`, `toGlb()`, `cardSvg(opts)`, `cardPng(opts)`              |
+| Özellikler | `recipe` (doğrulanmış tarif), `built` (hazır olunca three.js gezegeni)                            |
+
+Bütün olaylar kabarır ve gölge kökleri aşar (`composed`); sayfa onları herhangi bir üst öğede
+dinleyebilir.
+
+```js
+const el = document.querySelector('planedaro-planet');
+el.addEventListener('ready', (e) => console.log(`${e.detail.name}: ${e.detail.triangles} üçgen`));
+const png = await el.toPng({ size: 1024, transparent: true }); // Uint8Array
+```
+
+## Bir sayfada çok gezegen
+
+Her gezegen öğesi sayfanın tek ortak çizicisi ve tek ortak kare döngüsüyle çizer: kırk gezegen
+tek GPU bağlamı kullanır, aynı anda en çok altısı hareket eder, bir gezegen ancak ekrana
+yaklaşınca kurulur, aynı anda en çok ikisi kurulur ve sayfadan çıkan gezegen tuttuklarını
+bırakır. `configurePlanetElements({ forceWebGL: true })` bütün öğeleri WebGL 2'ye geçirir.
+
+## İçerik Güvenlik Politikası (CSP)
+
+Malzemeler kitin bir `blob:` adresinden yarattığı Web Worker'da boyanır. Sayfanın CSP'sinde
+`worker-src blob:` (ya da `script-src blob:`) yoksa boyama ana iş parçacığına düşer: gezegen yine
+görünür, biraz daha yavaş. Öğe başka kökenlerden hiçbir şey yüklemez.

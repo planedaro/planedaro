@@ -41,6 +41,7 @@ export interface Ink {
 /** Draws a shape into a path (the canvas-like subset in `raster.ts`). */
 export type ShapeFn = (path: Path) => void;
 
+/** The pixel maps a painter makes: colour, normal, roughness, metalness and glow. */
 export interface PaintedMaps {
   width: number;
   height: number;
@@ -93,6 +94,7 @@ function blend(d: Channel, cov: Coverage, W: number, v: [number, number, number]
   }
 }
 
+/** The canvas a painter draws on: colour, height, roughness, metalness and glow layers, with drawing helpers. */
 export class Surface {
   readonly w: number;
   readonly h: number;

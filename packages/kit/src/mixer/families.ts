@@ -11,6 +11,7 @@ import { dcos, dhypot, dsin } from '../core/dmath';
 import type { ParamValue } from '../core/recipe';
 import type { Rng } from '../core/rng';
 
+/** One parameter of a family: an integer, a number, a choice or a flag, with its range. */
 export type ParamSpec =
   | { key: string; kind: 'int'; min: number; max: number }
   | { key: string; kind: 'float'; min: number; max: number }
@@ -23,6 +24,7 @@ export type ParamSpec =
  */
 export const MARKER_COST = { rivet: 20, light: 162, steam: 320 } as const;
 
+/** Everything the mixer and editor know about a family: parameters, footprint, height, slots it offers and fits into, and its triangle cost. */
 export interface FamilySpec {
   id: string;
   params: readonly ParamSpec[];
@@ -209,6 +211,7 @@ export function slotPosition(slot: SlotSpec, i: number): [number, number, number
   return [slot.at[0] + st[0] * i, slot.at[1] + st[1] * i, slot.at[2] + st[2] * i];
 }
 
+/** The "house" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const HOUSE: FamilySpec = {
   id: 'house',
   params: [
@@ -229,7 +232,9 @@ export const HOUSE: FamilySpec = {
 };
 
 // House measures shared with the builder (families/house.ts).
+/** Height of one house floor, in planet units. */
 export const HOUSE_FLOOR = 0.072;
+/** Height of a house plinth, in planet units. */
 export const HOUSE_PLINTH = 0.016;
 /**
  * Window sills that are slots (K6d): deep enough for a pot. A thing on a sill keeps its whole
@@ -238,6 +243,7 @@ export const HOUSE_PLINTH = 0.016;
  * house footprint (tested), which is unchanged: old recipes keep their spacing.
  */
 export const SILL_DEPTH = 0.032;
+/** Width of a window sill seat, in planet units. */
 export const SILL_WIDTH = 0.036;
 const SILL_ITEM = 0.016;
 const SILL_OUT = 0.0075 + SILL_ITEM;
@@ -289,6 +295,7 @@ function houseSlots(p: Params): SlotSpec[] {
   return out;
 }
 
+/** The "tower" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const TOWER: FamilySpec = {
   id: 'tower',
   params: [
@@ -306,6 +313,7 @@ export const TOWER: FamilySpec = {
     (p.top === 'tank' ? 1850 : p.top === 'lookout' ? 650 : 0),
 };
 
+/** The "pipe" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const PIPE: FamilySpec = {
   id: 'pipe',
   span: true,
@@ -323,8 +331,10 @@ export const PIPE: FamilySpec = {
 
 /** Pipes are laid only between ends this far apart (planet units); longer ones are not built. */
 export const PIPE_MIN = 0.03;
+/** Longest pipe, in planet units. */
 export const PIPE_MAX = 0.3;
 
+/** The "clock" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const CLOCK: FamilySpec = {
   id: 'clock',
   params: [
@@ -338,6 +348,7 @@ export const CLOCK: FamilySpec = {
   cost: (p) => 2290 + (p.kind === 'tower' ? 1420 : 0) + (p.gear ? 660 : 0),
 };
 
+/** The "lantern" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const LANTERN: FamilySpec = {
   id: 'lantern',
   params: [
@@ -349,6 +360,7 @@ export const LANTERN: FamilySpec = {
   cost: (p) => (p.cage === 'square' ? 770 : 1140) + 370 * n(p, 'arms'),
 };
 
+/** The "tree" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const TREE: FamilySpec = {
   id: 'tree',
   params: [
@@ -374,6 +386,7 @@ const FLOWER_HEIGHT: Record<string, number> = { daisy: 0.01996, tulip: 0.02494, 
 
 const crateReach = (s: number) => Math.max(0.7072 * (s + 0.002), dhypot(s / 2.6, (s + 0.002) / 2) + 0.0035);
 
+/** The "crate" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const CRATE: FamilySpec = {
   id: 'crate',
   small: true,
@@ -401,6 +414,7 @@ export const CRATE: FamilySpec = {
   ],
 };
 
+/** The "pot" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const POT: FamilySpec = {
   id: 'pot',
   small: true,
@@ -447,6 +461,7 @@ export const BRIDGE: FamilySpec = {
   spanWidth: (p) => n(p, 'width') / 2,
 };
 
+/** The "pole" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const POLE: FamilySpec = {
   id: 'pole',
   params: [
@@ -457,6 +472,7 @@ export const POLE: FamilySpec = {
   cost: (p) => FIT.pole[p.kind as string]!,
 };
 
+/** The "tent" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const TENT: FamilySpec = {
   id: 'tent',
   params: [
@@ -468,6 +484,7 @@ export const TENT: FamilySpec = {
   cost: (p) => FIT.tent[p.kind as string]! + (p.flag ? 70 : 0),
 };
 
+/** The "greenhouse" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const GREENHOUSE: FamilySpec = {
   id: 'greenhouse',
   params: [
@@ -479,6 +496,7 @@ export const GREENHOUSE: FamilySpec = {
   cost: (p) => FIT.greenhouse[p.roof as string]!,
 };
 
+/** The "windmill" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const WINDMILL: FamilySpec = {
   id: 'windmill',
   params: [
@@ -491,6 +509,7 @@ export const WINDMILL: FamilySpec = {
   cost: (p) => FIT.windmill[p.body as string]! + FIT.windmillSail * n(p, 'sails'),
 };
 
+/** The "bush" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const BUSH: FamilySpec = {
   id: 'bush',
   params: [
@@ -502,6 +521,7 @@ export const BUSH: FamilySpec = {
   cost: (p) => FIT.bush[p.shape as string]! + (p.berries ? 110 : 0),
 };
 
+/** The "flower" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const FLOWER: FamilySpec = {
   id: 'flower',
   small: true,
@@ -517,6 +537,7 @@ export const FLOWER: FamilySpec = {
   cost: (p) => FIT.flower[p.kind as string]! * n(p, 'stems'),
 };
 
+/** The "rock" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const ROCK: FamilySpec = {
   id: 'rock',
   params: [
@@ -530,17 +551,23 @@ export const ROCK: FamilySpec = {
 };
 
 // Furniture measures shared with the builders (families/furniture.ts), so slots line up.
+/** Height of a desk top, in planet units. */
 export const DESK_HEIGHT = 0.034;
 /** Length of the workbench top the vice takes, from the left end. */
 export const WORKBENCH_VICE = 0.017;
+/** Height of a chair seat, in planet units. */
 export const CHAIR_SEAT = 0.02;
+/** Height between shelf boards, in planet units. */
 export const SHELF_LEVEL = 0.034;
+/** Thickness of a shelf board, in planet units. */
 export const SHELF_BOARD = 0.0028;
+/** Depth of a shelf board, in planet units. */
 export const SHELF_DEPTH = 0.022;
 /** Largest small object a desk top or a shelf board holds (radius, before scaling). */
 const DESK_ITEM = 0.0155;
 const SHELF_ITEM = 0.0105;
 
+/** The "desk" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const DESK: FamilySpec = {
   id: 'desk',
   params: [
@@ -572,6 +599,7 @@ export const DESK: FamilySpec = {
   },
 };
 
+/** The "chair" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const CHAIR: FamilySpec = {
   id: 'chair',
   params: [
@@ -603,6 +631,7 @@ export const CHAIR: FamilySpec = {
   },
 };
 
+/** The "shelf" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const SHELF: FamilySpec = {
   id: 'shelf',
   params: [
@@ -633,6 +662,7 @@ export const SHELF: FamilySpec = {
   },
 };
 
+/** The "lamp" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const LAMP: FamilySpec = {
   id: 'lamp',
   small: true,
@@ -646,6 +676,7 @@ export const LAMP: FamilySpec = {
   cost: (p) => FIT.lamp[p.kind as string]! + MARKER_COST.light,
 };
 
+/** The "book" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const BOOK: FamilySpec = {
   id: 'book',
   small: true,
@@ -673,6 +704,7 @@ export const TOOLS: FamilySpec = {
   cost: (p) => FIT.tools[p.kind as string]!,
 };
 
+/** The "mug" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const MUG: FamilySpec = {
   id: 'mug',
   small: true,
@@ -687,6 +719,7 @@ export const MUG: FamilySpec = {
   cost: (p) => FIT.mug[p.kind as string]! + (p.steam ? MARKER_COST.steam : 0),
 };
 
+/** The "teapot" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const TEAPOT: FamilySpec = {
   id: 'teapot',
   small: true,
@@ -701,6 +734,7 @@ export const TEAPOT: FamilySpec = {
   cost: (p) => FIT.teapot + (p.steam ? MARKER_COST.steam : 0),
 };
 
+/** The "sign" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const SIGN: FamilySpec = {
   id: 'sign',
   params: [
@@ -712,6 +746,7 @@ export const SIGN: FamilySpec = {
   cost: (p) => FIT.sign[p.kind as string]! + (p.light ? MARKER_COST.light : 0),
 };
 
+/** The "flag" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const FLAG: FamilySpec = {
   id: 'flag',
   params: [
@@ -723,6 +758,7 @@ export const FLAG: FamilySpec = {
   cost: () => FIT.flag,
 };
 
+/** The "antenna" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const ANTENNA: FamilySpec = {
   id: 'antenna',
   params: [
@@ -736,6 +772,7 @@ export const ANTENNA: FamilySpec = {
   cost: (p) => FIT.antenna[p.kind as string]!,
 };
 
+/** The "stairs" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const STAIRS: FamilySpec = {
   id: 'stairs',
   params: [
@@ -751,6 +788,7 @@ export const STAIRS: FamilySpec = {
   cost: (p) => FIT.stairs[p.kind as string]! + (p.rail ? FIT.stairsRail[p.kind as string]! : 0),
 };
 
+/** The "wagon" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const WAGON: FamilySpec = {
   id: 'wagon',
   params: [
@@ -761,6 +799,7 @@ export const WAGON: FamilySpec = {
   cost: (p) => FIT.wagon[p.kind as string]!,
 };
 
+/** The "balloon" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const BALLOON: FamilySpec = {
   id: 'balloon',
   params: [
@@ -771,6 +810,7 @@ export const BALLOON: FamilySpec = {
   cost: () => FIT.balloon,
 };
 
+/** The "birdhouse" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const BIRDHOUSE: FamilySpec = {
   id: 'birdhouse',
   params: [
@@ -784,6 +824,7 @@ export const BIRDHOUSE: FamilySpec = {
 
 // Hero families (K6c): the landmarks of the observatory, harbour, smithy, music and post topics.
 
+/** The "telescope" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const TELESCOPE: FamilySpec = {
   id: 'telescope',
   params: [
@@ -795,6 +836,7 @@ export const TELESCOPE: FamilySpec = {
   cost: (p) => FIT.telescope[p.kind as string]!,
 };
 
+/** The "boat" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const BOAT: FamilySpec = {
   id: 'boat',
   params: [
@@ -805,6 +847,7 @@ export const BOAT: FamilySpec = {
   cost: (p) => FIT.boat[p.kind as string]!,
 };
 
+/** The "forge" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const FORGE: FamilySpec = {
   id: 'forge',
   params: [
@@ -817,6 +860,7 @@ export const FORGE: FamilySpec = {
   cost: (p) => FIT.forge + (p.bellows ? FIT.bellows : 0),
 };
 
+/** The "gramophone" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const GRAMOPHONE: FamilySpec = {
   id: 'gramophone',
   params: [
@@ -828,6 +872,7 @@ export const GRAMOPHONE: FamilySpec = {
   cost: (p) => FIT.gramophone[p.case as string]!,
 };
 
+/** The "mailbox" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const MAILBOX: FamilySpec = {
   id: 'mailbox',
   params: [
@@ -847,6 +892,7 @@ export const MAILBOX: FamilySpec = {
 /** Body length of a cat at size 1 (planet units); other creatures are measured against it. */
 export const CAT_LENGTH = 0.018;
 
+/** The "cat" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const CAT: FamilySpec = {
   id: 'cat',
   small: true,
@@ -863,6 +909,7 @@ export const CAT: FamilySpec = {
   cost: () => FIT.cat,
 };
 
+/** The "dog" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const DOG: FamilySpec = {
   id: 'dog',
   creature: 'walk',
@@ -875,6 +922,7 @@ export const DOG: FamilySpec = {
   cost: () => FIT.dog,
 };
 
+/** The "fox" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const FOX: FamilySpec = {
   id: 'fox',
   creature: 'walk',
@@ -883,6 +931,7 @@ export const FOX: FamilySpec = {
   cost: () => FIT.fox,
 };
 
+/** The "robot" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const ROBOT: FamilySpec = {
   id: 'robot',
   creature: 'walk',
@@ -894,6 +943,7 @@ export const ROBOT: FamilySpec = {
   cost: () => FIT.robot,
 };
 
+/** The "snail" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const SNAIL: FamilySpec = {
   id: 'snail',
   small: true,
@@ -905,6 +955,7 @@ export const SNAIL: FamilySpec = {
   cost: () => FIT.snail,
 };
 
+/** The "owl" family: parameters, slots it offers and fits into, and its triangle cost. */
 export const OWL: FamilySpec = {
   id: 'owl',
   small: true,
@@ -1087,6 +1138,7 @@ export function availableFamilies(): string[] {
   return [...SPECS.keys()];
 }
 
+/** The spec of a family id, or undefined. */
 export function familySpec(id: string): FamilySpec | undefined {
   return SPECS.get(id);
 }

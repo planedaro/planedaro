@@ -50,6 +50,7 @@ import {
   withinBudget,
 } from './rules';
 
+/** One edit: add, move, turn, scale, recolour, re-roll, set a parameter or remove a node, or put it into a slot. */
 export type EditOp =
   | {
       op: 'add';
@@ -81,6 +82,7 @@ export type EditOp =
   | { op: 'cue-move'; index: number; t: number }
   | { op: 'cue-remove'; index: number };
 
+/** Why an edit was refused (unknown node, overlap, full cell, slot does not fit, over budget, …). */
 export type EditReason =
   | 'unknown-node'
   | 'unknown-family'
@@ -98,6 +100,7 @@ export type EditReason =
   | 'not-allowed'
   | 'invalid';
 
+/** Result of an edit: whether it was applied, and why not. */
 export interface EditResult {
   ok: boolean;
   reason?: EditReason;
@@ -109,6 +112,7 @@ export interface EditResult {
   notes: string[];
 }
 
+/** Options of `createEditor()`. */
 export interface EditorOptions {
   /** Snap surface positions to cell centres ("align"). Default off: positions stay free. */
   snap?: boolean;
@@ -116,6 +120,7 @@ export interface EditorOptions {
   history?: number;
 }
 
+/** A planet editor: applies one edit at a time, keeps every placement rule, and can undo and redo. */
 export interface Editor {
   /** The current recipe (always valid). Do not mutate it; apply operations instead. */
   readonly recipe: PlanetRecipe;
@@ -205,6 +210,7 @@ function slotsFit(r: PlanetRecipe, id: string): boolean {
   return true;
 }
 
+/** Starts an editor on a recipe (validated first). Every edit keeps the recipe valid; refused edits change nothing. */
 export function createEditor(start: PlanetRecipe, options: EditorOptions = {}): Editor {
   let current = validatePlanet(start).recipe;
   const past: PlanetRecipe[] = [];

@@ -39,6 +39,7 @@ function stand(g: Group, o: Group | Mesh, v: Vector3, R: number, lift = 0): void
   g.add(o);
 }
 
+/** Builds one fence from its checked params and colours (a family builder). */
 export const buildFence: FamilyBuilder = (p, c) => {
   const g = new Group();
   if (!c.ends) return g;
@@ -162,6 +163,7 @@ function deck(
   return boxUV(geo, 0.12);
 }
 
+/** Builds one bridge from its checked params and colours (a family builder). */
 export const buildBridge: FamilyBuilder = (p, c) => {
   const g = new Group();
   if (!c.ends) return g;
