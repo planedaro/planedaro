@@ -69,7 +69,42 @@ test('galaxy: 100 planets, four levels, budgets, keys, element', async ({ page }
   expect(overviewMs).toBeLessThanOrEqual(16);
 
   // Idle: clock paused, camera at rest → the frame loop stops by itself.
-  await expect.poll(async () => (await stats(page)).running, { timeout: 10_000 }).toBe(false);
+  // Diagnostics only (CI failed here once, 2026-12-15, not reproducible in the cloud): every poll
+  // records what the loop was doing, printed as one line whether the check passes or not. Rising
+  // `frames` = the loop keeps drawing; flat `frames` while running = a frame is scheduled but never
+  // delivered. `raf` = a fresh requestAnimationFrame fired within 1 s (the browser still paints).
+  const idle: string[] = [];
+  const idleStart = Date.now();
+  try {
+    await expect
+      .poll(
+        async () => {
+          const d = await page.evaluate(async () => {
+            const s = window.galaxyStats();
+            const raf = await Promise.race([
+              new Promise<boolean>((res) => requestAnimationFrame(() => res(true))),
+              new Promise<boolean>((res) => setTimeout(() => res(false), 1000)),
+            ]);
+            return {
+              running: s.running,
+              frames: s.frames,
+              frameMs: Math.round(s.frameMs),
+              queued: s.queued,
+              mids: s.mids,
+              lods: s.lods,
+              visible: document.visibilityState,
+              raf,
+            };
+          });
+          idle.push(`${Date.now() - idleStart}ms ${JSON.stringify(d)}`);
+          return d.running;
+        },
+        { timeout: 10_000 },
+      )
+      .toBe(false);
+  } finally {
+    console.log(`galaxy idle diagnostics: ${idle.join(' | ')}`);
+  }
 
   // --- close up
   await page.evaluate(() => window.galaxyView.focus(0));
