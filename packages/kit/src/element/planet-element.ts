@@ -125,6 +125,8 @@ export class PlanedaroPlanet extends HTMLElement {
   #status: HTMLElement;
   #recipe: PlanetRecipe | null = null;
   #built: BuiltPlanet | null = null;
+  /** True once the planet of the current recipe is compiled and `ready` was sent; `built` is null until then. */
+  #ready = false;
   #stage: Stage | null = null;
   #renderer: SharedRenderer | null = null;
   #holdsRenderer = false;
@@ -177,7 +179,7 @@ export class PlanedaroPlanet extends HTMLElement {
 
   /** The built planet (three.js object and controls) once ready, else null. */
   get built(): BuiltPlanet | null {
-    return this.#built;
+    return this.#ready ? this.#built : null;
   }
 
   /** Shows a recipe directly (instead of the code / src attributes). */
@@ -334,6 +336,8 @@ export class PlanedaroPlanet extends HTMLElement {
   }
 
   async #use(recipe: PlanetRecipe, warnings: string[], id: number): Promise<void> {
+    // The planet on show (if any) no longer matches the recipe: `built` waits for the new `ready`.
+    this.#ready = false;
     this.#recipe = recipe;
     this.#label();
     this.#pendingWarnings = warnings;
@@ -405,6 +409,7 @@ export class PlanedaroPlanet extends HTMLElement {
       this.#setStatus('');
       this.#view.dirty = true;
       wake();
+      this.#ready = true;
       this.#emit('ready', {
         name: recipe.name,
         triangles: built.stats.triangles,
@@ -416,6 +421,7 @@ export class PlanedaroPlanet extends HTMLElement {
   }
 
   #teardown(clearRecipe = true): void {
+    this.#ready = false;
     if (this.#built) {
       this.#stage?.showPlanet(null);
       this.#built.dispose();
@@ -549,7 +555,7 @@ export class PlanedaroPlanet extends HTMLElement {
   // --- helpers -----------------------------------------------------------------------------
 
   #need(): BuiltPlanet {
-    if (!this.#built || !this.#recipe)
+    if (!this.#ready || !this.#built || !this.#recipe)
       throw new Error('planedaro: the planet is not ready yet (wait for the ready event)');
     return this.#built;
   }
