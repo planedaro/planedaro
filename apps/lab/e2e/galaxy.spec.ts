@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type CDPSession, type Page } from '@playwright/test';
 
 /**
  * K9: a galaxy of 100 planets. Budgets from the plan ("100 planets smooth on a mid phone"):
@@ -28,6 +28,32 @@ const frameMedian = (page: Page, n: number) =>
     t.sort((a, b) => a - b);
     return t[Math.floor(t.length / 2)]!;
   }, n);
+
+/**
+ * Diagnostics: stops the CPU profile and lists the 12 functions with the most self time
+ * (`name url:line ms`), or why it could not.
+ */
+async function topSelfTime(cdp: CDPSession): Promise<string> {
+  try {
+    const stop = cdp.send('Profiler.stop');
+    const late = new Promise<never>((_, no) => setTimeout(() => no(new Error('stop timed out')), 20_000));
+    const { profile } = await Promise.race([stop, late]);
+    const self = new Map<number, number>();
+    const dt = profile.timeDeltas ?? [];
+    (profile.samples ?? []).forEach((id, i) => self.set(id, (self.get(id) ?? 0) + (dt[i] ?? 0)));
+    const total = new Map<string, number>();
+    for (const n of profile.nodes) {
+      const f = n.callFrame;
+      const key = `${f.functionName || '(anonymous)'} ${f.url.split('/').pop()}:${f.lineNumber + 1}`;
+      total.set(key, (total.get(key) ?? 0) + (self.get(n.id) ?? 0) / 1000);
+    }
+    const span = (profile.endTime - profile.startTime) / 1000;
+    const top = [...total].sort((x, y) => y[1] - x[1]).slice(0, 12);
+    return `${span.toFixed(0)} ms: ${top.map(([k, ms]) => `${k} ${ms.toFixed(0)}`).join(' | ')}`;
+  } catch (e) {
+    return `unavailable (${(e as Error).message})`;
+  }
+}
 
 /** Waits until the focused planet is built and nothing is queued. */
 const settle = (page: Page) =>
@@ -62,6 +88,15 @@ test('galaxy: 100 planets, four levels, budgets, keys, element', async ({ page }
   const baseline = s.memory;
 
   const cdp = await page.context().newCDPSession(page);
+  // Diagnostics only: in CI the page sometimes stops answering for 10 s+ right after the frames
+  // below. A CPU profile from here to the end of the idle check shows what the page is busy with.
+  const before = await page.evaluate(() => {
+    const st = window.galaxyStats();
+    return { running: st.running, frames: st.frames, drawCalls: st.drawCalls };
+  });
+  await cdp.send('Profiler.enable');
+  await cdp.send('Profiler.setSamplingInterval', { interval: 1000 });
+  await cdp.send('Profiler.start');
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   const overviewMs = await frameMedian(page, 30);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
@@ -80,18 +115,18 @@ test('galaxy: 100 planets, four levels, budgets, keys, element', async ({ page }
       .poll(
         async () => {
           const d = await page.evaluate(async () => {
-            const s = window.galaxyStats();
+            const st = window.galaxyStats();
             const raf = await Promise.race([
               new Promise<boolean>((res) => requestAnimationFrame(() => res(true))),
               new Promise<boolean>((res) => setTimeout(() => res(false), 1000)),
             ]);
             return {
-              running: s.running,
-              frames: s.frames,
-              frameMs: Math.round(s.frameMs),
-              queued: s.queued,
-              mids: s.mids,
-              lods: s.lods,
+              running: st.running,
+              frames: st.frames,
+              frameMs: Math.round(st.frameMs),
+              queued: st.queued,
+              mids: st.mids,
+              lods: st.lods,
               visible: document.visibilityState,
               raf,
             };
@@ -103,7 +138,8 @@ test('galaxy: 100 planets, four levels, budgets, keys, element', async ({ page }
       )
       .toBe(false);
   } finally {
-    console.log(`galaxy idle diagnostics: ${idle.join(' | ')}`);
+    console.log(`galaxy idle diagnostics: before ${JSON.stringify(before)} | ${idle.join(' | ')}`);
+    console.log(`galaxy idle profile: ${await topSelfTime(cdp)}`);
   }
 
   // --- close up
