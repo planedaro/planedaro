@@ -76,9 +76,20 @@ test('K4 edit: select and drag — every rule holds', async ({ page }, info) => 
   // Select: tapping an object selects it, and picking is fast enough without a BVH.
   const first = await selectSomething(page);
   await expect(page.locator('#ed-name')).toContainText(first.id);
+  // One tap is one timing, and one timing can land on a busy moment of the machine (CI failed
+  // once at 18 ms on 2026-12-16, 2-3 ms in the cloud). Tapping the selected object keeps it
+  // selected, so tap it until there are at least 5 timings and judge the median.
+  for (let i = (await edit(page, (e) => e.pickTimes())).length; i < 5; i++) {
+    await page.mouse.click(first.p.x, first.p.y);
+    await page.waitForTimeout(120);
+  }
+  await expect(page.locator('#ed-name')).toContainText(first.id);
   const picks = await edit(page, (e) => e.pickTimes());
+  const median = [...picks].sort((x, y) => x - y)[Math.floor(picks.length / 2)]!;
   info.annotations.push({ type: 'pick ms', description: picks.map((x) => x.toFixed(1)).join(' ') });
-  expect(Math.min(...picks)).toBeLessThan(16);
+  console.log(`edit pick times: ${picks.map((x) => x.toFixed(1)).join(' ')} ms, median ${median.toFixed(1)}`);
+  expect(picks.length).toBeGreaterThanOrEqual(5);
+  expect(median).toBeLessThan(16);
 
   // Drag: press on the selected object, move, release — it moves (or is refused and stays).
   const before = (await sound()).nodes.find((n) => n.id === first.id)!.at!;
