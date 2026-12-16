@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type CDPSession, type Page } from '@playwright/test';
 
 /**
  * K9: a galaxy of 100 planets. Budgets from the plan ("100 planets smooth on a mid phone"):
@@ -28,6 +28,53 @@ const frameMedian = (page: Page, n: number) =>
     t.sort((a, b) => a - b);
     return t[Math.floor(t.length / 2)]!;
   }, n);
+
+/**
+ * Diagnostics: stops the CPU profile and lists the 12 functions with the most self time
+ * (`name url:line ms`), or why it could not.
+ */
+async function topSelfTime(cdp: CDPSession): Promise<string> {
+  try {
+    const stop = cdp.send('Profiler.stop');
+    const late = new Promise<never>((_, no) => setTimeout(() => no(new Error('stop timed out')), 20_000));
+    const { profile } = await Promise.race([stop, late]);
+    const self = new Map<number, number>();
+    const dt = profile.timeDeltas ?? [];
+    (profile.samples ?? []).forEach((id, i) => self.set(id, (self.get(id) ?? 0) + (dt[i] ?? 0)));
+    const total = new Map<string, number>();
+    for (const n of profile.nodes) {
+      const f = n.callFrame;
+      const key = `${f.functionName || '(anonymous)'} ${f.url.split('/').pop()}:${f.lineNumber + 1}`;
+      total.set(key, (total.get(key) ?? 0) + (self.get(n.id) ?? 0) / 1000);
+    }
+    const span = (profile.endTime - profile.startTime) / 1000;
+    const top = [...total].sort((x, y) => y[1] - x[1]).slice(0, 12);
+    return `${span.toFixed(0)} ms: ${top.map(([k, ms]) => `${k} ${ms.toFixed(0)}`).join(' | ')}`;
+  } catch (e) {
+    return `unavailable (${(e as Error).message})`;
+  }
+}
+
+/**
+ * Waits until the GPU has finished everything the page sent it so far and returns how long that
+ * took (ms), or -1 when there is no WebGL2 context to ask (the WebGPU project). A fence is put at
+ * the end of the GPU queue and its status is read between tasks, so the page stays free meanwhile
+ * and no renderer state is touched. Gives up after 60 s (returns the time waited, the test goes on).
+ */
+const gpuDrain = (page: Page) =>
+  page.evaluate(async () => {
+    const gl = document.querySelector<HTMLCanvasElement>('#sky canvas')?.getContext('webgl2');
+    if (!gl) return -1;
+    const t0 = performance.now();
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!fence) return -1;
+    gl.flush();
+    while (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - t0 < 60_000) {
+      await new Promise((res) => setTimeout(res, 20));
+    }
+    gl.deleteSync(fence);
+    return performance.now() - t0;
+  });
 
 /** Waits until the focused planet is built and nothing is queued. */
 const settle = (page: Page) =>
@@ -62,14 +109,66 @@ test('galaxy: 100 planets, four levels, budgets, keys, element', async ({ page }
   const baseline = s.memory;
 
   const cdp = await page.context().newCDPSession(page);
+  // Diagnostics only: in CI the page sometimes stops answering for 10 s+ right after the frames
+  // below. A CPU profile from here to the end of the idle check shows what the page is busy with.
+  const before = await page.evaluate(() => {
+    const st = window.galaxyStats();
+    return { running: st.running, frames: st.frames, drawCalls: st.drawCalls };
+  });
+  await cdp.send('Profiler.enable');
+  await cdp.send('Profiler.setSamplingInterval', { interval: 1000 });
+  await cdp.send('Profiler.start');
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   const overviewMs = await frameMedian(page, 30);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   console.log(`overview frame (4x CPU): ${overviewMs.toFixed(2)} ms, ${s.drawCalls} calls`);
   expect(overviewMs).toBeLessThanOrEqual(16);
+  // The 30 frames above are handed to the GPU faster than a CI machine without one (a software
+  // GPU) can draw them. The page then waits for that queue at its next GPU call: in CI on
+  // 2026-12-16 that was 9 to 15 s of native time with the loop already stopped, so the idle check
+  // below timed out. Let the GPU catch up first and print how long it took. With a real GPU this is
+  // a few ms. The idle check itself is unchanged.
+  const drainMs = await gpuDrain(page);
+  console.log(`gpu queue after the frames: ${drainMs.toFixed(0)} ms`);
 
   // Idle: clock paused, camera at rest → the frame loop stops by itself.
-  await expect.poll(async () => (await stats(page)).running, { timeout: 10_000 }).toBe(false);
+  // Diagnostics only (CI failed here once, 2026-12-15, not reproducible in the cloud): every poll
+  // records what the loop was doing, printed as one line whether the check passes or not. Rising
+  // `frames` = the loop keeps drawing; flat `frames` while running = a frame is scheduled but never
+  // delivered. `raf` = a fresh requestAnimationFrame fired within 1 s (the browser still paints).
+  const idle: string[] = [];
+  const idleStart = Date.now();
+  try {
+    await expect
+      .poll(
+        async () => {
+          const d = await page.evaluate(async () => {
+            const st = window.galaxyStats();
+            const raf = await Promise.race([
+              new Promise<boolean>((res) => requestAnimationFrame(() => res(true))),
+              new Promise<boolean>((res) => setTimeout(() => res(false), 1000)),
+            ]);
+            return {
+              running: st.running,
+              frames: st.frames,
+              frameMs: Math.round(st.frameMs),
+              queued: st.queued,
+              mids: st.mids,
+              lods: st.lods,
+              visible: document.visibilityState,
+              raf,
+            };
+          });
+          idle.push(`${Date.now() - idleStart}ms ${JSON.stringify(d)}`);
+          return d.running;
+        },
+        { timeout: 10_000 },
+      )
+      .toBe(false);
+  } finally {
+    console.log(`galaxy idle diagnostics: before ${JSON.stringify(before)} | ${idle.join(' | ')}`);
+    console.log(`galaxy idle profile: ${await topSelfTime(cdp)}`);
+  }
 
   // --- close up
   await page.evaluate(() => window.galaxyView.focus(0));

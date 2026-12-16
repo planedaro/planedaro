@@ -1,3 +1,7 @@
 packages:
   - packages/*
   - apps/*
+
+# Security: svgo (via astro in apps/docs) pins css-what 7, which has known advisories.
+overrides:
+  css-what: ^8.1.0
