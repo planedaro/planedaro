@@ -55,6 +55,27 @@ async function topSelfTime(cdp: CDPSession): Promise<string> {
   }
 }
 
+/**
+ * Waits until the GPU has finished everything the page sent it so far and returns how long that
+ * took (ms), or -1 when there is no WebGL2 context to ask (the WebGPU project). A fence is put at
+ * the end of the GPU queue and its status is read between tasks, so the page stays free meanwhile
+ * and no renderer state is touched. Gives up after 60 s (returns the time waited, the test goes on).
+ */
+const gpuDrain = (page: Page) =>
+  page.evaluate(async () => {
+    const gl = document.querySelector<HTMLCanvasElement>('#sky canvas')?.getContext('webgl2');
+    if (!gl) return -1;
+    const t0 = performance.now();
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!fence) return -1;
+    gl.flush();
+    while (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - t0 < 60_000) {
+      await new Promise((res) => setTimeout(res, 20));
+    }
+    gl.deleteSync(fence);
+    return performance.now() - t0;
+  });
+
 /** Waits until the focused planet is built and nothing is queued. */
 const settle = (page: Page) =>
   expect
@@ -102,6 +123,13 @@ test('galaxy: 100 planets, four levels, budgets, keys, element', async ({ page }
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   console.log(`overview frame (4x CPU): ${overviewMs.toFixed(2)} ms, ${s.drawCalls} calls`);
   expect(overviewMs).toBeLessThanOrEqual(16);
+  // The 30 frames above are handed to the GPU faster than a CI machine without one (a software
+  // GPU) can draw them. The page then waits for that queue at its next GPU call: in CI on
+  // 2026-12-16 that was 9 to 15 s of native time with the loop already stopped, so the idle check
+  // below timed out. Let the GPU catch up first and print how long it took. With a real GPU this is
+  // a few ms. The idle check itself is unchanged.
+  const drainMs = await gpuDrain(page);
+  console.log(`gpu queue after the frames: ${drainMs.toFixed(0)} ms`);
 
   // Idle: clock paused, camera at rest → the frame loop stops by itself.
   // Diagnostics only (CI failed here once, 2026-12-15, not reproducible in the cloud): every poll
