@@ -88,7 +88,7 @@ const settle = (page: Page) =>
     )
     .toBe(true);
 
-test('galaxy: 100 planets, four levels, budgets, keys, element', async ({ page }, info) => {
+test('galaxy: 100 planets, four levels, budgets, keys, element @timing', async ({ page }, info) => {
   const q = (info.project.metadata as { query?: string }).query ?? '';
   test.skip(q === '' && !process.env.PLANEDARO_REAL_GPU, 'WebGPU project needs a real GPU');
   await page.setViewportSize({ width: 1000, height: 760 });

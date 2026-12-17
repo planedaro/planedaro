@@ -70,7 +70,7 @@ async function openEditor(page: Page, info: TestInfo) {
   return { errors, sound };
 }
 
-test('K4 edit: select and drag — every rule holds', async ({ page }, info) => {
+test('K4 edit: select and drag — every rule holds @timing', async ({ page }, info) => {
   const { errors, sound } = await openEditor(page, info);
 
   // Select: tapping an object selects it, and picking is fast enough without a BVH.
