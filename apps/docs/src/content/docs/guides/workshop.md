@@ -6,7 +6,9 @@ description: <planedaro-workshop> is the whole no-code planet maker as one eleme
 `<planedaro-workshop>` lets visitors make a planet without writing code: they pick cards, lock
 the ones they like, mix again, add rings and moons, share a link, download the birth card, the
 picture, the 3D model or the recipe, keep planets on a shelf in their own browser and see the
-shelf as a galaxy. Nothing is sent to a server.
+shelf as a galaxy. The galaxy window downloads the galaxy too (card PNG and SVG, a picture of the
+view, the `.galaxy.json` file) and puts its planets back on the shelf; "Open" in the share box takes
+a galaxy code, link or file as well as a planet. Nothing is sent to a server.
 
 It is built only on the kit's public entries; the planet in it is a
 [`<planedaro-planet>`](../planet-element/).
@@ -37,14 +39,15 @@ The file is loaded once and cached; load it only on the page that shows the work
 
 ## Attributes
 
-| Attribute   | What it does                                                                        |
-| ----------- | ----------------------------------------------------------------------------------- |
-| `lang`      | `tr` or `en` (else the page's `lang`, else English); can change while shown         |
-| `no-hash`   | do not read the planet from, or write it to, the address (`#p2.…`)                  |
-| `share-url` | base address for share links (default: this page)                                   |
-| `shelf-key` | `localStorage` key of the shelf (default `planedaro-shelf`)                         |
-| `webgl`     | draw with WebGL 2 even where WebGPU exists                                          |
-| `perf`      | adds a 100-planet galaxy test with live frame numbers (also `?perf` in the address) |
+| Attribute    | What it does                                                                        |
+| ------------ | ----------------------------------------------------------------------------------- |
+| `lang`       | `tr` or `en` (else the page's `lang`, else English); can change while shown         |
+| `no-hash`    | do not read the planet from, or write it to, the address (`#p2.…`)                  |
+| `share-url`  | base address for share links (default: this page)                                   |
+| `shelf-key`  | `localStorage` key of the shelf (default `planedaro-shelf`)                         |
+| `webgl`      | draw with WebGL 2 even where WebGPU exists                                          |
+| `perf`       | adds a 100-planet galaxy test with live frame numbers (also `?perf` in the address) |
+| `hide-title` | leaves out the element's own heading, for a page that already has a title           |
 
 Without `no-hash`, the planet on show is kept in the address (`#p2.…`), so the browser's back
 button and a copied address both work, and a share link opens the same planet.

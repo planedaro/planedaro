@@ -6,7 +6,9 @@ description: <planedaro-workshop>, kodsuz gezegen yapıcının tamamını tek ö
 `<planedaro-workshop>` ziyaretçilerin kod yazmadan gezegen yapmasını sağlar: kartları seçerler,
 beğendiklerini kilitler, yeniden karıştırır, halka ve ay ekler, bağlantı paylaşır; doğum kartını,
 resmi, 3B modeli ya da tarifi indirir, gezegenleri kendi tarayıcılarındaki rafta saklar ve rafı
-galaksi olarak görürler. Hiçbir şey bir sunucuya gönderilmez.
+galaksi olarak görürler. Galaksi penceresi galaksiyi de indirir (kart PNG ve SVG, o anki görüntünün
+resmi, `.galaxy.json` dosyası) ve gezegenlerini rafa geri koyar; paylaşım kutusundaki "Aç" gezegenin
+yanında galaksi kodunu, bağlantısını ya da dosyasını da açar. Hiçbir şey bir sunucuya gönderilmez.
 
 Yalnızca kitin herkese açık girişleri üzerine kuruludur; içindeki gezegen bir
 [`<planedaro-planet>`](../planet-element/)'tir.
@@ -37,14 +39,15 @@ Dosya bir kez yüklenir ve önbelleğe alınır; yalnızca atölyeyi gösteren s
 
 ## Öznitelikler
 
-| Öznitelik   | Ne yapar                                                                             |
-| ----------- | ------------------------------------------------------------------------------------ |
-| `lang`      | `tr` ya da `en` (yoksa sayfanın `lang`'i, o da yoksa İngilizce); açıkken değişebilir |
-| `no-hash`   | gezegeni adresten (`#p2.…`) okuma ve adrese yazma                                    |
-| `share-url` | paylaşım bağlantılarının temel adresi (varsayılan: bu sayfa)                         |
-| `shelf-key` | rafın `localStorage` anahtarı (varsayılan `planedaro-shelf`)                         |
-| `webgl`     | WebGPU olsa bile WebGL 2 ile çiz                                                     |
-| `perf`      | canlı kare sayılarıyla 100 gezegenlik galaksi testi ekler (adreste `?perf` de olur)  |
+| Öznitelik    | Ne yapar                                                                             |
+| ------------ | ------------------------------------------------------------------------------------ |
+| `lang`       | `tr` ya da `en` (yoksa sayfanın `lang`'i, o da yoksa İngilizce); açıkken değişebilir |
+| `no-hash`    | gezegeni adresten (`#p2.…`) okuma ve adrese yazma                                    |
+| `share-url`  | paylaşım bağlantılarının temel adresi (varsayılan: bu sayfa)                         |
+| `shelf-key`  | rafın `localStorage` anahtarı (varsayılan `planedaro-shelf`)                         |
+| `webgl`      | WebGPU olsa bile WebGL 2 ile çiz                                                     |
+| `perf`       | canlı kare sayılarıyla 100 gezegenlik galaksi testi ekler (adreste `?perf` de olur)  |
+| `hide-title` | öğenin kendi başlığını göstermez (sayfanın kendi başlığı varsa)                      |
 
 `no-hash` yoksa gösterilen gezegen adreste tutulur (`#p2.…`); tarayıcının geri düğmesi de
 kopyalanan adres de çalışır ve bir paylaşım bağlantısı aynı gezegeni açar.

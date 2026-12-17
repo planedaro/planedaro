@@ -54,6 +54,15 @@ export interface WorkshopText {
   galaxyClose: string;
   galaxyNeeds: string;
   galaxyName: string;
+  galaxyDownload: string;
+  galaxyCardPng: string;
+  galaxyCardSvg: string;
+  galaxyPicture: string;
+  galaxyFile: string;
+  galaxyToShelf: string;
+  galaxyOpened: (name: string) => string;
+  galaxyShelved: (count: number) => string;
+  galaxyShelfFull: (count: number, max: number) => string;
   ready: (name: string, objects: number) => string;
   building: string;
   failed: string;
@@ -102,7 +111,7 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
     openFile: 'Dosyadan aç',
     openButton: 'Aç',
     opened: (name) => `${name} açıldı.`,
-    openFailed: 'Bu kodda ya da dosyada gezegen bulunamadı.',
+    openFailed: 'Bu kodda ya da dosyada gezegen ya da galaksi bulunamadı.',
     download: 'İndir',
     cardPng: 'Doğum kartı (PNG)',
     cardSvg: 'Doğum kartı (SVG)',
@@ -123,6 +132,15 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
     galaxyClose: 'Kapat',
     galaxyNeeds: 'Galaksi için rafta en az iki gezegen olmalı.',
     galaxyName: 'Rafımın galaksisi',
+    galaxyDownload: 'Galaksiyi indir',
+    galaxyCardPng: 'Galaksi kartı (PNG)',
+    galaxyCardSvg: 'Galaksi kartı (SVG)',
+    galaxyPicture: 'Galaksi resmi (PNG)',
+    galaxyFile: 'Galaksi dosyası (JSON)',
+    galaxyToShelf: 'Gezegenlerini rafa koy',
+    galaxyOpened: (name) => `${name} galaksisi açıldı.`,
+    galaxyShelved: (count) => (count ? `${count} gezegen rafa kondu.` : 'Bu gezegenlerin hepsi zaten rafta.'),
+    galaxyShelfFull: (count, max) => `${count} gezegen rafa kondu; raf doldu (en çok ${max} gezegen).`,
     ready: (name, objects) => `${name} hazır: ${objects} nesne.`,
     building: 'Gezegen kuruluyor…',
     failed: 'Gezegen kurulamadı.',
@@ -169,7 +187,7 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
     openFile: 'Open a file',
     openButton: 'Open',
     opened: (name) => `${name} is open.`,
-    openFailed: 'No planet found in this code or file.',
+    openFailed: 'No planet or galaxy found in this code or file.',
     download: 'Download',
     cardPng: 'Birth card (PNG)',
     cardSvg: 'Birth card (SVG)',
@@ -190,6 +208,19 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
     galaxyClose: 'Close',
     galaxyNeeds: 'A galaxy needs at least two planets on the shelf.',
     galaxyName: 'My shelf galaxy',
+    galaxyDownload: 'Download the galaxy',
+    galaxyCardPng: 'Galaxy card (PNG)',
+    galaxyCardSvg: 'Galaxy card (SVG)',
+    galaxyPicture: 'Galaxy picture (PNG)',
+    galaxyFile: 'Galaxy file (JSON)',
+    galaxyToShelf: 'Put its planets on the shelf',
+    galaxyOpened: (name) => `The galaxy ${name} is open.`,
+    galaxyShelved: (count) =>
+      count
+        ? `${count} ${count === 1 ? 'planet is' : 'planets are'} on the shelf now.`
+        : 'These planets are all on the shelf already.',
+    galaxyShelfFull: (count, max) =>
+      `${count} ${count === 1 ? 'planet' : 'planets'} put on the shelf; it is full now (at most ${max} planets).`,
     ready: (name, objects) => `${name} is ready: ${objects} objects.`,
     building: 'Building the planet…',
     failed: 'The planet could not be built.',

@@ -31,6 +31,7 @@ export const css = `
 :host([hidden]) { display: none; }
 * { box-sizing: border-box; }
 .wrap { padding: 14px; display: grid; gap: 14px; }
+h2[hidden] { display: none; }
 h2 { margin: 0; font-size: 1.25em; font-weight: 600; letter-spacing: 0.01em; }
 .main { display: grid; gap: 14px; grid-template-columns: 1fr; }
 @container (min-width: 780px) {
@@ -63,7 +64,10 @@ button, .file {
   border-radius: 8px; min-height: 36px; min-width: 36px; padding: 4px 10px; cursor: pointer;
 }
 button:hover, .file:hover { border-color: var(--accent); }
-button.icon { padding: 0; width: 36px; font-size: 1.05em; line-height: 1; }
+button.icon { padding: 0; width: 36px; font-size: 1.05em; line-height: 1; display: inline-grid; place-items: center; }
+button.icon svg { display: block; pointer-events: none; }
+.i-lock .shut, button[aria-pressed=true] .i-lock .open { display: none; }
+button[aria-pressed=true] .i-lock .shut { display: inline; }
 button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; padding: 6px 18px; }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -85,15 +89,23 @@ details[open] > summary { margin-bottom: 8px; }
 .downloads { display: grid; grid-template-columns: repeat(auto-fill, minmax(11em, 1fr)); gap: 6px; }
 .note { margin: 6px 0 0; color: var(--muted); font-size: 0.85em; }
 .notes { margin: 0; padding-left: 1.2em; color: var(--muted); font-size: 0.9em; }
-.status { margin: 0; min-height: 1.45em; color: var(--muted); }
+.status, .gstatus { margin: 0; min-height: 1.45em; color: var(--muted); }
 .file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .file { position: relative; display: inline-flex; align-items: center; }
 .file:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 dialog { width: min(96vw, 1100px); height: min(88vh, 800px); padding: 0; border: 1px solid var(--line);
   border-radius: var(--r); background: var(--bg); color: var(--ink); }
 dialog::backdrop { background: #000a; }
+dialog[open] { display: flex; flex-direction: column; }
 dialog .head { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; gap: 8px; }
-dialog planedaro-galaxy { display: block; width: 100%; height: calc(100% - 54px); }
+dialog .tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 6px; }
+@container (max-width: 520px) {
+  dialog .tools { display: grid; grid-template-columns: 1fr 1fr; }
+  dialog .tools button { font-size: 0.85em; padding-inline: 6px; }
+  dialog .tools button:last-child { grid-column: 1 / -1; }
+}
+dialog .gstatus { padding: 0 12px 6px; font-size: 0.9em; }
+dialog planedaro-galaxy { display: block; width: 100%; flex: 1; min-height: 0; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 `;
