@@ -409,6 +409,21 @@ export function mixPlanet(input: MixInput): MixResult {
   const life = planDwellers(mix.dweller, mix.climate, seed);
   spent += life.cost;
 
+  // A `near` object that found no room next to what was already placed gets one more chance
+  // after every group is down: its anchors may come later in the list (theatre lanterns stand
+  // by the tent and by houses, which are placed after them). The second try has its own random
+  // stream, so a planet where everything fitted the first time comes out exactly as before.
+  const retries: {
+    g: GroupRule;
+    gi: number;
+    i: number;
+    spec: FamilySpec;
+    params: Params;
+    plan: ReturnType<typeof planFill>;
+    scale: number;
+  }[] = [];
+  const skippedBy = new Map<string, number>();
+
   rule.groups.forEach((g: GroupRule, gi) => {
     const spec = familySpec(g.family);
     if (!spec) {
@@ -429,7 +444,8 @@ export function mixPlanet(input: MixInput): MixResult {
       const scale = g.scale ? grid(rng.float(g.scale[0], g.scale[1]), 0.01) : 1;
       const v = spot(g.zone, spec.footprint(readParams(spec, params)) * scale, rng, g.near);
       if (!v) {
-        skipped++;
+        if (g.zone === 'near') retries.push({ g, gi, i, spec, params, plan, scale });
+        else skipped++;
         continue;
       }
       const anchor: Placed | null = nearAnchor;
@@ -437,7 +453,27 @@ export function mixPlanet(input: MixInput): MixResult {
       const node = add(g.family, v, params, rng, g.zone, scale, facing);
       if (plan.out.length) fillSlots(node, plan.out);
     }
-    if (skipped) notes.push(`${skipped} × ${g.family} found no free ground`);
+    if (skipped) skippedBy.set(`${gi}`, skipped);
+  });
+
+  for (const { g, gi, i, spec, params, plan, scale } of retries) {
+    const rng = makeRng(subSeed(seed, `near-again:${gi}:${i}`));
+    const v = affordable(spec.cost(readParams(spec, params)) + plan.cost)
+      ? spot(g.zone, spec.footprint(readParams(spec, params)) * scale, rng, g.near)
+      : null;
+    if (!v) {
+      skippedBy.set(`${gi}`, (skippedBy.get(`${gi}`) ?? 0) + 1);
+      continue;
+    }
+    // Set by spot(); a plain read would be narrowed to its initial null here.
+    const anchor = nearAnchor as Placed | null;
+    const facing = g.face && anchor ? grid(rotTowards(v, anchor.v), 0.01) % 1 : undefined;
+    const node = add(g.family, v, params, rng, g.zone, scale, facing);
+    if (plan.out.length) fillSlots(node, plan.out);
+  }
+  rule.groups.forEach((g, gi) => {
+    const n = skippedBy.get(`${gi}`);
+    if (n) notes.push(`${n} × ${g.family} found no free ground`);
   });
 
   // Pipes between nearby buildings, only where the path is clear.

@@ -9313,6 +9313,21 @@
           "colors": {},
           "motion": [],
           "slots": {}
+        },
+        {
+          "id": "n35",
+          "family": "lantern",
+          "params": {
+            "height": 0.119,
+            "cage": "square",
+            "arms": 1
+          },
+          "at": [0.1005, 0.634],
+          "rot": 0.22,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {}
         }
       ],
       "sketches": {},
@@ -9343,32 +9358,37 @@
           "do": "blink"
         },
         {
-          "t": 2.3,
+          "t": 1.9,
+          "node": "n35",
+          "do": "blink"
+        },
+        {
+          "t": 2.55,
           "node": "n10",
           "do": "shake"
         },
         {
-          "t": 2.55,
+          "t": 2.85,
           "node": "n11",
           "do": "shake"
         },
         {
-          "t": 2.85,
+          "t": 3.15,
           "node": "n12",
           "do": "shake"
         },
         {
-          "t": 3.55,
+          "t": 3.85,
           "node": "n2",
           "do": "jump"
         },
         {
-          "t": 3.85,
+          "t": 4.1,
           "node": "n3",
           "do": "jump"
         },
         {
-          "t": 4.1,
+          "t": 4.45,
           "node": "n4",
           "do": "jump"
         }
