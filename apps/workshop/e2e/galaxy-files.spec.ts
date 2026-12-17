@@ -134,11 +134,18 @@ test('the galaxy window saves the galaxy, and every file opens it again', async 
     'my-shelf-galaxy.galaxy.json',
   ]) {
     const ready = nextGalaxy(page);
+    const started = Date.now();
     await shadow(page)
       .locator('input[type=file]')
       .setInputFiles({ name, mimeType: types[name.split('.').pop()!]!, buffer: files[name]! });
     // The message first: a file that holds no galaxy says so at once (no ready event would come).
-    await expect(galaxyStatus(page), name).toHaveText('The galaxy My shelf galaxy is open.');
+    // Diagnostics only (CI failed here once on the card PNG, not reproducible in the cloud): how
+    // long the message took, printed whether the check passes or not. The 5 s limit is unchanged.
+    try {
+      await expect(galaxyStatus(page), name).toHaveText('The galaxy My shelf galaxy is open.');
+    } finally {
+      console.log(`galaxy open ${name} (${files[name]!.length} bytes): ${Date.now() - started} ms`);
+    }
     expect(await ready, name).toBe(2);
     await shadow(page).getByRole('button', { name: 'Close' }).click();
   }

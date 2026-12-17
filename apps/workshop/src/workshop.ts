@@ -517,9 +517,19 @@ export class PlanedaroWorkshop extends HTMLElement {
       const f = file.files?.[0];
       file.value = '';
       if (!f) return;
-      const r = await readPlanet(f);
+      // Say at once that the file is being read (a card PNG is over 1 MB), and read its bytes only
+      // once: they are tried as a planet first, then as a galaxy.
+      this.#say(t.working);
+      let bytes: Uint8Array;
+      try {
+        bytes = new Uint8Array(await f.arrayBuffer());
+      } catch {
+        this.#say(t.openFailed);
+        return;
+      }
+      const r = await readPlanet(bytes);
       if (r) this.#adopt(r.recipe);
-      else if (!(await this.#openGalaxyFrom(f))) this.#say(t.openFailed);
+      else if (!(await this.#openGalaxyFrom(bytes))) this.#say(t.openFailed);
     });
     return el(
       'details',
@@ -832,7 +842,7 @@ export class PlanedaroWorkshop extends HTMLElement {
   }
 
   /** Opens a galaxy from a code, a link or a file; false when there is none in it. */
-  async #openGalaxyFrom(input: string | Blob): Promise<boolean> {
+  async #openGalaxyFrom(input: string | Uint8Array): Promise<boolean> {
     const r = await readGalaxy(input);
     if (!r) return false;
     await this.#showGalaxy(r.galaxy);
