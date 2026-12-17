@@ -6,7 +6,12 @@ import starlight from '@astrojs/starlight';
 // The API reference pages are generated (scripts/api-docs.mjs) and exist in English only;
 // Starlight shows them on Turkish pages too, with a note that they are not translated.
 export default defineConfig({
+  // Where the site is published: used for the sitemap and canonical links. The deploy workflow
+  // (.github/workflows/docs.yml) builds with the defaults below; a custom domain later means
+  // DOCS_SITE=https://<domain> and DOCS_BASE=/ there, nothing else.
+  site: process.env.DOCS_SITE ?? 'https://planedaro.github.io',
   // Relative links keep the built site working under any path (GitHub Pages project site, a sub-folder).
+  // Local `pnpm docs` stays at the root; the published site lives under /planedaro/.
   base: process.env.DOCS_BASE ?? '/',
   // three.js and the kit make big chunks on purpose (the live examples load them on demand).
   vite: { build: { chunkSizeWarningLimit: 2000 } },
