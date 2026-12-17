@@ -10,6 +10,11 @@
  *   shelf-key  localStorage key of the shelf (default `planedaro-shelf`)
  *   webgl      draw with WebGL 2 even where WebGPU exists
  *   perf       adds a "100 planets" galaxy test with live frame numbers (also `?perf` in the address)
+ *   hide-title leaves out the element's own "Planet workshop" heading (for a page that has its own)
+ *
+ * The galaxy window saves the galaxy on show (card PNG/SVG, a picture of the view, the galaxy
+ * file) and puts its planets on the shelf. "Open" in the share box takes a galaxy too: a `g1.`
+ * code or link, a `.galaxy.json`, or a galaxy card or picture PNG opens in the galaxy window.
  *
  * Built only on the kit's public entries. The planet itself is a `<planedaro-planet>`, so
  * painting, the shared renderer, dragging and poking work exactly as documented there.
@@ -22,12 +27,17 @@ import {
   freshSeed,
   mixGalaxy,
   encodeGalaxy,
+  galaxyFileNames,
   planetFileNames,
+  pngWithText,
+  readGalaxy,
   readPlanet,
+  toGalaxyJson,
   toPlanetJson,
+  type GalaxyRecipe,
   type PlanetRecipe,
 } from '@planedaro/kit/core';
-import { birthCardSvg } from '@planedaro/kit/card';
+import { birthCardSvg, galaxyCardSvg } from '@planedaro/kit/card';
 import {
   definePlanetElement,
   defineGalaxyElement,
@@ -35,10 +45,10 @@ import {
   type PlanedaroPlanet,
 } from '@planedaro/kit/element';
 import { toGlb } from '@planedaro/kit/export';
-import type { GalaxyViewStats } from '@planedaro/kit/galaxy';
+import type { GalaxyView, GalaxyViewStats } from '@planedaro/kit/galaxy';
 import { en, tr, type Locale } from '@planedaro/kit/locales';
 import { CARDS, PALETTES, cardChoices, type CardName } from '@planedaro/kit/mixer';
-import { cardPng, downloadBytes, planetPng, pngDataUrl } from '@planedaro/kit/view';
+import { cardPng, downloadBytes, galaxyCardPng, planetPng, pngDataUrl } from '@planedaro/kit/view';
 import { css } from './style';
 import { pickText, type WorkshopText } from './text';
 import {
@@ -86,9 +96,57 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return e;
 }
 
+/**
+ * Line icons drawn with the text colour (`currentColor`), so a site's theme colours them too.
+ * The lock shows its shackle open, and closed once the button is pressed (see style.ts).
+ */
+type Shape = readonly [tag: string, attrs: Readonly<Record<string, string>>];
+const PIP = { r: '1.1', fill: 'currentColor', stroke: 'none' } as const;
+const ICONS: Record<'dice' | 'lock', readonly Shape[]> = {
+  dice: [
+    ['rect', { x: '4', y: '4', width: '16', height: '16', rx: '3.5' }],
+    ['circle', { cx: '9', cy: '9', ...PIP }],
+    ['circle', { cx: '15', cy: '15', ...PIP }],
+    ['circle', { cx: '15', cy: '9', ...PIP }],
+    ['circle', { cx: '9', cy: '15', ...PIP }],
+    ['circle', { cx: '12', cy: '12', ...PIP }],
+  ],
+  lock: [
+    ['rect', { x: '5', y: '11', width: '14', height: '10', rx: '2.5' }],
+    ['path', { class: 'shut', d: 'M8 11V8a4 4 0 0 1 8 0v3' }],
+    ['path', { class: 'open', d: 'M8 11V8a4 4 0 0 1 7.6-1.7' }],
+    ['path', { d: 'M12 15v2.5' }],
+  ],
+};
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function svgEl(tag: string, attrs: Readonly<Record<string, string>>): SVGElement {
+  const e = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  return e;
+}
+
+function icon(name: keyof typeof ICONS): SVGElement {
+  const svg = svgEl('svg', {
+    viewBox: '0 0 24 24',
+    width: '20',
+    height: '20',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '1.6',
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+    focusable: 'false',
+    class: `i-${name}`,
+  });
+  svg.append(...ICONS[name].map(([tag, attrs]) => svgEl(tag, attrs)));
+  return svg;
+}
+
 export class PlanedaroWorkshop extends HTMLElement {
   static get observedAttributes(): readonly string[] {
-    return ['lang'];
+    return ['lang', 'hide-title'];
   }
 
   #root: ShadowRoot;
@@ -99,6 +157,9 @@ export class PlanedaroWorkshop extends HTMLElement {
   #shownKey = '';
   #planet: PlanedaroPlanet | null = null;
   #status: HTMLElement | null = null;
+  #galaxyStatus: HTMLElement | null = null;
+  /** The galaxy in the galaxy window (made from the shelf, or opened from a file or a code). */
+  #galaxy: GalaxyRecipe | null = null;
   #rows = new Map<
     CardName,
     { value: HTMLSelectElement | HTMLInputElement[] | HTMLInputElement; lock: HTMLButtonElement }
@@ -152,7 +213,13 @@ export class PlanedaroWorkshop extends HTMLElement {
   }
 
   attributeChangedCallback(name: string, old: string | null, value: string | null): void {
-    if (name !== 'lang' || old === value || !this.#built) return;
+    if (old === value || !this.#built) return;
+    if (name === 'hide-title') {
+      const h = this.#root.querySelector('h2');
+      if (h) h.hidden = value !== null;
+      return;
+    }
+    if (name !== 'lang') return;
     this.#t = pickText(value || document.documentElement.lang);
     this.#render();
     this.#planet?.setAttribute('lang', this.#t.code);
@@ -303,7 +370,7 @@ export class PlanedaroWorkshop extends HTMLElement {
     const wrap = el(
       'div',
       { class: 'wrap', part: 'root' },
-      el('h2', {}, t.title),
+      el('h2', this.hasAttribute('hide-title') ? { hidden: '' } : {}, t.title),
       el('div', { class: 'main' }, stage, panel),
       this.#galaxyDialog(),
     );
@@ -367,7 +434,7 @@ export class PlanedaroWorkshop extends HTMLElement {
     const roll = el(
       'button',
       { type: 'button', class: 'icon', 'aria-label': t.roll(label), title: t.roll(label) },
-      '🎲',
+      icon('dice'),
     );
     roll.addEventListener('click', () => {
       if (card === 'palette') {
@@ -389,7 +456,7 @@ export class PlanedaroWorkshop extends HTMLElement {
         title: t.lock(label),
         'aria-pressed': 'false',
       },
-      '🔒',
+      icon('lock'),
     );
     lock.addEventListener('click', () => {
       this.#made = { ...this.#made, state: toggleLock(this.#made.state, card) };
@@ -430,11 +497,13 @@ export class PlanedaroWorkshop extends HTMLElement {
     });
     const open = el('button', { type: 'button' }, t.openButton);
     const openCode = async () => {
-      const r = await readPlanet(code.value.trim());
+      const text = code.value.trim();
+      const r = await readPlanet(text);
       if (r) {
         code.value = '';
         this.#adopt(r.recipe);
-      } else this.#say(t.openFailed);
+      } else if (await this.#openGalaxyFrom(text)) code.value = '';
+      else this.#say(t.openFailed);
     };
     open.addEventListener('click', () => void openCode());
     code.addEventListener('keydown', (e) => {
@@ -448,9 +517,19 @@ export class PlanedaroWorkshop extends HTMLElement {
       const f = file.files?.[0];
       file.value = '';
       if (!f) return;
-      const r = await readPlanet(f);
+      // Say at once that the file is being read (a card PNG is over 1 MB), and read its bytes only
+      // once: they are tried as a planet first, then as a galaxy.
+      this.#say(t.working);
+      let bytes: Uint8Array;
+      try {
+        bytes = new Uint8Array(await f.arrayBuffer());
+      } catch {
+        this.#say(t.openFailed);
+        return;
+      }
+      const r = await readPlanet(bytes);
       if (r) this.#adopt(r.recipe);
-      else this.#say(t.openFailed);
+      else if (!(await this.#openGalaxyFrom(bytes))) this.#say(t.openFailed);
     });
     return el(
       'details',
@@ -522,11 +601,35 @@ export class PlanedaroWorkshop extends HTMLElement {
   }
 
   #galaxyDialog(): HTMLElement {
-    const close = el('button', { type: 'button' }, this.#t.galaxyClose);
+    const t = this.#t;
+    const close = el('button', { type: 'button' }, t.galaxyClose);
+    const btn = (label: string, run: () => Promise<void>) => {
+      const b = el('button', { type: 'button' }, label);
+      b.addEventListener('click', () => void this.#work(run));
+      return b;
+    };
+    const tools = el(
+      'div',
+      { class: 'tools', role: 'group', 'aria-label': t.galaxyDownload },
+      btn(t.galaxyCardPng, () => this.#saveGalaxyCard('png')),
+      btn(t.galaxyCardSvg, () => this.#saveGalaxyCard('svg')),
+      btn(t.galaxyPicture, () => this.#saveGalaxyPicture()),
+      btn(t.galaxyFile, async () => this.#saveGalaxyFile()),
+      btn(t.galaxyToShelf, () => this.#galaxyToShelf()),
+    );
+    // Not `.status`: that class names the one status line under the planet.
+    this.#galaxyStatus = el('p', { class: 'gstatus', role: 'status', 'aria-live': 'polite' });
     const d = el(
       'dialog',
-      { 'aria-label': this.#t.galaxy },
-      el('div', { class: 'head' }, el('strong', {}, this.#t.galaxyName), close),
+      { 'aria-label': t.galaxy },
+      el(
+        'div',
+        { class: 'head' },
+        el('strong', { 'data-galaxy-name': '' }, this.#galaxy?.name || t.galaxyName),
+        close,
+      ),
+      tools,
+      this.#galaxyStatus,
     );
     close.addEventListener('click', () => d.close());
     d.addEventListener('close', () => d.querySelector('planedaro-galaxy')?.remove());
@@ -719,12 +822,102 @@ export class PlanedaroWorkshop extends HTMLElement {
         if (r) planets.push(r.recipe);
       }
     const seed = planets.reduce((h, p) => (Math.imul(h, 31) + p.seed) >>> 0, 7);
-    const code = await encodeGalaxy(mixGalaxy({ seed, planets, name: t.galaxyName }));
+    const { dialog, element } = await this.#showGalaxy(mixGalaxy({ seed, planets, name: t.galaxyName }));
+    if (perf) this.#measure(dialog, element);
+  }
+
+  /** Puts a galaxy into the galaxy window and opens it. */
+  async #showGalaxy(g: GalaxyRecipe): Promise<{ dialog: HTMLDialogElement; element: HTMLElement }> {
+    this.#galaxy = g;
+    const code = await encodeGalaxy(g);
     const d = this.#root.querySelector('dialog')!;
-    const g = el('planedaro-galaxy', { code, lang: t.code });
-    d.append(g);
-    d.showModal();
-    if (perf) this.#measure(d, g);
+    d.querySelector('planedaro-galaxy')?.remove();
+    const name = d.querySelector('[data-galaxy-name]');
+    if (name) name.textContent = g.name || this.#t.galaxyName;
+    if (this.#galaxyStatus) this.#galaxyStatus.textContent = '';
+    const element = el('planedaro-galaxy', { code, lang: this.#t.code });
+    d.append(element);
+    if (!d.open) d.showModal();
+    return { dialog: d, element };
+  }
+
+  /** Opens a galaxy from a code, a link or a file; false when there is none in it. */
+  async #openGalaxyFrom(input: string | Uint8Array): Promise<boolean> {
+    const r = await readGalaxy(input);
+    if (!r) return false;
+    await this.#showGalaxy(r.galaxy);
+    this.#say(this.#t.galaxyOpened(r.galaxy.name || this.#t.galaxyName));
+    return true;
+  }
+
+  #shownGalaxy(): GalaxyRecipe {
+    if (!this.#galaxy) throw new Error('no galaxy on show');
+    return this.#galaxy;
+  }
+
+  async #saveGalaxyCard(kind: 'png' | 'svg'): Promise<void> {
+    const g = this.#shownGalaxy();
+    const names = galaxyFileNames(g);
+    if (kind === 'svg') {
+      const svg = galaxyCardSvg(g, { locale: this.#locale() });
+      downloadBytes(new TextEncoder().encode(svg), names.svg, 'image/svg+xml');
+      this.#say(this.#t.saved(names.svg));
+    } else {
+      const { CARD_FONT_FACES } = await import('@planedaro/kit/card-font');
+      const bytes = await galaxyCardPng(g, { locale: this.#locale(), embedFonts: CARD_FONT_FACES });
+      downloadBytes(bytes, names.card, 'image/png');
+      this.#say(this.#t.saved(names.card));
+    }
+  }
+
+  /**
+   * A PNG of the galaxy as the window shows it now, with the galaxy code inside (the picture
+   * opens the galaxy again). The frame is drawn and read in the same task, so the canvas still
+   * holds it (the renderer does not keep its drawing buffer between frames).
+   */
+  async #saveGalaxyPicture(): Promise<void> {
+    const g = this.#shownGalaxy();
+    const element = this.#root.querySelector('planedaro-galaxy') as
+      (HTMLElement & { view: GalaxyView | null }) | null;
+    const view = element?.view;
+    if (!view) throw new Error('the galaxy is not ready yet');
+    view.frame();
+    const url = view.canvas.toDataURL('image/png');
+    const raw = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+    const bytes = pngWithText(raw, await encodeGalaxy(g));
+    if (!bytes) throw new Error('the galaxy code could not be stored in the picture');
+    const name = galaxyFileNames(g).card.replace(/-galaxy-card\.png$/, '-galaxy.png');
+    downloadBytes(bytes, name, 'image/png');
+    this.#say(this.#t.saved(name));
+  }
+
+  #saveGalaxyFile(): void {
+    const g = this.#shownGalaxy();
+    const name = galaxyFileNames(g).json;
+    downloadBytes(new TextEncoder().encode(toGalaxyJson(g)), name, 'application/json');
+    this.#say(this.#t.saved(name));
+  }
+
+  /** Puts the galaxy's planets on the shelf (the ones already there are kept once). */
+  async #galaxyToShelf(): Promise<void> {
+    const g = this.#shownGalaxy();
+    let shelf = this.#shelf;
+    let added = 0;
+    let full = false;
+    for (const o of g.orbits) {
+      const { code } = await encodePlanet(o.planet);
+      const next = addToShelf(shelf, { name: o.planet.name, code });
+      if (!next) {
+        full = true;
+        break;
+      }
+      if (next.length > shelf.length) added++;
+      shelf = next;
+    }
+    this.#shelf = shelf;
+    writeShelf(this.#store(), this.#shelfKey(), shelf);
+    this.#drawShelf();
+    this.#say(full ? this.#t.galaxyShelfFull(added, SHELF_MAX) : this.#t.galaxyShelved(added));
   }
 
   /** Live numbers under the galaxy: frame rate as the browser paints it, draw calls, triangles. */
@@ -762,8 +955,10 @@ export class PlanedaroWorkshop extends HTMLElement {
 
   // --- helpers -------------------------------------------------------------------------------
 
+  /** Status line under the planet, and in the galaxy window while it is open (it covers the page). */
   #say(text: string): void {
     if (this.#status) this.#status.textContent = text;
+    if (this.#galaxyStatus) this.#galaxyStatus.textContent = text;
   }
 
   #emit(type: string, detail: unknown): void {

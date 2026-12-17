@@ -44,30 +44,34 @@ const MOODS: Record<string, MoodLight> = {
     env: 1,
   },
   'golden-dusk': {
+    // Brighter since 0.2 (Zehra: evening planets read too dark on a page): a stronger warm sun
+    // and a lighter violet sky fill; windows still come on (night 0.45).
     night: 0.45,
-    key: '#ffae66',
-    keyIntensity: 2.1,
-    hemiSky: '#8d86b8',
-    hemiGround: '#2a1a12',
-    hemiIntensity: 0.5,
-    rim: '#7f8fff',
-    rimIntensity: 1.3,
+    key: '#ffb574',
+    keyIntensity: 2.8,
+    hemiSky: '#a49cc8',
+    hemiGround: '#3a2618',
+    hemiIntensity: 0.9,
+    rim: '#8e9cff',
+    rimIntensity: 1.4,
     background: '#160f22',
-    env: 0.7,
+    env: 0.8,
   },
   'night-lamp': {
     // Moonlit, not black (K6b): dark palettes (deep red sand, violet crystal) still read as
-    // shapes, while windows and lamps stay the brightest things on the planet.
+    // shapes, while windows and lamps stay the brightest things on the planet. Since 0.2 the
+    // moon is brighter and the sky fill lighter (Zehra: night planets read too dark on a page);
+    // the light stays cool and blue, so it still looks like night next to the warm windows.
     night: 1,
-    key: '#aebcff',
-    keyIntensity: 1.15,
-    hemiSky: '#5c6a9e',
-    hemiGround: '#1c1914',
-    hemiIntensity: 0.6,
-    rim: '#7d93ff',
-    rimIntensity: 1.25,
+    key: '#b8c6ff',
+    keyIntensity: 1.95,
+    hemiSky: '#7383bd',
+    hemiGround: '#26221b',
+    hemiIntensity: 1.15,
+    rim: '#8aa0ff',
+    rimIntensity: 1.45,
     background: '#05070f',
-    env: 0.45,
+    env: 0.7,
   },
   rainy: {
     // K7: grey daylight under clouds; windows glow a little, the planet's rain falls (see
@@ -85,16 +89,17 @@ const MOODS: Record<string, MoodLight> = {
   },
   festive: {
     // K7: a warm evening with every light on; the planet sets off fireworks.
+    // Brighter since 0.2, like golden dusk.
     night: 0.75,
-    key: '#ffc58a',
-    keyIntensity: 1.6,
-    hemiSky: '#7d6aa8',
-    hemiGround: '#24160f',
-    hemiIntensity: 0.6,
-    rim: '#c08aff',
-    rimIntensity: 1.3,
+    key: '#ffc994',
+    keyIntensity: 2.25,
+    hemiSky: '#9480c0',
+    hemiGround: '#32201a',
+    hemiIntensity: 1,
+    rim: '#c896ff',
+    rimIntensity: 1.4,
     background: '#160b26',
-    env: 0.55,
+    env: 0.65,
   },
 };
 
