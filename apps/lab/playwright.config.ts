@@ -12,6 +12,9 @@ const gpuFlags = realGpu
   ? ['--enable-unsafe-webgpu']
   : ['--enable-unsafe-webgpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 
+// Tests with @timing in their title check time budgets (frame time, pick time). A budget is only
+// fair when nothing else runs on the machine, so `pnpm e2e` runs them last, one at a time, after
+// the rest (`--grep-invert @timing`, then `--grep @timing --workers=1`). The budgets are the same.
 export default defineConfig({
   testDir: 'e2e',
   timeout: 60_000,
