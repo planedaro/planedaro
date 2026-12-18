@@ -21,14 +21,17 @@
  * Events: `ready` {name, triangles, warnings}, `poke` {length}, `secret` {kind}, `failed` {message}
  * (not "error": that name is taken by the DOM's ErrorEvent, which would mistype listeners),
  * `edit-pointer` {phase, pointerId, isPrimary, clientX, clientY} with `editing` only.
- * Methods: poke(), toPng(opts), toGlb(), cardSvg(opts), cardPng(opts), rayAt(x, y), redraw();
+ * Methods: poke(), toPng(opts), toGlb(), cardSvg(opts), cardPng(opts), rayAt(x, y), groundAt(x, y),
+ * redraw();
  * properties recipe, built, overlay.
  *
  * Every element draws with the page's one shared renderer (see view/renderer.ts) and the shared
  * frame loop (view/loop.ts): 40 planets on a page use one GPU context, at most six move at once.
  * A planet is built only when it first comes near the screen.
  */
-import { Group, Raycaster, Vector2 } from 'three';
+import { Group, Matrix4, Raycaster, Sphere, Vector2, Vector3 } from 'three';
+import { toLonLat } from '../core/sphere';
+import { HULL_RADIUS } from '../mixer/units';
 import { derive } from '../core/derive';
 import { readPlanet, planetFileNames } from '../core/file';
 import { encodePlanet } from '../core/codec';
@@ -231,6 +234,34 @@ export class PlanedaroPlanet extends HTMLElement {
       stage.camera,
     );
     return target;
+  }
+
+  /**
+   * The ground (recipe coordinates [lon, lat]) under a point of the page (client pixels), or null
+   * when it misses the planet. Unlike `rayAt()` it answers while a changed recipe is being built:
+   * the ground sphere and the turn stay the same, so a line drawn on the planet still on show
+   * lands where the visitor sees it.
+   */
+  groundAt(clientX: number, clientY: number): [number, number] | null {
+    const built = this.#built;
+    const stage = this.#stage;
+    if (!built || !stage) return null;
+    const rect = this.#canvas.getBoundingClientRect();
+    built.object.rotation.y = this.#turn;
+    built.object.updateMatrixWorld(true);
+    const ray = new Raycaster();
+    ray.setFromCamera(
+      new Vector2(
+        ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1,
+        -((clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1,
+      ),
+      stage.camera,
+    );
+    const local = ray.ray.clone().applyMatrix4(new Matrix4().copy(built.object.matrixWorld).invert());
+    const hit = local.intersectSphere(new Sphere(new Vector3(), HULL_RADIUS), new Vector3());
+    if (!hit) return null;
+    hit.normalize();
+    return toLonLat([hit.x, hit.y, hit.z]);
   }
 
   /** Asks for one new frame (after changing `overlay` or the built planet by hand). */

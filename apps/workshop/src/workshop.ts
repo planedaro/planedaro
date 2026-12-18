@@ -72,7 +72,7 @@ import {
 import { toGlb } from '@planedaro/kit/export';
 import type { GalaxyView, GalaxyViewStats } from '@planedaro/kit/galaxy';
 import { en, tr, type Locale } from '@planedaro/kit/locales';
-import { CARDS, PALETTES, cardChoices, type CardName } from '@planedaro/kit/mixer';
+import { CARDS, PALETTES, WAYS, cardChoices, type CardName, type Ways } from '@planedaro/kit/mixer';
 import { createEditor, type EditOp, type EditResult, type Editor } from '@planedaro/kit/edit';
 import { EditTab } from './edit';
 import { cardPng, downloadBytes, galaxyCardPng, planetPng, pngDataUrl } from '@planedaro/kit/view';
@@ -327,7 +327,11 @@ export class PlanedaroWorkshop extends HTMLElement {
   #set(state: WorkshopState, now = false, group: string | null = null, keepEdits = true): void {
     const before = this.#snapshot();
     // Objects edited by hand stay (the new town grows around them); Sample starts afresh.
-    this.#made = make(state, keepEdits ? this.#recipe.nodes : []);
+    this.#made = make(
+      state,
+      keepEdits ? this.#recipe.nodes : [],
+      keepEdits ? (this.#recipe.paths ?? []) : [],
+    );
     this.#recipe = this.#made.recipe;
     this.#record(before, group);
     this.#sync();
@@ -645,9 +649,20 @@ export class PlanedaroWorkshop extends HTMLElement {
     const cards = el('div', { class: 'cards' }, nameRow, ...CARDS.map((c) => this.#cardRow(c)));
     const rings = this.#rangeRow('rings', t.rings, MAX_RINGS);
     const moons = this.#rangeRow('moons', t.moons, MAX_MOONS);
+    // K12c: roads and rivers the mixer lays by itself. Mix keeps the choice (it is not rolled).
+    const ways = el('select', { id: 'ways', part: 'field' });
+    for (const w of WAYS) ways.append(el('option', { value: w }, t.waysNames[w]));
+    ways.value = this.#made.state.ways ?? 'none';
+    ways.addEventListener('change', () => this.#set({ ...this.#made.state, ways: ways.value as Ways }, true));
+    const waysRow = el(
+      'div',
+      { class: 'card', part: 'card', 'data-ways': '' },
+      el('label', { for: 'ways' }, t.ways),
+      ways,
+    );
 
     return [
-      el('div', { class: 'box' }, el('p', { class: 'note first' }, t.mixHint), cards, rings, moons),
+      el('div', { class: 'box' }, el('p', { class: 'note first' }, t.mixHint), cards, rings, moons, waysRow),
       this.#notesBox(),
     ];
   }
@@ -1070,6 +1085,8 @@ export class PlanedaroWorkshop extends HTMLElement {
       if (range) range.value = String(s[key]);
       if (out) out.textContent = String(s[key]);
     }
+    const ways = q('#ways') as HTMLSelectElement | null;
+    if (ways) ways.value = s.ways ?? 'none';
     const name = q('#name') as HTMLInputElement | null;
     if (name && name.value !== s.name) name.value = s.name;
     const seed = q('#seed');

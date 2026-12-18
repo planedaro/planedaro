@@ -18,6 +18,7 @@ Bir gezegenle ilgili her şey tek bir küçük JSON nesnesidir: `PlanetRecipe` (
 | `rings`, `moons`     | en çok üç halka ve dört ay                                                          |
 | `nodes`              | yüzeydeki her nesne (aile, yer, dönüş, boy, parametreler, yuvadaki çocuklar)        |
 | `sketches`, `show`   | nesneye dönüşen çizimler, dürtme gösterisi                                          |
+| `paths`              | yerdeki yollar, patikalar ve nehirler (hiç yoksa alan yazılmaz)                     |
 | `extra`              | yeni sürümlerden ya da eklentilerden gelen bilinmeyen alanlar, olduğu gibi saklanır |
 
 Tarif kuralları değil sonuçları saklar: konu kuralını değil, karıştırıcının yerleştirdiği
@@ -34,6 +35,13 @@ hiç değiştirmez. `cardChoices(card)` bir kartın alabileceği değerleri list
 Konu bir simge yapı (deniz feneri, demirci ocağı, gramofon) ve çevresindekileri seçer; üslup
 görünüşü seçer (buhar ve bakır, origami, örgü, neon gece, …); sakin kartı kendi başına
 dolaşan canlılar ekler.
+
+`mixPlanet({ …, ways })` yolları ve suyu da kendisi döşeyebilir: `ways` değeri `'none'` (varsayılan;
+onsuz karıştırılan her gezegen eskisi gibi çıkar), `'rivers'`, `'roads'` ya da `'both'` olur.
+Nehirler gizli bir yükseklik haritasında bir kaynaktan yokuş aşağı akar, bir gölete ya da başka bir
+nehre dökülür; yollar yapıları simge yapıya bağlar ve yoldaki her şeyin çevresinden dolanır; uzun
+olanlar patika olur. Bir yol nehri kestiği yerde görüntüleyici köprü kurar; gece yol lambaları
+yanar. `kept` işaretli (elle çizilmiş) yollar gezegen yeniden karıştırılınca yerinde kalır.
 
 ## Doğrulama
 

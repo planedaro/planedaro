@@ -3,15 +3,24 @@
  * reading a planet back into cards, the shelf. Kept apart from the element so it can be tested
  * in Node (test/state.test.ts).
  */
-import { birth, encodePlanet, type PlanetNode, type PlanetRecipe } from '@planedaro/kit/core';
+import {
+  birth,
+  encodePlanet,
+  type PlanetNode,
+  type PlanetPath,
+  type PlanetRecipe,
+} from '@planedaro/kit/core';
 import {
   CARDS,
   EXAMPLE_SEED,
   examplePlanet,
   mixPlanet,
   rollCards,
+  WATER_KINDS,
+  WAYS,
   type CardName,
   type Cards,
+  type Ways,
 } from '@planedaro/kit/mixer';
 
 /** Most rings and moons the workshop offers (the mixer's own limits). */
@@ -25,6 +34,8 @@ export interface WorkshopState {
   locks: ReadonlySet<CardName>;
   rings: number;
   moons: number;
+  /** K12c: roads and rivers the mixer lays by itself (left out: none). Mix leaves it as it is. */
+  ways?: Ways;
 }
 
 /** What the workshop shows: the state and the recipe made from it. */
@@ -40,14 +51,21 @@ const clampInt = (v: number, max: number) => Math.max(0, Math.min(max, Math.roun
 /**
  * Mixes the state into a recipe. Same state, same recipe, in every browser. `keep` (K12b): the
  * nodes of the planet on show; the ones edited by hand (marked `kept`) stay where they are and
- * the new town grows around them. Without hand edits it changes nothing.
+ * the new town grows around them. Without hand edits it changes nothing. `keepPaths` (K12c): the
+ * paths on show; the ones drawn by hand stay.
  */
-export function make(state: WorkshopState, keep: readonly PlanetNode[] = []): Made {
+export function make(
+  state: WorkshopState,
+  keep: readonly PlanetNode[] = [],
+  keepPaths: readonly PlanetPath[] = [],
+): Made {
   const s: WorkshopState = {
     ...state,
     rings: clampInt(state.rings, MAX_RINGS),
     moons: clampInt(state.moons, MAX_MOONS),
   };
+  if (state.ways !== undefined)
+    s.ways = (WAYS as readonly string[]).includes(state.ways) ? state.ways : 'none';
   const { recipe, notes } = mixPlanet({
     seed: s.seed >>> 0,
     mix: s.cards.mix,
@@ -56,6 +74,8 @@ export function make(state: WorkshopState, keep: readonly PlanetNode[] = []): Ma
     rings: s.rings,
     moons: s.moons,
     keep,
+    ways: s.ways ?? 'none',
+    paths: keepPaths,
   });
   return { state: s, recipe, notes };
 }
@@ -126,7 +146,20 @@ export function stateOf(r: PlanetRecipe): WorkshopState {
     locks: new Set(),
     rings: clampInt(r.rings.length, MAX_RINGS),
     moons: clampInt(r.moons.length, MAX_MOONS),
+    ...waysOf(r),
   };
+}
+
+/**
+ * K12c: which roads and rivers the mixer laid on a planet, read from its paths (the ones not drawn
+ * by hand), so mixing it again lays them again. Nothing when it has none.
+ */
+function waysOf(r: PlanetRecipe): { ways?: Ways } {
+  const auto = (r.paths ?? []).filter((p) => !p.kept);
+  const water = auto.some((p) => WATER_KINDS.includes(p.kind));
+  const roads = auto.some((p) => !WATER_KINDS.includes(p.kind));
+  if (!water && !roads) return {};
+  return { ways: water && roads ? 'both' : water ? 'rivers' : 'roads' };
 }
 
 /** Gives the planet its birth time once (sharing, saving or putting it on the shelf). */
