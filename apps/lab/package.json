@@ -8,7 +8,7 @@
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc --noEmit",
     "test": "echo \"lab: no unit tests\"",
-    "e2e": "playwright test"
+    "e2e": "playwright test --grep-invert @timing && playwright test --grep @timing --workers=1"
   },
   "dependencies": {
     "@planedaro/kit": "workspace:*",

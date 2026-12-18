@@ -35,14 +35,23 @@ keyboard, and reports trouble with a `failed` event (not `error`, which the DOM 
 | `lang`    | `tr` or `en`: label, status text and card language                                  |
 | `mood`    | overrides the recipe's mood (`night` is short for `night-lamp`)                     |
 | `detail`  | `low`, `medium` or `high` texture detail; by default chosen from the element's size |
+| `editing` | hand-edit mode: a tap does not poke, and pointer input is offered to the page first |
 
 ## Events, methods and properties
 
 | Kind       | Name                                                                                              |
 | ---------- | ------------------------------------------------------------------------------------------------- |
 | Events     | `ready` \{name, triangles, warnings\}, `poke` \{length\}, `secret` \{kind\}, `failed` \{message\} |
+| Events     | `edit-pointer` \{phase, pointerId, isPrimary, clientX, clientY\}, only with `editing`             |
 | Methods    | `show(recipe)`, `poke()`, `toPng(opts)`, `toGlb()`, `cardSvg(opts)`, `cardPng(opts)`              |
+| Methods    | `rayAt(clientX, clientY)` (a three.js ray through that point, or null), `redraw()`                |
 | Properties | `recipe` (the validated recipe), `built` (the three.js planet, once ready)                        |
+| Properties | `overlay`: a group that follows the planet, for edit handles; never in PNG or GLB                 |
+
+With `editing` set, every pointer `down`, `move`, `up` and `cancel` on the planet is sent as a
+cancelable `edit-pointer` event first. Call `preventDefault()` on a `down` to claim the gesture:
+the view then does not turn. `createEditGestures(host)` from the kit is the ready-made selection
+ring, drag, turn, size, pinch and join that the workshop's Edit tab uses.
 
 All events bubble and cross shadow roots (`composed`), so a page can listen on any ancestor.
 

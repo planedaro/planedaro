@@ -54,12 +54,79 @@ export interface WorkshopText {
   galaxyClose: string;
   galaxyNeeds: string;
   galaxyName: string;
+  galaxyDownload: string;
+  galaxyCardPng: string;
+  galaxyCardSvg: string;
+  galaxyPicture: string;
+  galaxyFile: string;
+  galaxyToShelf: string;
+  galaxyOpened: (name: string) => string;
+  galaxyShelved: (count: number) => string;
+  galaxyShelfFull: (count: number, max: number) => string;
   ready: (name: string, objects: number) => string;
   building: string;
   failed: string;
   notes: string;
   unnamed: string;
   dragHint: string;
+  tabs: string;
+  tabMix: string;
+  tabShare: string;
+  tabShelf: string;
+  tools: string;
+  undo: string;
+  redo: string;
+  sheet: string;
+  tabEdit: string;
+  edit: EditText;
+}
+
+/** Words of the Edit tab (K12b). */
+export interface EditText {
+  hint: string;
+  dragHint: string;
+  none: string;
+  inSlot: string;
+  objects: string;
+  pickNone: string;
+  reroll: string;
+  turnLeft: string;
+  turnRight: string;
+  smaller: string;
+  bigger: string;
+  duplicate: string;
+  remove: string;
+  join: string;
+  joinAs: string;
+  joinHint: (what: string) => string;
+  color: string;
+  material: string;
+  materialDefault: string;
+  motion: string;
+  still: string;
+  motionReduced: string;
+  align: string;
+  add: string;
+  addFilter: string;
+  addNone: string;
+  added: (what: string) => string;
+  show: string;
+  showHint: string;
+  showPlay: string;
+  showTime: string;
+  showAction: string;
+  showAdd: string;
+  showEmpty: string;
+  cueTime: (n: number) => string;
+  cueRemove: (n: number) => string;
+  /** Show actions (jump, spin, …); the kit has no names for them. */
+  actions: Record<string, string>;
+  /** Why an edit was refused, per `EditReason`. */
+  reasons: Record<string, string>;
+  refused: string;
+  pipeRemoved: (id: string) => string;
+  moreRemoved: (n: number) => string;
+  keys: string;
 }
 
 export const TEXT: Record<'tr' | 'en', WorkshopText> = {
@@ -102,7 +169,7 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
     openFile: 'Dosyadan aç',
     openButton: 'Aç',
     opened: (name) => `${name} açıldı.`,
-    openFailed: 'Bu kodda ya da dosyada gezegen bulunamadı.',
+    openFailed: 'Bu kodda ya da dosyada gezegen ya da galaksi bulunamadı.',
     download: 'İndir',
     cardPng: 'Doğum kartı (PNG)',
     cardSvg: 'Doğum kartı (SVG)',
@@ -123,12 +190,100 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
     galaxyClose: 'Kapat',
     galaxyNeeds: 'Galaksi için rafta en az iki gezegen olmalı.',
     galaxyName: 'Rafımın galaksisi',
+    galaxyDownload: 'Galaksiyi indir',
+    galaxyCardPng: 'Galaksi kartı (PNG)',
+    galaxyCardSvg: 'Galaksi kartı (SVG)',
+    galaxyPicture: 'Galaksi resmi (PNG)',
+    galaxyFile: 'Galaksi dosyası (JSON)',
+    galaxyToShelf: 'Gezegenlerini rafa koy',
+    galaxyOpened: (name) => `${name} galaksisi açıldı.`,
+    galaxyShelved: (count) => (count ? `${count} gezegen rafa kondu.` : 'Bu gezegenlerin hepsi zaten rafta.'),
+    galaxyShelfFull: (count, max) => `${count} gezegen rafa kondu; raf doldu (en çok ${max} gezegen).`,
     ready: (name, objects) => `${name} hazır: ${objects} nesne.`,
     building: 'Gezegen kuruluyor…',
     failed: 'Gezegen kurulamadı.',
     notes: 'Notlar',
     unnamed: 'Adsız gezegen',
     dragHint: 'Sürükle: döndür · Dokun: dürt',
+    tabs: 'Atölye bölümleri',
+    tabMix: 'Karıştır',
+    tabShare: 'Paylaş ve indir',
+    tabShelf: 'Raf ve galaksi',
+    tools: 'Gezegen araçları',
+    undo: 'Geri al',
+    redo: 'Yinele',
+    sheet: 'Paneli büyüt ya da küçült',
+    tabEdit: 'Düzenle',
+    edit: {
+      hint: 'Bir eşyaya dokun ya da listeden seç. Seçili eşyayı sürükle: taşı. Sarı halka: döndür, halkadaki top: büyüt ya da küçült. Telefonda iki parmak: çevir ve sıkıştır.',
+      dragHint: 'Dokun: seç · Seçileni sürükle: taşı · Boşluğu sürükle: döndür',
+      none: 'Bir eşyaya dokun',
+      inSlot: 'bir yuvada',
+      objects: 'Eşyalar',
+      pickNone: '— seçili değil —',
+      reroll: 'Yalnız bunu yeniden karıştır',
+      turnLeft: 'Sola döndür',
+      turnRight: 'Sağa döndür',
+      smaller: 'Küçült',
+      bigger: 'Büyüt',
+      duplicate: 'Çoğalt',
+      remove: 'Sil',
+      join: 'Bağla',
+      joinAs: 'Bağlantı türü',
+      joinHint: (what) => `${what} için ikinci eşyaya dokun (Esc: vazgeç).`,
+      color: 'Renk',
+      material: 'Malzeme',
+      materialDefault: 'Üslubun malzemesi',
+      motion: 'Hareket',
+      still: 'Durgun',
+      motionReduced: 'Hareket kaydedildi; "hareketi azalt" açık olduğu için oynamıyor.',
+      align: 'Hizala',
+      add: 'Eşya ekle',
+      addFilter: 'Eşya ara',
+      addNone: 'Bu adla eşya yok.',
+      added: (what) => `${what} eklendi.`,
+      show: 'Canlandır gösterisi',
+      showHint: 'Dürtünce oynayan gösteri: seçili eşyaya bir eylem seç, sürgüyle zamanını ayarla, ekle.',
+      showPlay: 'Gösteriyi oynat',
+      showTime: 'Gösteri zamanı',
+      showAction: 'Eylem',
+      showAdd: 'Bu ana ekle',
+      showEmpty: 'Gösteride henüz bir şey yok.',
+      cueTime: (n) => `${n}. adımın zamanı (saniye)`,
+      cueRemove: (n) => `${n}. adımı sil`,
+      actions: {
+        jump: 'Zıpla',
+        spin: 'Dön',
+        flash: 'Parla',
+        wobble: 'Titre',
+        puff: 'Puf',
+        chime: 'Çal',
+        blink: 'Yanıp sön',
+        shake: 'Silkelen',
+        beacon: 'Işık çevir',
+      },
+      reasons: {
+        'unknown-node': 'Bu eşya artık yok.',
+        'unknown-family': 'Bu eşya bu sürümde yok.',
+        overlap: 'Yolda bir şey var.',
+        'cell-full': 'Burada zaten üç eşya var.',
+        budget: 'Gezegen üçgen bütçesinin sınırında.',
+        limit: 'Bir sınıra ulaşıldı (eşya, bağlantı ya da hareketli eşya sayısı).',
+        'not-small': 'Yuvalara yalnız küçük eşyalar girer.',
+        'slot-full': 'Bu yuva dolu.',
+        'too-big': 'Bu yuva için çok büyük.',
+        'too-deep': 'Üst üste en çok dört kat olur.',
+        'no-space': 'Yakında boş yer yok.',
+        'pipe-too-long': 'Bağlamak için çok uzak.',
+        'pipe-blocked': 'Bağlantının yolunda bir şey var.',
+        'not-allowed': 'Bu burada yapılamaz.',
+        invalid: 'Bu değişiklik gezegeni bozardı, yapılmadı.',
+      },
+      refused: 'Yapılamadı.',
+      pipeRemoved: (id) => `${id} bağlantısı kaldırıldı: uçları artık uymuyor.`,
+      moreRemoved: (n) => `Onunla birlikte ${n} eşya daha silindi.`,
+      keys: 'Klavye: Delete sil · R / Shift+R döndür · + / − boyut · D çoğalt · oklar kaydır · Esc bırak',
+    },
   },
   en: {
     code: 'en',
@@ -169,7 +324,7 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
     openFile: 'Open a file',
     openButton: 'Open',
     opened: (name) => `${name} is open.`,
-    openFailed: 'No planet found in this code or file.',
+    openFailed: 'No planet or galaxy found in this code or file.',
     download: 'Download',
     cardPng: 'Birth card (PNG)',
     cardSvg: 'Birth card (SVG)',
@@ -190,12 +345,105 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
     galaxyClose: 'Close',
     galaxyNeeds: 'A galaxy needs at least two planets on the shelf.',
     galaxyName: 'My shelf galaxy',
+    galaxyDownload: 'Download the galaxy',
+    galaxyCardPng: 'Galaxy card (PNG)',
+    galaxyCardSvg: 'Galaxy card (SVG)',
+    galaxyPicture: 'Galaxy picture (PNG)',
+    galaxyFile: 'Galaxy file (JSON)',
+    galaxyToShelf: 'Put its planets on the shelf',
+    galaxyOpened: (name) => `The galaxy ${name} is open.`,
+    galaxyShelved: (count) =>
+      count
+        ? `${count} ${count === 1 ? 'planet is' : 'planets are'} on the shelf now.`
+        : 'These planets are all on the shelf already.',
+    galaxyShelfFull: (count, max) =>
+      `${count} ${count === 1 ? 'planet' : 'planets'} put on the shelf; it is full now (at most ${max} planets).`,
     ready: (name, objects) => `${name} is ready: ${objects} objects.`,
     building: 'Building the planet…',
     failed: 'The planet could not be built.',
     notes: 'Notes',
     unnamed: 'Unnamed planet',
     dragHint: 'Drag: turn · Tap: poke',
+    tabs: 'Workshop sections',
+    tabMix: 'Mix',
+    tabShare: 'Share and download',
+    tabShelf: 'Shelf and galaxy',
+    tools: 'Planet tools',
+    undo: 'Undo',
+    redo: 'Redo',
+    sheet: 'Make the panel bigger or smaller',
+    tabEdit: 'Edit',
+    edit: {
+      hint: 'Tap an object or pick it from the list. Drag the selected object to move it. The yellow ring turns it, the knob on the ring sizes it. On a phone, two fingers twist and pinch.',
+      dragHint: 'Tap: select · Drag the selection: move · Drag elsewhere: turn',
+      none: 'Tap an object',
+      inSlot: 'in a slot',
+      objects: 'Objects',
+      pickNone: '— none selected —',
+      reroll: 'Mix this one again',
+      turnLeft: 'Turn left',
+      turnRight: 'Turn right',
+      smaller: 'Smaller',
+      bigger: 'Bigger',
+      duplicate: 'Duplicate',
+      remove: 'Delete',
+      join: 'Join',
+      joinAs: 'Join with',
+      joinHint: (what) => `Tap the second object for the ${what} (Esc: never mind).`,
+      color: 'Colour',
+      material: 'Material',
+      materialDefault: 'The style’s material',
+      motion: 'Motion',
+      still: 'Still',
+      motionReduced: 'Motion saved; it does not play because reduced motion is on.',
+      align: 'Align',
+      add: 'Add an object',
+      addFilter: 'Find an object',
+      addNone: 'No object by that name.',
+      added: (what) => `${what} added.`,
+      show: 'Poke show',
+      showHint:
+        'The show that plays when the planet is poked: pick an action for the selected object, set its time with the slider, add it.',
+      showPlay: 'Play the show',
+      showTime: 'Show time',
+      showAction: 'Action',
+      showAdd: 'Add at this moment',
+      showEmpty: 'Nothing in the show yet.',
+      cueTime: (n) => `Time of step ${n} (seconds)`,
+      cueRemove: (n) => `Remove step ${n}`,
+      actions: {
+        jump: 'Jump',
+        spin: 'Spin',
+        flash: 'Flash',
+        wobble: 'Wobble',
+        puff: 'Puff',
+        chime: 'Chime',
+        blink: 'Blink',
+        shake: 'Shake',
+        beacon: 'Beacon',
+      },
+      reasons: {
+        'unknown-node': 'That object is gone.',
+        'unknown-family': 'That object is not in this version.',
+        overlap: 'Something is in the way.',
+        'cell-full': 'Three objects already stand here.',
+        budget: 'The planet is at its triangle budget.',
+        limit: 'A limit is reached (objects, links or moving objects).',
+        'not-small': 'Only small objects go into slots.',
+        'slot-full': 'That slot is full.',
+        'too-big': 'Too big for that slot.',
+        'too-deep': 'Stacks go four levels deep at most.',
+        'no-space': 'No free spot nearby.',
+        'pipe-too-long': 'Too far apart to join.',
+        'pipe-blocked': 'Something stands in the way of the link.',
+        'not-allowed': 'That cannot be done here.',
+        invalid: 'That change would break the planet, so it was not made.',
+      },
+      refused: 'Could not be done.',
+      pipeRemoved: (id) => `Link ${id} removed: its ends no longer fit.`,
+      moreRemoved: (n) => `${n} more removed with it.`,
+      keys: 'Keys: Delete removes · R / Shift+R turn · + / − size · D duplicates · arrows nudge · Esc lets go',
+    },
   },
 };
 

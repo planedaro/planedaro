@@ -12,6 +12,11 @@
  *
  * Sizes: the core is about 1 unit across in radius; the surroundings stay inside 3 units, where
  * the first orbit starts (`GALAXY_LIMITS.rMin`).
+ *
+ * Draw calls: the centre draws next to 100 planets in the overview (budget ≤ 50 calls for all of
+ * it), so a module never draws its repeated pieces one by one. Pieces that move together are one
+ * merged geometry (`merged()`); pieces that move on their own are instances (`glowBatch()` for
+ * glows, `InstancedMesh` for meshes). Every centre stays at or under `CENTER_MAX_DRAWS` calls.
  */
 import {
   AdditiveBlending,
@@ -43,11 +48,15 @@ import {
 import { makeRng, subSeed, type Rng } from '../core/rng';
 import { fbm, makeNoise3 } from '../core/noise';
 import type { GalaxyCenter } from '../core/galaxy';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { glowMaterial, glowSprite, streakTexture } from './glow';
-import { spriteCloud } from './sprites';
+import { glowBatch, spriteCloud } from './sprites';
 
 /** Length of the centre's poke show, in seconds. */
 export const CENTER_SHOW_SECONDS = 3;
+
+/** Most draw calls one centre (core + crown + surround) may make; tested for every combination. */
+export const CENTER_MAX_DRAWS = 12;
 
 /** One module of a galaxy centre: its object and a per-frame update. */
 export interface CenterPart {
@@ -73,6 +82,38 @@ export interface Center {
 
 /** 0 → 1 → 0 over the show (smooth). */
 const bump = (u: number) => (u <= 0 || u >= 1 ? 0 : Math.sin(u * Math.PI) ** 2);
+
+/**
+ * Pieces that always move together, as one geometry: each piece is baked in place by its own
+ * transform (what its `Object3D` would have been). The pieces must share one material.
+ */
+function merged(pieces: { geometry: BufferGeometry; at: Object3D }[]): BufferGeometry {
+  const parts = pieces.map(({ geometry, at }) => {
+    at.updateMatrix();
+    return geometry.clone().applyMatrix4(at.matrix);
+  });
+  const g = mergeGeometries(parts);
+  if (!g) throw new Error('centre: pieces with different attributes cannot be merged');
+  for (const p of parts) p.dispose();
+  for (const { geometry } of pieces) geometry.dispose();
+  return g;
+}
+
+/** An `Object3D` used only to describe a transform (position, rotation, scale) for `merged()`. */
+function place(x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): Object3D {
+  const o = new Object3D();
+  o.position.set(x, y, z);
+  o.rotation.set(rx, ry, rz);
+  return o;
+}
+
+/** An instanced mesh of `count` pieces that move on their own (one draw call). */
+function instanced(geometry: BufferGeometry, material: Material, count: number): InstancedMesh {
+  const m = new InstancedMesh(geometry, material, count);
+  // Its bounds would be computed once from the first pose; the pieces move, so never cull by them.
+  m.frustumCulled = false;
+  return m;
+}
 
 // --- cores -------------------------------------------------------------------------------------
 
@@ -146,15 +187,15 @@ const CORES: Record<string, Maker> = {
     const glow = halo(color, 2.6, 1);
     const beamMat = glowMaterial(accent, 0.75, streakTexture());
     beamMat.side = DoubleSide;
-    const beams = new Group();
+    // Four beam planes that always turn together: one merged geometry, one draw call.
+    const pieces: { geometry: BufferGeometry; at: Object3D }[] = [];
     for (const dir of [1, -1]) {
       for (let k = 0; k < 2; k++) {
-        const p = new Mesh(new PlaneGeometry(6, 0.7), beamMat);
-        p.position.y = dir * 3;
-        p.rotation.set(0, (k * Math.PI) / 2, dir > 0 ? Math.PI / 2 : -Math.PI / 2);
-        beams.add(p);
+        const at = place(0, dir * 3, 0, 0, (k * Math.PI) / 2, dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+        pieces.push({ geometry: new PlaneGeometry(6, 0.7), at });
       }
     }
+    const beams = new Mesh(merged(pieces), beamMat);
     beams.rotation.z = 0.35;
     g.add(ball, glow, beams);
     return {
@@ -210,26 +251,28 @@ const CORES: Record<string, Maker> = {
   },
   'nebula-heart'({ color, accent, rng }) {
     const g = new Group();
-    const puffs: { s: Sprite; base: Vector3; size: number; ph: number }[] = [];
+    // 36 puffs in one draw call (they were 36 sprites, 36 calls).
+    const batch = glowBatch(36, 0.35);
+    const puffs: { base: Vector3; size: number; ph: number }[] = [];
     for (let i = 0; i < 36; i++) {
-      const s = new Sprite(glowSprite(i % 3 === 0 ? accent : color, 0.35));
+      batch.setColor(i, i % 3 === 0 ? accent : color);
       const base = new Vector3(rng.float(-1, 1), rng.float(-0.5, 0.5), rng.float(-1, 1)).multiplyScalar(1.1);
       const size = rng.float(0.8, 2.2);
-      s.position.copy(base);
-      s.scale.setScalar(size);
-      puffs.push({ s, base, size, ph: rng.float(0, 6.28) });
-      g.add(s);
+      puffs.push({ base, size, ph: rng.float(0, 6.28) });
     }
+    g.add(batch.object);
     const core = halo(new Color('#ffffff'), 1.4, 1);
     g.add(core);
+    const at = new Vector3();
     return {
       object: g,
       update(t, show) {
-        for (const p of puffs) {
+        puffs.forEach((p, i) => {
           const breathe = 1 + 0.12 * Math.sin(t * 0.7 + p.ph) + 0.5 * show;
-          p.s.position.copy(p.base).multiplyScalar(1 + 0.4 * show);
-          p.s.scale.setScalar(p.size * breathe);
-        }
+          at.copy(p.base).multiplyScalar(1 + 0.4 * show);
+          batch.set(i, at.x, at.y, at.z, p.size * breathe);
+        });
+        batch.commit();
         core.scale.setScalar(1.4 + 0.2 * Math.sin(t * 2) + show);
       },
     };
@@ -269,16 +312,18 @@ const CORES: Record<string, Maker> = {
       emissive: accent,
       emissiveIntensity: 0.15,
     });
-    const gear = new Group();
-    gear.add(new Mesh(new TorusGeometry(1.05, 0.07, 8, 64), brass));
-    const tooth = new BoxGeometry(0.16, 0.14, 0.12);
+    // The rim and its 24 teeth turn together: one merged geometry (it was 25 draw calls).
+    const pieces: { geometry: BufferGeometry; at: Object3D }[] = [
+      { geometry: new TorusGeometry(1.05, 0.07, 8, 64), at: place(0, 0, 0) },
+    ];
     for (let i = 0; i < 24; i++) {
-      const m = new Mesh(tooth, brass);
       const a = (i / 24) * Math.PI * 2;
-      m.position.set(Math.cos(a) * 1.16, Math.sin(a) * 1.16, 0);
-      m.rotation.z = a;
-      gear.add(m);
+      pieces.push({
+        geometry: new BoxGeometry(0.16, 0.14, 0.12),
+        at: place(Math.cos(a) * 1.16, Math.sin(a) * 1.16, 0, 0, 0, a),
+      });
     }
+    const gear = new Mesh(merged(pieces), brass);
     const hand = (len: number) => {
       const h = new Mesh(new BoxGeometry(0.06, len, 0.04), brass);
       h.geometry.translate(0, len / 2, 0);
@@ -311,20 +356,21 @@ const CORES: Record<string, Maker> = {
       new IcosahedronGeometry(0.42, 2),
       new MeshBasicMaterial({ color: '#fff4d6', toneMapped: false }),
     );
-    const cage = new Group();
+    // Bars, cap, base and top ring never move apart: one merged geometry (it was 9 draw calls).
+    const pieces: { geometry: BufferGeometry; at: Object3D }[] = [];
     for (let i = 0; i < 6; i++) {
-      const bar = new Mesh(new CylinderGeometry(0.035, 0.035, 1.5, 6), frame);
       const a = (i / 6) * Math.PI * 2;
-      bar.position.set(Math.cos(a) * 0.7, 0, Math.sin(a) * 0.7);
-      cage.add(bar);
+      pieces.push({
+        geometry: new CylinderGeometry(0.035, 0.035, 1.5, 6),
+        at: place(Math.cos(a) * 0.7, 0, Math.sin(a) * 0.7),
+      });
     }
-    const cap = new Mesh(new ConeGeometry(0.85, 0.45, 6), frame);
-    cap.position.y = 0.95;
-    const base = new Mesh(new CylinderGeometry(0.8, 0.6, 0.18, 6), frame);
-    base.position.y = -0.82;
-    const ringTop = new Mesh(new TorusGeometry(0.14, 0.03, 6, 16), frame);
-    ringTop.position.y = 1.28;
-    cage.add(cap, base, ringTop);
+    pieces.push(
+      { geometry: new ConeGeometry(0.85, 0.45, 6), at: place(0, 0.95, 0) },
+      { geometry: new CylinderGeometry(0.8, 0.6, 0.18, 6), at: place(0, -0.82, 0) },
+      { geometry: new TorusGeometry(0.14, 0.03, 6, 16), at: place(0, 1.28, 0) },
+    );
+    const cage = new Mesh(merged(pieces), frame);
     const glass = new Mesh(new CylinderGeometry(0.68, 0.68, 1.4, 6, 1, true), glowMaterial(accent, 0.18));
     g.add(core, light, glass, cage);
     return {
@@ -345,21 +391,29 @@ const CROWNS: Record<string, Maker> = {
   none: () => ({ object: new Group(), update() {} }),
   flare({ color, accent, rng }) {
     const g = new Group();
-    const flames: { s: Sprite; a: number; ph: number }[] = [];
+    // 14 flames in one draw call (they were 14 sprites).
+    const batch = glowBatch(14, 0.7);
+    const flames: { a: number; ph: number }[] = [];
     for (let i = 0; i < 14; i++) {
-      const s = new Sprite(glowSprite(i % 2 ? color : accent, 0.7));
+      batch.setColor(i, i % 2 ? color : accent);
       const a = (i / 14) * Math.PI * 2;
-      flames.push({ s, a, ph: rng.float(0, 6.28) });
-      g.add(s);
+      flames.push({ a, ph: rng.float(0, 6.28) });
     }
+    g.add(batch.object);
     return {
       object: g,
       update(t, show) {
-        for (const f of flames) {
+        flames.forEach((f, i) => {
           const r = 1.05 + 0.12 * Math.sin(t * 2.1 + f.ph) + 0.6 * show;
-          f.s.position.set(Math.cos(f.a + t * 0.1) * r, Math.sin(f.a + t * 0.1) * r * 0.9, 0);
-          f.s.scale.setScalar(0.6 + 0.25 * Math.sin(t * 3 + f.ph) + 0.6 * show);
-        }
+          batch.set(
+            i,
+            Math.cos(f.a + t * 0.1) * r,
+            Math.sin(f.a + t * 0.1) * r * 0.9,
+            0,
+            0.6 + 0.25 * Math.sin(t * 3 + f.ph) + 0.6 * show,
+          );
+        });
+        batch.commit();
         g.quaternion.identity();
       },
     };
@@ -369,12 +423,15 @@ const CROWNS: Record<string, Maker> = {
     const mat = glowMaterial(color, 0.45, streakTexture());
     mat.side = DoubleSide;
     const n = 8;
+    // Eight beams that turn together: one merged geometry, one draw call.
+    const pieces: { geometry: BufferGeometry; at: Object3D }[] = [];
     for (let i = 0; i < n; i++) {
-      const p = new Mesh(new PlaneGeometry(3.4, 0.5), mat);
-      p.geometry.translate(1.7 + 0.7, 0, 0);
-      p.rotation.y = (i / n) * Math.PI * 2;
-      g.add(p);
+      pieces.push({
+        geometry: new PlaneGeometry(3.4, 0.5).translate(1.7 + 0.7, 0, 0),
+        at: place(0, 0, 0, 0, (i / n) * Math.PI * 2, 0),
+      });
     }
+    g.add(new Mesh(merged(pieces), mat));
     return {
       object: g,
       update(t, show) {
@@ -439,20 +496,24 @@ const CROWNS: Record<string, Maker> = {
   petals({ color, accent }) {
     const g = new Group();
     const n = 8;
-    const petals: Mesh[] = [];
-    for (let i = 0; i < n; i++) {
-      const m = new Mesh(new CircleishPetal(), glowMaterial(i % 2 ? color : accent, 0.5));
-      const holder = new Object3D();
-      holder.rotation.y = (i / n) * Math.PI * 2;
-      holder.add(m);
-      petals.push(m);
-      g.add(holder);
-    }
+    // Eight petals in one draw call: instances of one petal, coloured per instance (white material
+    // × instance colour = the petal's colour, as eight materials drew it before).
+    const mesh = instanced(new CircleishPetal(), glowMaterial('#ffffff', 0.5), n);
+    for (let i = 0; i < n; i++) mesh.setColorAt(i, i % 2 ? color : accent);
+    g.add(mesh);
+    const holder = new Matrix4();
+    const tilt = new Matrix4();
+    const m = new Matrix4();
     return {
       object: g,
       update(t, show) {
         const open = 0.5 + 0.08 * Math.sin(t * 0.6) + 0.45 * show;
-        for (const m of petals) m.rotation.z = -open;
+        tilt.makeRotationZ(-open);
+        for (let i = 0; i < n; i++) {
+          holder.makeRotationY((i / n) * Math.PI * 2);
+          mesh.setMatrixAt(i, m.multiplyMatrices(holder, tilt));
+        }
+        mesh.instanceMatrix.needsUpdate = true;
       },
     };
   },
@@ -512,36 +573,40 @@ const SURROUNDS: Record<string, Maker> = {
     const g = new Group();
     const tailMat = glowMaterial(color, 0.7, streakTexture());
     tailMat.side = DoubleSide;
-    const comets: { o: Group; a: number; e: number; r: number; tilt: number; speed: number }[] = [];
+    // Six comets in two draw calls: the tails are instances of one plane, the heads one glow batch
+    // (they were six meshes and six sprites).
+    const tails = instanced(new PlaneGeometry(0.9, 0.12).translate(0.45, 0, 0), tailMat, 6);
+    const heads = glowBatch(6, 1);
+    const white = new Color('#ffffff');
+    const comets: { holder: Matrix4; a: number; e: number; r: number; speed: number }[] = [];
     for (let i = 0; i < 6; i++) {
-      const o = new Group();
-      const head = halo(new Color('#ffffff'), 0.35, 1);
-      const tail = new Mesh(new PlaneGeometry(0.9, 0.12), tailMat);
-      tail.geometry.translate(0.45, 0, 0);
-      o.add(tail, head);
-      const holder = new Group();
-      holder.rotation.x = rng.float(-0.6, 0.6);
-      holder.add(o);
-      g.add(holder);
+      heads.setColor(i, white);
       comets.push({
-        o,
+        holder: new Matrix4().makeRotationX(rng.float(-0.6, 0.6)),
         a: rng.float(0, 6.28),
         e: rng.float(0.3, 0.6),
         r: rng.float(2, 2.8),
-        tilt: 0,
         speed: rng.float(0.3, 0.6),
       });
     }
+    g.add(tails, heads.object);
+    const own = new Matrix4();
+    const m = new Matrix4();
+    const at = new Vector3();
     return {
       object: g,
       update(t, show) {
-        for (const c of comets) {
+        comets.forEach((c, i) => {
           const a = c.a + t * c.speed * (1 + 3 * show);
           const r = c.r * (1 - c.e * Math.cos(a)) * 0.75;
-          c.o.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-          // The tail points away from the centre.
-          c.o.rotation.y = -a;
-        }
+          // The tail points away from the centre (turned by -a about its own up axis).
+          own.makeRotationY(-a).setPosition(Math.cos(a) * r, 0, Math.sin(a) * r);
+          tails.setMatrixAt(i, m.multiplyMatrices(c.holder, own));
+          at.set(Math.cos(a) * r, 0, Math.sin(a) * r).applyMatrix4(c.holder);
+          heads.set(i, at.x, at.y, at.z, 0.35);
+        });
+        tails.instanceMatrix.needsUpdate = true;
+        heads.commit();
       },
     };
   },
@@ -557,30 +622,40 @@ const SURROUNDS: Record<string, Maker> = {
       new ConeGeometry(0.09, 0.2, 8),
       new OctahedronGeometry(0.11),
     ];
-    const items: { m: Mesh; a: number; r: number; y: number; spin: number }[] = [];
+    // Item i has shape i % 4 and material i % 2, so there are four kinds (shape, material): one
+    // instanced mesh per kind, four draw calls for the 14 items (they were 14).
+    const kinds = shapes.map((shape, k) => {
+      const count = Math.ceil((14 - k) / shapes.length);
+      return instanced(shape, mats[k % 2]!, count);
+    });
+    const items: { kind: number; slot: number; a: number; r: number; y: number; spin: number }[] = [];
     for (let i = 0; i < 14; i++) {
-      const m = new Mesh(shapes[i % shapes.length], mats[i % 2]);
       items.push({
-        m,
+        kind: i % shapes.length,
+        slot: Math.floor(i / shapes.length),
         a: (i / 14) * Math.PI * 2,
         r: rng.float(2.1, 2.7),
         y: rng.float(-0.25, 0.25),
         spin: rng.float(0.5, 1.5),
       });
-      g.add(m);
     }
+    g.add(...kinds);
+    const o = new Object3D();
     return {
       object: g,
       update(t, show) {
         for (const it of items) {
           const a = it.a + t * 0.12;
-          it.m.position.set(
+          o.position.set(
             Math.cos(a) * it.r,
             it.y + Math.sin(t + it.a) * 0.05 + show * Math.sin(it.a * 3) * 0.4,
             Math.sin(a) * it.r,
           );
-          it.m.rotation.set(t * it.spin, t * it.spin * 0.7, 0);
+          o.rotation.set(t * it.spin, t * it.spin * 0.7, 0);
+          o.updateMatrix();
+          kinds[it.kind]!.setMatrixAt(it.slot, o.matrix);
         }
+        for (const k of kinds) k.instanceMatrix.needsUpdate = true;
       },
     };
   },
@@ -742,6 +817,8 @@ export function makeCenter(center: GalaxyCenter, seed: number): Center {
       root.traverse((o) => {
         const m = o as Mesh;
         if (m.geometry) m.geometry.dispose();
+        // Instanced meshes also hold per-instance buffers (matrices, colours).
+        if ((o as InstancedMesh).isInstancedMesh) (o as InstancedMesh).dispose();
         const mm = (o as Mesh).material as Material | Material[] | undefined;
         if (mm) for (const x of Array.isArray(mm) ? mm : [mm]) mats.add(x);
       });

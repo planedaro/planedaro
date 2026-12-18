@@ -14,6 +14,7 @@ export {
   DETAIL,
   type Detail,
   type ElementConfig,
+  type EditPointerDetail,
 } from './planet-element';
 export { PlanedaroGalaxy, defineGalaxyElement } from './galaxy-element';
 export { elementPainter, elementMaterials } from './painter';

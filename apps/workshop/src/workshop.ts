@@ -10,10 +10,40 @@
  *   shelf-key  localStorage key of the shelf (default `planedaro-shelf`)
  *   webgl      draw with WebGL 2 even where WebGPU exists
  *   perf       adds a "100 planets" galaxy test with live frame numbers (also `?perf` in the address)
+ *   hide-title leaves out the element's own "Planet workshop" heading (for a page that has its own)
+ *   tab        the section to show: `mix` (default), `edit`, `share` or `shelf`
+ *
+ * Layout: the planet with a small tool bar (undo, redo, spin, living, poke), and the sections
+ * as tabs beside it on a wide element, below it on a middle one; on a narrow one (a phone) the
+ * planet fills the element and the tabs sit in a panel that slides up from its bottom, inside
+ * the element (the page around it keeps its own scrolling).
+ *
+ * Edit (K12b): tap an object on the planet to select it, drag it to move it, turn and size it
+ * with the ring (two fingers on a phone), and the panel's tools: mix this one again, duplicate,
+ * delete, join two objects (pipe, fence, bridge), colour, material, motion, add any of the
+ * standing families, and the poke show's steps. Every edit goes through the kit's editor, so the
+ * placement rules hold. Objects edited by hand stay when a card changes or the planet is mixed
+ * again (the town grows around them); Sample replaces everything.
+ *
+ * Undo and redo: every step that changes the planet (mix, sample, a card, a colour, rings,
+ * moons, the name, an edit, a planet opened from a code, a file or the shelf) can be undone, up to 100
+ * steps; locks and view buttons are not steps. Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y (Cmd on a Mac)
+ * while the focus is in the workshop and not in a text box; `undo()`, `redo()`, `canUndo`,
+ * `canRedo` and the `history` event for a page's own buttons.
+ *
+ * Theme: the `--planedaro-*` custom properties (see style.ts), set on the element itself or on
+ * any parent, and these parts for `planedaro-workshop::part(…)`: root, stage, toolbar, tabs, tab,
+ * sheet, handle, actions, panel, card, field, button, button-primary, status, dialog; the planet inside
+ * exports planet-canvas and planet-status.
+ *
+ * The galaxy window saves the galaxy on show (card PNG/SVG, a picture of the view, the galaxy
+ * file) and puts its planets on the shelf. "Open" in the share box takes a galaxy too: a `g1.`
+ * code or link, a `.galaxy.json`, or a galaxy card or picture PNG opens in the galaxy window.
  *
  * Built only on the kit's public entries. The planet itself is a `<planedaro-planet>`, so
  * painting, the shared renderer, dragging and poking work exactly as documented there.
- * Events: `planet` {recipe} after every change, `share` {link} after a link was copied;
+ * Events: `planet` {recipe} after every change, `share` {link} after a link was copied,
+ * `history` {canUndo, canRedo} after every undo step recorded, undone or redone;
  * `ready`, `poke` and `failed` bubble up from the planet (and from the galaxy dialog while it is open).
  */
 import {
@@ -22,12 +52,17 @@ import {
   freshSeed,
   mixGalaxy,
   encodeGalaxy,
+  galaxyFileNames,
   planetFileNames,
+  pngWithText,
+  readGalaxy,
   readPlanet,
+  toGalaxyJson,
   toPlanetJson,
+  type GalaxyRecipe,
   type PlanetRecipe,
 } from '@planedaro/kit/core';
-import { birthCardSvg } from '@planedaro/kit/card';
+import { birthCardSvg, galaxyCardSvg } from '@planedaro/kit/card';
 import {
   definePlanetElement,
   defineGalaxyElement,
@@ -35,10 +70,14 @@ import {
   type PlanedaroPlanet,
 } from '@planedaro/kit/element';
 import { toGlb } from '@planedaro/kit/export';
-import type { GalaxyViewStats } from '@planedaro/kit/galaxy';
+import type { GalaxyView, GalaxyViewStats } from '@planedaro/kit/galaxy';
 import { en, tr, type Locale } from '@planedaro/kit/locales';
 import { CARDS, PALETTES, cardChoices, type CardName } from '@planedaro/kit/mixer';
-import { cardPng, downloadBytes, planetPng, pngDataUrl } from '@planedaro/kit/view';
+import { createEditor, type EditOp, type EditResult, type Editor } from '@planedaro/kit/edit';
+import { EditTab } from './edit';
+import { cardPng, downloadBytes, galaxyCardPng, planetPng, pngDataUrl } from '@planedaro/kit/view';
+import { History } from './history';
+import { icon, type IconName } from './icons';
 import { css } from './style';
 import { pickText, type WorkshopText } from './text';
 import {
@@ -86,9 +125,56 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return e;
 }
 
+/** The sections, in tab order. */
+const TABS = ['mix', 'edit', 'share', 'shelf'] as const;
+type TabName = (typeof TABS)[number];
+const TAB_ICON: Record<TabName, IconName> = { mix: 'mix', edit: 'edit', share: 'share', shelf: 'shelf' };
+
+/**
+ * Resolves once the page has painted what was just written: after the next animation frame and
+ * the task that follows it. A hidden tab paints no frames, so it resolves after 100 ms at most.
+ */
+function nextPaint(): Promise<void> {
+  return new Promise((done) => {
+    const later = setTimeout(done, 100);
+    requestAnimationFrame(() =>
+      setTimeout(() => {
+        clearTimeout(later);
+        done();
+      }, 0),
+    );
+  });
+}
+
+/** Stops of the phone panel, from low to high. */
+const SHEET = ['closed', 'half', 'full'] as const;
+type SheetStop = (typeof SHEET)[number];
+
+/** What one undo step puts back: the state behind the cards and the recipe on show. */
+interface Snapshot {
+  made: Made;
+  recipe: PlanetRecipe;
+}
+const sameSnapshot = (a: Snapshot, b: Snapshot) =>
+  a.recipe.name === b.recipe.name && shapeKey(a.recipe) === shapeKey(b.recipe);
+
+/** A button with an icon and a label (the label also names it for screen readers). */
+function iconButton(
+  name: IconName,
+  label: string,
+  props: Partial<Record<string, string>> = {},
+): HTMLButtonElement {
+  return el(
+    'button',
+    { type: 'button', part: 'button', ...props },
+    icon(name),
+    el('span', { class: 'lbl' }, label),
+  );
+}
+
 export class PlanedaroWorkshop extends HTMLElement {
   static get observedAttributes(): readonly string[] {
-    return ['lang'];
+    return ['lang', 'hide-title', 'tab'];
   }
 
   #root: ShadowRoot;
@@ -99,6 +185,9 @@ export class PlanedaroWorkshop extends HTMLElement {
   #shownKey = '';
   #planet: PlanedaroPlanet | null = null;
   #status: HTMLElement | null = null;
+  #galaxyStatus: HTMLElement | null = null;
+  /** The galaxy in the galaxy window (made from the shelf, or opened from a file or a code). */
+  #galaxy: GalaxyRecipe | null = null;
   #rows = new Map<
     CardName,
     { value: HTMLSelectElement | HTMLInputElement[] | HTMLInputElement; lock: HTMLButtonElement }
@@ -110,15 +199,73 @@ export class PlanedaroWorkshop extends HTMLElement {
   #built = false;
   #busy = false;
   #onHash = () => void this.#fromHash();
+  #history = new History<Snapshot>({ same: sameSnapshot });
+  #undoButton: HTMLButtonElement | null = null;
+  #redoButton: HTMLButtonElement | null = null;
+  #tab: TabName = 'mix';
+  #sheet: SheetStop = 'half';
+  /** An editor on the recipe on show, for the Edit tab's checks (made again when the recipe changes). */
+  #editor: { for: PlanetRecipe; editor: Editor } | null = null;
+  /** Said once the planet rebuilt after an edit (instead of the usual "ready" line). */
+  #afterBuild: string | null = null;
+  /**
+   * True while the status line still shows "building": the "ready" line then replaces it. Any
+   * other message said meanwhile (a link copied, a planet opened) stays instead of being covered.
+   */
+  #building = false;
+  #editTab = new EditTab({
+    text: () => this.#t,
+    locale: () => this.#locale(),
+    planet: () => this.#planet,
+    recipe: () => this.#recipe,
+    editor: () => this.#currentEditor(),
+    apply: (op, group) => this.#edit(op, group ?? null),
+    endGroup: (group) => this.#history.end(group),
+    say: (text) => {
+      this.#say(text);
+      this.#afterBuild = text || null;
+    },
+    living: () => {
+      const b = this.#root.querySelector<HTMLButtonElement>('[data-attr=living]');
+      if (b && b.getAttribute('aria-pressed') !== 'true') b.click();
+    },
+  });
 
   constructor() {
     super();
     this.#root = this.attachShadow({ mode: 'open' });
+    this.#root.addEventListener('keydown', (e) => this.#onKey(e as KeyboardEvent));
   }
 
   /** The recipe on show (born once it was shared, saved or shelved). */
   get recipe(): PlanetRecipe {
     return this.#recipe;
+  }
+
+  /** Whether there is a step to undo. */
+  get canUndo(): boolean {
+    return this.#history.canUndo;
+  }
+
+  /** Whether there is a step to redo. */
+  get canRedo(): boolean {
+    return this.#history.canRedo;
+  }
+
+  /** Undoes the last step that changed the planet; false when there is none. */
+  undo(): boolean {
+    const prev = this.#history.undo(this.#snapshot());
+    if (!prev) return false;
+    this.#restore(prev);
+    return true;
+  }
+
+  /** Redoes the last undone step; false when there is none. */
+  redo(): boolean {
+    const next = this.#history.redo(this.#snapshot());
+    if (!next) return false;
+    this.#restore(next);
+    return true;
   }
 
   /** Opens a recipe as if it came from a share code. */
@@ -152,7 +299,17 @@ export class PlanedaroWorkshop extends HTMLElement {
   }
 
   attributeChangedCallback(name: string, old: string | null, value: string | null): void {
-    if (name !== 'lang' || old === value || !this.#built) return;
+    if (old === value || !this.#built) return;
+    if (name === 'tab') {
+      if (isTab(value)) this.#select(value, false);
+      return;
+    }
+    if (name === 'hide-title') {
+      const h = this.#root.querySelector('h2');
+      if (h) h.hidden = value !== null;
+      return;
+    }
+    if (name !== 'lang') return;
     this.#t = pickText(value || document.documentElement.lang);
     this.#render();
     this.#planet?.setAttribute('lang', this.#t.code);
@@ -162,9 +319,17 @@ export class PlanedaroWorkshop extends HTMLElement {
 
   // --- state changes -----------------------------------------------------------------------
 
-  #set(state: WorkshopState, now = false): void {
-    this.#made = make(state);
+  /**
+   * A new state from a control. `group` names the control when its changes come in a stream (a
+   * slider being dragged, a colour being picked): they count as one undo step, until the
+   * control's `change` event closes the group (see History.end).
+   */
+  #set(state: WorkshopState, now = false, group: string | null = null, keepEdits = true): void {
+    const before = this.#snapshot();
+    // Objects edited by hand stay (the new town grows around them); Sample starts afresh.
+    this.#made = make(state, keepEdits ? this.#recipe.nodes : []);
     this.#recipe = this.#made.recipe;
+    this.#record(before, group);
     this.#sync();
     if (this.#timer) clearTimeout(this.#timer);
     if (now) this.#show();
@@ -172,8 +337,11 @@ export class PlanedaroWorkshop extends HTMLElement {
   }
 
   #adopt(r: PlanetRecipe): void {
+    const before = this.#snapshot();
     this.#made = { state: stateOf(r), recipe: r, notes: [] };
     this.#recipe = r;
+    // The planet the workshop opens with (from the address) is where its history starts.
+    if (this.#shownKey) this.#record(before);
     this.#sync();
     this.#show();
     this.#say(this.#t.opened(r.name || this.#t.unnamed));
@@ -194,6 +362,74 @@ export class PlanedaroWorkshop extends HTMLElement {
     }
   }
 
+  // --- undo and redo -------------------------------------------------------------------------
+
+  #snapshot(): Snapshot {
+    return { made: this.#made, recipe: this.#recipe };
+  }
+
+  #record(before: Snapshot, group: string | null = null): void {
+    if (this.#history.record(before, this.#snapshot(), group)) this.#historyChanged();
+  }
+
+  /** The Edit tab's editor, on the recipe on show. */
+  #currentEditor(): Editor {
+    if (this.#editor?.for !== this.#recipe)
+      this.#editor = { for: this.#recipe, editor: createEditor(this.#recipe) };
+    return this.#editor.editor;
+  }
+
+  /**
+   * One edit from the Edit tab, through the kit's editor (every placement rule holds). Applied,
+   * it is one undo step (or joins `group`) and the planet is rebuilt; refused, nothing changes.
+   */
+  #edit(op: EditOp, group: string | null): EditResult {
+    const editor = this.#currentEditor();
+    const r = editor.apply(op);
+    if (!r.ok) return r;
+    const before = this.#snapshot();
+    this.#recipe = editor.recipe;
+    // The editor now holds the recipe on show: the next check needs no new editor.
+    this.#editor = { for: this.#recipe, editor };
+    this.#record(before, group);
+    if (this.#timer) clearTimeout(this.#timer);
+    this.#show();
+    return r;
+  }
+
+  /** Puts a snapshot back. Locks are the user's choice of what to keep, not a step: they stay. */
+  #restore(snap: Snapshot): void {
+    const locks = this.#made.state.locks;
+    this.#made = { ...snap.made, state: { ...snap.made.state, locks } };
+    this.#recipe = snap.recipe;
+    if (this.#timer) clearTimeout(this.#timer);
+    this.#sync();
+    this.#show();
+    this.#historyChanged();
+  }
+
+  #historyChanged(): void {
+    if (this.#undoButton) this.#undoButton.disabled = !this.#history.canUndo;
+    if (this.#redoButton) this.#redoButton.disabled = !this.#history.canRedo;
+    this.#emit('history', { canUndo: this.#history.canUndo, canRedo: this.#history.canRedo });
+  }
+
+  /** Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y (Cmd on a Mac), unless a text box or the galaxy window has the keys. */
+  #onKey(e: KeyboardEvent): void {
+    // The Edit tab's own keys (Delete, R, +, −, D, Esc) when its tab is open.
+    if (this.#tab === 'edit') this.#editTab.key(e);
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (key !== 'z' && key !== 'y') return;
+    const target = e.composedPath()[0];
+    if (target instanceof HTMLElement && (target.isContentEditable || isTextBox(target))) return;
+    if (this.#root.querySelector('dialog')?.open) return;
+    // Handled even with nothing to undo: Ctrl+Y would open the browser's history otherwise.
+    e.preventDefault();
+    if (key === 'z' && !e.shiftKey) this.undo();
+    else this.redo();
+  }
+
   /** Builds the planet when its shape changed; name and birth only change the files. */
   #show(): void {
     const p = this.#planet;
@@ -204,6 +440,7 @@ export class PlanedaroWorkshop extends HTMLElement {
     if (key === this.#shownKey) return;
     this.#shownKey = key;
     this.#say(this.#t.building);
+    this.#building = true;
     p.show(this.#recipe).catch(() => this.#say(this.#t.failed));
   }
 
@@ -229,19 +466,44 @@ export class PlanedaroWorkshop extends HTMLElement {
     const planet = this.#planet ?? document.createElement('planedaro-planet');
     planet.setAttribute('lang', t.code);
     planet.setAttribute('tabindex', '0');
+    planet.setAttribute('exportparts', 'canvas: planet-canvas, status: planet-status');
     if (!this.#planet) {
       planet.setAttribute('spin', '');
       planet.addEventListener('ready', (e) => {
         const d = (e as CustomEvent<{ name: string; triangles: number }>).detail;
         const objects = this.#recipe.nodes.filter((n) => n.at).length;
-        this.#say(this.#t.ready(d.name || this.#t.unnamed, objects));
+        if (this.#afterBuild !== null) this.#say(this.#afterBuild);
+        else if (this.#building) this.#say(this.#t.ready(d.name || this.#t.unnamed, objects));
+        this.#afterBuild = null;
+        this.#building = false;
+        this.#editTab.rebuilt();
       });
       planet.addEventListener('failed', () => this.#say(this.#t.failed));
       this.#planet = planet;
     }
 
-    const toggle = (label: string, attr: string) => {
-      const b = el('button', { type: 'button', 'aria-pressed': String(planet.hasAttribute(attr)) }, label);
+    // tool bar over the planet: undo, redo, then the view buttons
+    const undo = iconButton('undo', t.undo, {
+      class: 'icon',
+      'aria-label': t.undo,
+      title: `${t.undo} (Ctrl+Z)`,
+    });
+    const redo = iconButton('redo', t.redo, {
+      class: 'icon',
+      'aria-label': t.redo,
+      title: `${t.redo} (Ctrl+Y)`,
+    });
+    undo.addEventListener('click', () => this.undo());
+    redo.addEventListener('click', () => this.redo());
+    this.#undoButton = undo;
+    this.#redoButton = redo;
+    const toggle = (name: IconName, label: string, attr: string) => {
+      const b = iconButton(name, label, {
+        'data-attr': attr,
+        'aria-pressed': String(planet.hasAttribute(attr)),
+        'aria-label': label,
+        title: label,
+      });
       b.addEventListener('click', () => {
         const on = !planet.hasAttribute(attr);
         planet.toggleAttribute(attr, on);
@@ -249,67 +511,255 @@ export class PlanedaroWorkshop extends HTMLElement {
       });
       return b;
     };
-    const poke = el('button', { type: 'button' }, t.poke);
+    const poke = iconButton('poke', t.poke, { 'aria-label': t.poke, title: t.poke });
     poke.addEventListener('click', () => planet.poke());
+    const toolbar = el(
+      'div',
+      { class: 'toolbar', part: 'toolbar', role: 'toolbar', 'aria-label': t.tools },
+      el('div', { class: 'group' }, undo, redo),
+      el(
+        'div',
+        { class: 'group' },
+        toggle('spin', t.spin, 'spin'),
+        toggle('living', t.living, 'living'),
+        poke,
+      ),
+    );
 
     const stage = el(
       'section',
-      { class: 'stage', 'aria-label': t.title },
+      { class: 'stage', part: 'stage', 'aria-label': t.title },
+      toolbar,
       planet,
-      el('div', { class: 'bar' }, toggle(t.spin, 'spin'), toggle(t.living, 'living'), poke),
       el('p', { class: 'hint' }, t.dragHint),
-      (this.#status = el('p', { class: 'status', role: 'status', 'aria-live': 'polite' })),
+      (this.#status = el('p', { class: 'status', part: 'status', role: 'status', 'aria-live': 'polite' })),
     );
 
-    // name + cards
+    // the sections, as tabs
+    const want = this.getAttribute('tab');
+    if (!this.#built && isTab(want)) this.#tab = want;
+    const tablist = el('div', { class: 'tabs', part: 'tabs', role: 'tablist', 'aria-label': t.tabs });
+    const label: Record<TabName, string> = {
+      mix: t.tabMix,
+      edit: t.tabEdit,
+      share: t.tabShare,
+      shelf: t.tabShelf,
+    };
+    const body: Record<TabName, () => HTMLElement[]> = {
+      mix: () => this.#mixSection(),
+      edit: () => this.#editTab.panel(),
+      share: () => [this.#shareBox(), this.#downloadBox()],
+      shelf: () => [this.#shelfBox()],
+    };
+    const panels = TABS.map((name) => {
+      const tab = el(
+        'button',
+        {
+          type: 'button',
+          role: 'tab',
+          id: `tab-${name}`,
+          'aria-controls': `panel-${name}`,
+          'data-tab': name,
+          part: 'tab',
+        },
+        icon(TAB_ICON[name]),
+        el('span', {}, label[name]),
+      );
+      tab.addEventListener('click', () => this.#select(name, true));
+      tablist.append(tab);
+      return el(
+        'div',
+        {
+          class: 'tabpanel',
+          role: 'tabpanel',
+          id: `panel-${name}`,
+          'aria-labelledby': `tab-${name}`,
+          part: 'panel',
+        },
+        ...body[name](),
+      );
+    });
+    tablist.addEventListener('keydown', (e) => this.#tabKey(e));
+
+    const handle = el('button', {
+      type: 'button',
+      class: 'handle',
+      part: 'handle',
+      'aria-label': t.sheet,
+      title: t.sheet,
+    });
+    this.#sheetHandle(handle);
+
+    const sheet = el(
+      'section',
+      { class: 'sheet', part: 'sheet', 'data-sheet': this.#sheet },
+      handle,
+      this.#actions(),
+      tablist,
+      el('div', { class: 'panels' }, ...panels),
+    );
+
+    const wrap = el(
+      'div',
+      { class: 'wrap', part: 'root' },
+      el('h2', this.hasAttribute('hide-title') ? { hidden: '' } : {}, t.title),
+      el('div', { class: 'main' }, stage, sheet),
+      this.#galaxyDialog(),
+    );
+    this.#root.replaceChildren(style, wrap);
+    this.#built = true;
+    this.#select(this.#tab, false);
+    this.#historyChanged();
+    this.#sync();
+  }
+
+  /** The Mix section: name, cards, rings and moons, the mixer's notes. */
+  #mixSection(): HTMLElement[] {
+    const t = this.#t;
     const name = el('input', {
       type: 'text',
       id: 'name',
       maxlength: '60',
       placeholder: t.namePlaceholder,
       autocomplete: 'off',
+      part: 'field',
     });
     name.value = this.#made.state.name;
     name.addEventListener('input', () => {
+      const before = this.#snapshot();
       const state = { ...this.#made.state, name: name.value };
       this.#made = { ...this.#made, state };
       this.#recipe = { ...this.#recipe, name: name.value.slice(0, 60) };
+      this.#record(before, 'name');
       this.#show();
     });
-    const nameRow = el('div', { class: 'card name' }, el('label', { for: 'name' }, t.name), name);
+    // the name box left (or Enter): the typing so far is one step
+    name.addEventListener('change', () => this.#history.end('name'));
+    const nameRow = el(
+      'div',
+      { class: 'card name', part: 'card' },
+      el('label', { for: 'name' }, t.name),
+      name,
+    );
 
     const cards = el('div', { class: 'cards' }, nameRow, ...CARDS.map((c) => this.#cardRow(c)));
     const rings = this.#rangeRow('rings', t.rings, MAX_RINGS);
     const moons = this.#rangeRow('moons', t.moons, MAX_MOONS);
 
-    const mix = el('button', { type: 'button', class: 'primary' }, t.mix);
-    mix.addEventListener('click', () => this.#set(mixAgain(this.#made.state, freshSeed()), true));
-    const sample = el('button', { type: 'button' }, t.example);
-    sample.addEventListener('click', () => this.#set(sampleState(), true));
-    const seed = el('span', { class: 'seed', id: 'seed' });
-    const actions = el('div', { class: 'actions' }, mix, sample, seed);
-
-    const panel = el(
-      'section',
-      { class: 'panel' },
-      el('div', { class: 'box' }, cards, rings, moons),
-      el('div', { class: 'box' }, actions, el('p', { class: 'note' }, t.mixHint)),
-      this.#shareBox(),
-      this.#downloadBox(),
-      this.#shelfBox(),
+    return [
+      el('div', { class: 'box' }, el('p', { class: 'note first' }, t.mixHint), cards, rings, moons),
       this.#notesBox(),
-    );
+    ];
+  }
 
-    const wrap = el(
-      'div',
-      { class: 'wrap', part: 'root' },
-      el('h2', {}, t.title),
-      el('div', { class: 'main' }, stage, panel),
-      this.#galaxyDialog(),
-    );
-    this.#root.replaceChildren(style, wrap);
-    this.#built = true;
-    this.#sync();
+  /** Mix and Sample stay in reach whichever section is open (on a phone, even with the panel closed). */
+  #actions(): HTMLElement {
+    const t = this.#t;
+    const mix = iconButton('mix', t.mix, { class: 'primary', part: 'button button-primary' });
+    mix.addEventListener('click', () => this.#set(mixAgain(this.#made.state, freshSeed()), true));
+    const sample = iconButton('planet', t.example);
+    sample.addEventListener('click', () => this.#set(sampleState(), true, null, false));
+    const seed = el('span', { class: 'seed', id: 'seed' });
+    return el('div', { class: 'actions', part: 'actions' }, mix, sample, seed);
+  }
+
+  /** Shows one section. `focus`: the user picked it (a tab click or arrow key). */
+  #select(name: TabName, focus: boolean): void {
+    this.#tab = name;
+    for (const tab of this.#root.querySelectorAll<HTMLButtonElement>('[role=tab]')) {
+      const on = tab.dataset.tab === name;
+      tab.setAttribute('aria-selected', String(on));
+      tab.tabIndex = on ? 0 : -1;
+      if (on && focus) tab.focus();
+    }
+    for (const panel of this.#root.querySelectorAll<HTMLElement>('[role=tabpanel]'))
+      panel.hidden = panel.id !== `panel-${name}`;
+    // The planet hands its pointer to the editor only while the Edit tab is open.
+    this.#editTab.active = name === 'edit';
+    const hint = this.#root.querySelector('.stage .hint');
+    if (hint) hint.textContent = name === 'edit' ? this.#t.edit.dragHint : this.#t.dragHint;
+    // On a phone a closed panel opens when a section is picked.
+    if (focus && this.#sheet === 'closed') this.#setSheet('half');
+  }
+
+  /** Arrow keys, Home and End move between the tabs (the tab pattern of WAI-ARIA). */
+  #tabKey(e: KeyboardEvent): void {
+    const i = TABS.indexOf(this.#tab);
+    const to =
+      e.key === 'ArrowRight'
+        ? (i + 1) % TABS.length
+        : e.key === 'ArrowLeft'
+          ? (i + TABS.length - 1) % TABS.length
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? TABS.length - 1
+              : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    this.#select(TABS[to]!, true);
+  }
+
+  #setSheet(stop: SheetStop): void {
+    this.#sheet = stop;
+    const sheet = this.#root.querySelector<HTMLElement>('.sheet');
+    if (!sheet) return;
+    sheet.dataset.sheet = stop;
+    sheet.style.removeProperty('--pw-drag');
+  }
+
+  /**
+   * The phone panel's handle: drag it to any height and it settles on the nearest stop; a tap
+   * (or Enter) opens a closed panel halfway and closes an open one; arrow keys go a stop up or down.
+   */
+  #sheetHandle(handle: HTMLButtonElement): void {
+    let startY = 0;
+    let startH = 0;
+    let moved = false;
+    let dragging = false;
+    const sheet = () => this.#root.querySelector<HTMLElement>('.sheet')!;
+    const room = () => (this.#root.querySelector('.main') as HTMLElement).clientHeight;
+    handle.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      moved = false;
+      startY = e.clientY;
+      startH = sheet().getBoundingClientRect().height;
+      handle.setPointerCapture(e.pointerId);
+    });
+    handle.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dy = startY - e.clientY;
+      if (Math.abs(dy) > 6) moved = true;
+      if (!moved) return;
+      const h = Math.max(0, Math.min(room(), startH + dy));
+      sheet().style.setProperty('--pw-drag', `${h}px`);
+    });
+    const end = (e: PointerEvent) => {
+      if (!dragging) return;
+      dragging = false;
+      if (handle.hasPointerCapture(e.pointerId)) handle.releasePointerCapture(e.pointerId);
+      if (!moved) return;
+      const h = sheet().getBoundingClientRect().height / Math.max(1, room());
+      // nearest stop: closed is just the tab bar, half is 50 %, full is 90 %
+      this.#setSheet(h < 0.28 ? 'closed' : h < 0.7 ? 'half' : 'full');
+    };
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+    handle.addEventListener('click', (e) => {
+      if (moved) {
+        moved = false;
+        e.preventDefault();
+        return;
+      }
+      this.#setSheet(this.#sheet === 'closed' ? 'half' : 'closed');
+    });
+    handle.addEventListener('keydown', (e) => {
+      const i = SHEET.indexOf(this.#sheet);
+      if (e.key === 'ArrowUp' && i < SHEET.length - 1) this.#setSheet(SHEET[i + 1]!);
+      else if (e.key === 'ArrowDown' && i > 0) this.#setSheet(SHEET[i - 1]!);
+      else return;
+      e.preventDefault();
+    });
   }
 
   #locale(): Locale {
@@ -323,36 +773,49 @@ export class PlanedaroWorkshop extends HTMLElement {
     let value: HTMLSelectElement | HTMLInputElement | HTMLInputElement[];
     let control: HTMLElement;
     if (card === 'palette') {
-      const main = el('input', { type: 'color', 'aria-label': t.main });
-      const accent = el('input', { type: 'color', 'aria-label': t.accent });
-      const onColor = () => {
+      const main = el('input', { type: 'color', 'aria-label': t.main, part: 'field' });
+      const accent = el('input', { type: 'color', 'aria-label': t.accent, part: 'field' });
+      const onColor = (which: string) => {
         const s = this.#made.state;
-        this.#set({
-          ...s,
-          cards: {
-            ...s.cards,
-            palette: {
-              ...s.cards.palette,
-              main: main.value as `#${string}`,
-              accent: accent.value as `#${string}`,
+        this.#set(
+          {
+            ...s,
+            cards: {
+              ...s.cards,
+              palette: {
+                ...s.cards.palette,
+                main: main.value as `#${string}`,
+                accent: accent.value as `#${string}`,
+              },
             },
           },
-        });
+          false,
+          which,
+        );
       };
-      main.addEventListener('input', onColor);
-      accent.addEventListener('input', onColor);
+      main.addEventListener('input', () => onColor('main'));
+      accent.addEventListener('input', () => onColor('accent'));
+      // the colour picker closed: the colours tried in it are one step
+      main.addEventListener('change', () => this.#history.end('main'));
+      accent.addEventListener('change', () => this.#history.end('accent'));
       value = [main, accent];
       control = el('div', { class: 'colors', id }, main, accent);
     } else if (card === 'tempo') {
-      const range = el('input', { type: 'range', id, min: '0.25', max: '0.85', step: '0.01' });
+      const range = el('input', { type: 'range', id, min: '0.25', max: '0.85', step: '0.01', part: 'field' });
       range.addEventListener('input', () => {
         const s = this.#made.state;
-        this.#set({ ...s, cards: { ...s.cards, mix: { ...s.cards.mix, tempo: Number(range.value) } } });
+        this.#set(
+          { ...s, cards: { ...s.cards, mix: { ...s.cards.mix, tempo: Number(range.value) } } },
+          false,
+          'tempo',
+        );
       });
+      // the slider let go (or moved with a key): the values it went through are one step
+      range.addEventListener('change', () => this.#history.end('tempo'));
       value = range;
       control = range;
     } else {
-      const select = el('select', { id });
+      const select = el('select', { id, part: 'field' });
       const list = LIST_OF[card]!;
       const names = this.#locale().names[list];
       const choices = cardChoices(card);
@@ -366,8 +829,8 @@ export class PlanedaroWorkshop extends HTMLElement {
     }
     const roll = el(
       'button',
-      { type: 'button', class: 'icon', 'aria-label': t.roll(label), title: t.roll(label) },
-      '🎲',
+      { type: 'button', class: 'icon', part: 'button', 'aria-label': t.roll(label), title: t.roll(label) },
+      icon('dice'),
     );
     roll.addEventListener('click', () => {
       if (card === 'palette') {
@@ -385,11 +848,12 @@ export class PlanedaroWorkshop extends HTMLElement {
       {
         type: 'button',
         class: 'icon',
+        part: 'button',
         'aria-label': t.lock(label),
         title: t.lock(label),
         'aria-pressed': 'false',
       },
-      '🔒',
+      icon('lock'),
     );
     lock.addEventListener('click', () => {
       this.#made = { ...this.#made, state: toggleLock(this.#made.state, card) };
@@ -398,7 +862,7 @@ export class PlanedaroWorkshop extends HTMLElement {
     this.#rows.set(card, { value, lock });
     return el(
       'div',
-      { class: 'card' },
+      { class: 'card', part: 'card' },
       el('label', { for: card === 'palette' ? undefined : id }, label),
       control,
       roll,
@@ -408,18 +872,26 @@ export class PlanedaroWorkshop extends HTMLElement {
 
   #rangeRow(key: 'rings' | 'moons', label: string, max: number): HTMLElement {
     const id = `range-${key}`;
-    const range = el('input', { type: 'range', id, min: '0', max: String(max), step: '1' });
+    const range = el('input', { type: 'range', id, min: '0', max: String(max), step: '1', part: 'field' });
     const out = el('output', { for: id });
     range.addEventListener('input', () => {
       out.textContent = range.value;
-      this.#set({ ...this.#made.state, [key]: Number(range.value) });
+      this.#set({ ...this.#made.state, [key]: Number(range.value) }, false, key);
     });
-    return el('div', { class: 'field', 'data-range': key }, el('label', { for: id }, label), range, out);
+    // the slider let go (or moved with a key): the values it went through are one step
+    range.addEventListener('change', () => this.#history.end(key));
+    return el(
+      'div',
+      { class: 'field', part: 'card', 'data-range': key },
+      el('label', { for: id }, label),
+      range,
+      out,
+    );
   }
 
   #shareBox(): HTMLElement {
     const t = this.#t;
-    const copy = el('button', { type: 'button' }, t.copyLink);
+    const copy = iconButton('link', t.copyLink);
     copy.addEventListener('click', () => void this.#copyLink());
     const code = el('input', {
       type: 'text',
@@ -427,14 +899,17 @@ export class PlanedaroWorkshop extends HTMLElement {
       placeholder: t.openPlaceholder,
       autocomplete: 'off',
       spellcheck: 'false',
+      part: 'field',
     });
-    const open = el('button', { type: 'button' }, t.openButton);
+    const open = iconButton('open', t.openButton);
     const openCode = async () => {
-      const r = await readPlanet(code.value.trim());
+      const text = code.value.trim();
+      const r = await readPlanet(text);
       if (r) {
         code.value = '';
         this.#adopt(r.recipe);
-      } else this.#say(t.openFailed);
+      } else if (await this.#openGalaxyFrom(text)) code.value = '';
+      else this.#say(t.openFailed);
     };
     open.addEventListener('click', () => void openCode());
     code.addEventListener('keydown', (e) => {
@@ -448,21 +923,31 @@ export class PlanedaroWorkshop extends HTMLElement {
       const f = file.files?.[0];
       file.value = '';
       if (!f) return;
-      const r = await readPlanet(f);
+      // Say at once that the file is being read (a card PNG is over 1 MB), and read its bytes only
+      // once: they are tried as a planet first, then as a galaxy.
+      this.#say(t.working);
+      let bytes: Uint8Array;
+      try {
+        bytes = new Uint8Array(await f.arrayBuffer());
+      } catch {
+        this.#say(t.openFailed);
+        return;
+      }
+      const r = await readPlanet(bytes);
       if (r) this.#adopt(r.recipe);
-      else this.#say(t.openFailed);
+      else if (!(await this.#openGalaxyFrom(bytes))) this.#say(t.openFailed);
     });
     return el(
-      'details',
+      'div',
       { class: 'box' },
-      el('summary', {}, t.share),
+      el('h3', {}, t.share),
       el('div', { class: 'row' }, copy),
       el(
         'div',
         { class: 'row' },
         el('div', { style: 'flex:1;min-width:12em' }, code),
         open,
-        el('label', { class: 'file' }, t.openFile, file),
+        el('label', { class: 'file', part: 'button' }, icon('file'), el('span', {}, t.openFile), file),
       ),
     );
   }
@@ -470,14 +955,14 @@ export class PlanedaroWorkshop extends HTMLElement {
   #downloadBox(): HTMLElement {
     const t = this.#t;
     const btn = (label: string, run: () => Promise<void>) => {
-      const b = el('button', { type: 'button' }, label);
+      const b = iconButton('download', label);
       b.addEventListener('click', () => void this.#work(run));
       return b;
     };
     return el(
-      'details',
+      'div',
       { class: 'box' },
-      el('summary', {}, t.download),
+      el('h3', {}, t.download),
       el(
         'div',
         { class: 'downloads' },
@@ -497,15 +982,15 @@ export class PlanedaroWorkshop extends HTMLElement {
 
   #shelfBox(): HTMLElement {
     const t = this.#t;
-    const add = el('button', { type: 'button' }, t.shelfAdd);
+    const add = iconButton('shelf', t.shelfAdd);
     add.addEventListener('click', () => void this.#toShelf());
-    const galaxy = el('button', { type: 'button' }, t.galaxy);
+    const galaxy = iconButton('galaxy', t.galaxy);
     galaxy.addEventListener('click', () => void this.#openGalaxy());
     this.#shelfList = el('ul', { class: 'list' });
     return el(
-      'details',
+      'div',
       { class: 'box' },
-      el('summary', {}, t.shelf),
+      el('h3', {}, t.shelf),
       el('div', { class: 'row' }, add, galaxy),
       this.#shelfList,
       el('p', { class: 'note' }, t.shelfNote),
@@ -515,18 +1000,42 @@ export class PlanedaroWorkshop extends HTMLElement {
   #notesBox(): HTMLElement {
     return el(
       'details',
-      { class: 'box', 'data-notes': '' },
+      { class: 'box notes-box', 'data-notes': '' },
       el('summary', {}, this.#t.notes),
       el('ul', { class: 'notes' }),
     );
   }
 
   #galaxyDialog(): HTMLElement {
-    const close = el('button', { type: 'button' }, this.#t.galaxyClose);
+    const t = this.#t;
+    const close = iconButton('close', t.galaxyClose);
+    const btn = (label: string, run: () => Promise<void>) => {
+      const b = iconButton('download', label, { part: 'button' });
+      b.addEventListener('click', () => void this.#work(run));
+      return b;
+    };
+    const tools = el(
+      'div',
+      { class: 'tools', role: 'group', 'aria-label': t.galaxyDownload },
+      btn(t.galaxyCardPng, () => this.#saveGalaxyCard('png')),
+      btn(t.galaxyCardSvg, () => this.#saveGalaxyCard('svg')),
+      btn(t.galaxyPicture, () => this.#saveGalaxyPicture()),
+      btn(t.galaxyFile, async () => this.#saveGalaxyFile()),
+      btn(t.galaxyToShelf, () => this.#galaxyToShelf()),
+    );
+    // Not `.status`: that class names the one status line under the planet.
+    this.#galaxyStatus = el('p', { class: 'gstatus', role: 'status', 'aria-live': 'polite' });
     const d = el(
       'dialog',
-      { 'aria-label': this.#t.galaxy },
-      el('div', { class: 'head' }, el('strong', {}, this.#t.galaxyName), close),
+      { 'aria-label': t.galaxy, part: 'dialog' },
+      el(
+        'div',
+        { class: 'head' },
+        el('strong', { 'data-galaxy-name': '' }, this.#galaxy?.name || t.galaxyName),
+        close,
+      ),
+      tools,
+      this.#galaxyStatus,
     );
     close.addEventListener('click', () => d.close());
     d.addEventListener('close', () => d.querySelector('planedaro-galaxy')?.remove());
@@ -569,6 +1078,7 @@ export class PlanedaroWorkshop extends HTMLElement {
     if (notes) notes.replaceChildren(...this.#made.notes.map((n) => el('li', {}, n)));
     const box = q('[data-notes]') as HTMLElement | null;
     if (box) box.hidden = this.#made.notes.length === 0;
+    this.#editTab.changed();
     this.#drawShelf();
   }
 
@@ -583,7 +1093,7 @@ export class PlanedaroWorkshop extends HTMLElement {
     list.replaceChildren(
       ...this.#shelf.map((it, i) => {
         const name = it.name || t.unnamed;
-        const open = el('button', { type: 'button' }, t.shelfOpen);
+        const open = iconButton('open', t.shelfOpen);
         open.addEventListener('click', async () => {
           const r = await decodePlanet(it.code);
           if (r) this.#adopt(r.recipe);
@@ -591,8 +1101,14 @@ export class PlanedaroWorkshop extends HTMLElement {
         });
         const rm = el(
           'button',
-          { type: 'button', class: 'icon', 'aria-label': t.shelfRemove(name), title: t.shelfRemove(name) },
-          '✕',
+          {
+            type: 'button',
+            class: 'icon',
+            part: 'button',
+            'aria-label': t.shelfRemove(name),
+            title: t.shelfRemove(name),
+          },
+          icon('close'),
         );
         rm.addEventListener('click', () => {
           this.#shelf = removeFromShelf(this.#shelf, i);
@@ -719,12 +1235,114 @@ export class PlanedaroWorkshop extends HTMLElement {
         if (r) planets.push(r.recipe);
       }
     const seed = planets.reduce((h, p) => (Math.imul(h, 31) + p.seed) >>> 0, 7);
-    const code = await encodeGalaxy(mixGalaxy({ seed, planets, name: t.galaxyName }));
+    const { dialog, element } = await this.#showGalaxy(mixGalaxy({ seed, planets, name: t.galaxyName }));
+    if (perf) this.#measure(dialog, element);
+  }
+
+  /**
+   * Puts a galaxy into the galaxy window and opens it. A message (when given) is shown first and
+   * gets one paint before the galaxy is added: without a GPU the galaxy's first frame can keep the
+   * page busy for seconds, and the visitor should already read what happened by then.
+   */
+  async #showGalaxy(
+    g: GalaxyRecipe,
+    message?: string,
+  ): Promise<{ dialog: HTMLDialogElement; element: HTMLElement }> {
+    this.#galaxy = g;
+    const code = await encodeGalaxy(g);
     const d = this.#root.querySelector('dialog')!;
-    const g = el('planedaro-galaxy', { code, lang: t.code });
-    d.append(g);
-    d.showModal();
-    if (perf) this.#measure(d, g);
+    d.querySelector('planedaro-galaxy')?.remove();
+    const name = d.querySelector('[data-galaxy-name]');
+    if (name) name.textContent = g.name || this.#t.galaxyName;
+    if (this.#galaxyStatus) this.#galaxyStatus.textContent = '';
+    if (!d.open) d.showModal();
+    if (message) {
+      this.#say(message);
+      await nextPaint();
+    }
+    const element = el('planedaro-galaxy', { code, lang: this.#t.code });
+    d.append(element);
+    return { dialog: d, element };
+  }
+
+  /** Opens a galaxy from a code, a link or a file; false when there is none in it. */
+  async #openGalaxyFrom(input: string | Uint8Array): Promise<boolean> {
+    const r = await readGalaxy(input);
+    if (!r) return false;
+    await this.#showGalaxy(r.galaxy, this.#t.galaxyOpened(r.galaxy.name || this.#t.galaxyName));
+    return true;
+  }
+
+  #shownGalaxy(): GalaxyRecipe {
+    if (!this.#galaxy) throw new Error('no galaxy on show');
+    return this.#galaxy;
+  }
+
+  async #saveGalaxyCard(kind: 'png' | 'svg'): Promise<void> {
+    const g = this.#shownGalaxy();
+    const names = galaxyFileNames(g);
+    if (kind === 'svg') {
+      const svg = galaxyCardSvg(g, { locale: this.#locale() });
+      downloadBytes(new TextEncoder().encode(svg), names.svg, 'image/svg+xml');
+      this.#say(this.#t.saved(names.svg));
+    } else {
+      const { CARD_FONT_FACES } = await import('@planedaro/kit/card-font');
+      const bytes = await galaxyCardPng(g, { locale: this.#locale(), embedFonts: CARD_FONT_FACES });
+      downloadBytes(bytes, names.card, 'image/png');
+      this.#say(this.#t.saved(names.card));
+    }
+  }
+
+  /**
+   * A PNG of the galaxy as the window shows it now, with the galaxy code inside (the picture
+   * opens the galaxy again). The frame is drawn and read in the same task, so the canvas still
+   * holds it (the renderer does not keep its drawing buffer between frames).
+   */
+  async #saveGalaxyPicture(): Promise<void> {
+    const g = this.#shownGalaxy();
+    const element = this.#root.querySelector('planedaro-galaxy') as
+      (HTMLElement & { view: GalaxyView | null }) | null;
+    const view = element?.view;
+    if (!view) throw new Error('the galaxy is not ready yet');
+    view.frame();
+    const url = view.canvas.toDataURL('image/png');
+    const raw = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+    const bytes = pngWithText(raw, await encodeGalaxy(g));
+    if (!bytes) throw new Error('the galaxy code could not be stored in the picture');
+    const name = galaxyFileNames(g).card.replace(/-galaxy-card\.png$/, '-galaxy.png');
+    downloadBytes(bytes, name, 'image/png');
+    this.#say(this.#t.saved(name));
+  }
+
+  #saveGalaxyFile(): void {
+    const g = this.#shownGalaxy();
+    const name = galaxyFileNames(g).json;
+    downloadBytes(new TextEncoder().encode(toGalaxyJson(g)), name, 'application/json');
+    this.#say(this.#t.saved(name));
+  }
+
+  /** Puts the galaxy's planets on the shelf (the ones already there are kept once). */
+  async #galaxyToShelf(): Promise<void> {
+    const g = this.#shownGalaxy();
+    let shelf = this.#shelf;
+    let added = 0;
+    let full = false;
+    for (const o of g.orbits) {
+      const { code } = await encodePlanet(o.planet);
+      const next = addToShelf(shelf, { name: o.planet.name, code });
+      if (!next) {
+        full = true;
+        break;
+      }
+      if (next.length > shelf.length) added++;
+      shelf = next;
+    }
+    this.#shelf = shelf;
+    writeShelf(this.#store(), this.#shelfKey(), shelf);
+    this.#drawShelf();
+    // Behind the window the shelf section opens: closing the window shows where the planets went.
+    this.#select('shelf', false);
+    this.#say(full ? this.#t.galaxyShelfFull(added, SHELF_MAX) : this.#t.galaxyShelved(added));
   }
 
   /** Live numbers under the galaxy: frame rate as the browser paints it, draw calls, triangles. */
@@ -762,8 +1380,12 @@ export class PlanedaroWorkshop extends HTMLElement {
 
   // --- helpers -------------------------------------------------------------------------------
 
+  /** Status line under the planet, and in the galaxy window while it is open (it covers the page). */
   #say(text: string): void {
+    // An empty line (a selection cleared) does not count as news that "ready" must leave alone.
+    if (text) this.#building = false;
     if (this.#status) this.#status.textContent = text;
+    if (this.#galaxyStatus) this.#galaxyStatus.textContent = text;
   }
 
   #emit(type: string, detail: unknown): void {
@@ -781,6 +1403,17 @@ export class PlanedaroWorkshop extends HTMLElement {
   #shelfKey(): string {
     return this.getAttribute('shelf-key') || 'planedaro-shelf';
   }
+}
+
+function isTab(v: string | null): v is TabName {
+  return (TABS as readonly string[]).includes(v ?? '');
+}
+
+/** A box one types text into: there Ctrl+Z belongs to the text, not to the workshop. */
+function isTextBox(e: HTMLElement): boolean {
+  if (e instanceof HTMLTextAreaElement) return true;
+  if (!(e instanceof HTMLInputElement)) return false;
+  return ['text', 'search', 'url', 'email', 'tel', 'password', 'number', ''].includes(e.type);
 }
 
 /** Registers `<planedaro-workshop>` (or another name) unless the name is taken. */

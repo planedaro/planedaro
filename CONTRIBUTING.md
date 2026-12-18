@@ -37,3 +37,17 @@ If you change `@planedaro/kit` in a way users will notice, run `pnpm changeset` 
 - The API reference is generated from the kit's declaration files (`scripts/api-docs.mjs`); never edit `apps/docs/src/content/docs/reference/`.
 - Guides live in `apps/docs/src/content/docs/` (English) with a Turkish translation under `tr/`. Change both in the same pull request.
 - Code examples in the guides must compile against the current API.
+
+## Documentation site
+
+The site in `apps/docs` is published at <https://planedaro.github.io/planedaro/> by
+`.github/workflows/docs.yml`, after every push to `main` (so it always shows the released code).
+It can also be started by hand from the Actions tab. To try the published shape locally:
+
+```bash
+DOCS_BASE=/planedaro/ pnpm --filter "@planedaro/docs..." build
+DOCS_BASE=/planedaro/ pnpm --filter @planedaro/docs preview   # http://localhost:4321/planedaro/
+```
+
+A custom domain later only changes the two values in the workflow: `DOCS_SITE` (the domain)
+and `DOCS_BASE` (`/`).
