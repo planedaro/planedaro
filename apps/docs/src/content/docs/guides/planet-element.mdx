@@ -39,14 +39,15 @@ keyboard, and reports trouble with a `failed` event (not `error`, which the DOM 
 
 ## Events, methods and properties
 
-| Kind       | Name                                                                                              |
-| ---------- | ------------------------------------------------------------------------------------------------- |
-| Events     | `ready` \{name, triangles, warnings\}, `poke` \{length\}, `secret` \{kind\}, `failed` \{message\} |
-| Events     | `edit-pointer` \{phase, pointerId, isPrimary, clientX, clientY\}, only with `editing`             |
-| Methods    | `show(recipe)`, `poke()`, `toPng(opts)`, `toGlb()`, `cardSvg(opts)`, `cardPng(opts)`              |
-| Methods    | `rayAt(clientX, clientY)` (a three.js ray through that point, or null), `redraw()`                |
-| Properties | `recipe` (the validated recipe), `built` (the three.js planet, once ready)                        |
-| Properties | `overlay`: a group that follows the planet, for edit handles; never in PNG or GLB                 |
+| Kind       | Name                                                                                               |
+| ---------- | -------------------------------------------------------------------------------------------------- |
+| Events     | `ready` \{name, triangles, warnings\}, `poke` \{length\}, `secret` \{kind\}, `failed` \{message\}  |
+| Events     | `edit-pointer` \{phase, pointerId, isPrimary, clientX, clientY\}, only with `editing`              |
+| Methods    | `show(recipe)`, `poke()`, `toPng(opts)`, `toGlb()`, `cardSvg(opts)`, `cardPng(opts)`               |
+| Methods    | `rayAt(clientX, clientY)` (a three.js ray through that point, or null), `redraw()`                 |
+| Methods    | `groundAt(clientX, clientY)`: the ground's [lon, lat] there, or null; answers during a rebuild too |
+| Properties | `recipe` (the validated recipe), `built` (the three.js planet, once ready)                         |
+| Properties | `overlay`: a group that follows the planet, for edit handles; never in PNG or GLB                  |
 
 With `editing` set, every pointer `down`, `move`, `up` and `cancel` on the planet is sent as a
 cancelable `edit-pointer` event first. Call `preventDefault()` on a `down` to claim the gesture:

@@ -32,8 +32,11 @@ import {
   type PlanetRecipe,
 } from '../core/recipe';
 import { makeRng, subSeed, type Rng } from '../core/rng';
-import { cleanName, quant } from '../core/validate';
-import { LIMITS, type Moon, type Ring } from '../core/recipe';
+import { cleanName } from '../core/validate';
+import { LIMITS, type Moon, type PlanetPath, type Ring } from '../core/recipe';
+import { AT_STEP, GAP, HULL_RADIUS, grid } from './units';
+import { mixWays, type Ways } from './ways';
+import { pathTriangles, resolvePath } from './paths';
 import { cellAt } from '../core/cells';
 import { angle, arcDistance, offset, rotTowards, toLonLat, toVec, towards, type Vec3 } from './geo';
 import {
@@ -60,8 +63,9 @@ import {
 import { defaultShow, topicShow } from './show';
 import { DWELLER_COUNT, actionFor, dwellerFor, secretFor } from './dwellers';
 
-/** Hull radius in planet units. Every size in the kit is relative to it. */
-export const HULL_RADIUS = 0.95;
+// The basic units live in units.ts (K12c), so modules that mix.ts imports can use them while
+// this file loads; they are exported from here as before.
+export { AT_STEP, GAP, HULL_RADIUS, grid } from './units';
 
 /**
  * Triangle budget of one planet seen up close (plan, section 10). The mixer adds up each
@@ -92,6 +96,16 @@ export interface MixInput {
    */
   rings?: number;
   moons?: number;
+  /**
+   * K12c: roads and rivers the mixer lays by itself (see `mixWays`). Left out = "none", so every
+   * planet mixed without it comes out exactly as before.
+   */
+  ways?: Ways;
+  /**
+   * K12c: paths to keep ("mix again" after drawing by hand): every path marked `kept` stays as
+   * it is (an end tied to an object that is not kept comes loose). New objects keep off them.
+   */
+  paths?: readonly PlanetPath[];
 }
 
 /** Result of `mixPlanet()`: the recipe and notes about fallbacks and left-out objects. */
@@ -100,11 +114,6 @@ export interface MixResult {
   /** Notes about fallbacks (a card value that is not built yet) and skipped objects. */
   notes: string[];
 }
-
-/** Same rounding as the validator, so a mixed recipe passes validation unchanged. */
-export const grid = (x: number, step: number) => Math.round(quant(x, step) * 1e6) / 1e6 + 0;
-/** Grid of recipe positions (same as the validator's). */
-export const AT_STEP = 0.0005;
 
 /** Moods the viewer can light in this version. */
 export const AVAILABLE_MOODS = [
@@ -141,8 +150,6 @@ interface Placed {
 // its buildings from the side (a town at the centre of the view would be seen from straight above).
 const FRONT: Vec3 = toVec(0, 0.78);
 const BACK: Vec3 = toVec(0.5, 0.45);
-/** Clear ground left between two objects' footprints, in planet units. */
-export const GAP = 0.006;
 
 /** Cards → a valid recipe. Same input, same recipe, in every browser; it never goes over the triangle budget. */
 export function mixPlanet(input: MixInput): MixResult {
@@ -195,6 +202,28 @@ export function mixPlanet(input: MixInput): MixResult {
     }
   }
 
+  // Kept paths (K12c): their ends stay tied only to kept objects; new objects keep off them.
+  const keptIds = new Set(keptNodes.filter((k) => k.at && !k.link).map((k) => k.id));
+  const keptPaths: PlanetPath[] = (input.paths ?? [])
+    .filter((p) => p.kept)
+    .slice(0, LIMITS.paths)
+    .map((p) => {
+      const c = structuredClone(p);
+      if (c.ends) {
+        const ends = c.ends.map((e) => (e && keptIds.has(e) ? e : null)) as [string | null, string | null];
+        if (ends[0] || ends[1]) c.ends = ends;
+        else delete c.ends;
+      }
+      return c;
+    });
+  const keptLines = keptPaths.map((p) => ({ line: resolvePath(keptNodes, p), half: p.width / 2 }));
+  const onKeptPath = (v: Vec3, r: number) =>
+    keptLines.some(({ line, half }) => {
+      for (let i = 1; i < line.length; i++)
+        if (arcDistance(v, line[i - 1]!, line[i]!) * R < r + half + GAP) return true;
+      return false;
+    });
+
   // Objects standing in each surface cell (the editor allows at most LIMITS.cellCap).
   const cellCount = new Map<number, number>();
   const countCell = (v: Vec3) => {
@@ -208,6 +237,7 @@ export function mixPlanet(input: MixInput): MixResult {
     for (const o of placed) if (angle(v, o.v) * R < r + o.r + GAP) return false;
     // Small things (chairs, flowers) stand close together; keep the editor's cell rule too.
     if ((cellCount.get(cellAt(toLonLat(v))) ?? 0) >= LIMITS.cellCap) return false;
+    if (keptLines.length && onKeptPath(v, r)) return false;
     return true;
   };
 
@@ -215,6 +245,7 @@ export function mixPlanet(input: MixInput): MixResult {
   // topic is about, and two or three small neighbourhoods ring it at a distance.
   let heroV: Vec3 = FRONT;
   let heroR = 0;
+  let heroId: string | null = null;
   let hamletList: Vec3[] | null = null;
   const hamlets = (): Vec3[] => {
     if (hamletList) return hamletList;
@@ -388,6 +419,7 @@ export function mixPlanet(input: MixInput): MixResult {
         heroV = v;
         heroR = r;
         const hero = add(spec.id, v, params, rng, 'front', scale, 0);
+        heroId = hero.id;
         if (rule.hero.fill) {
           const plan = planFill(spec, params, rule.hero.fill, makeRng(subSeed(seed, 'hero:fill')));
           fillSlots(hero, plan.out);
@@ -645,6 +677,16 @@ export function mixPlanet(input: MixInput): MixResult {
     if (lost) notes.push(`${lost} dweller(s) found no room`);
   }
 
+  // Roads and rivers (K12c) last: they find the town built and run round it.
+  const paths = [
+    ...keptPaths,
+    ...mixWays({ seed, ways: input.ways ?? 'none', nodes, paths: keptPaths, hero: heroId }),
+  ];
+  while (paths.length > keptPaths.length && spent + pathTriangles(nodes, paths) > TRIANGLE_BUDGET) {
+    paths.pop();
+    overBudget++;
+  }
+
   if (overBudget) notes.push(`${overBudget} object(s) left out to stay within ${TRIANGLE_BUDGET} triangles`);
 
   const bodyRng = makeRng(subSeed(seed, 'body'));
@@ -671,6 +713,11 @@ export function mixPlanet(input: MixInput): MixResult {
     nodes,
     show: rule.show ? topicShow(nodes, seed, rule.show) : defaultShow(nodes, seed),
   };
+  if (paths.length) {
+    // Same key order as the validator's (paths before extra), so the recipe passes unchanged.
+    const { extra, ...rest } = recipe;
+    return { recipe: { ...rest, paths, extra }, notes };
+  }
   return { recipe, notes };
 }
 

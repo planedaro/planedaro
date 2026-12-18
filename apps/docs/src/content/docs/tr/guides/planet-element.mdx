@@ -50,6 +50,7 @@ ayırır).
 | Olaylar    | `edit-pointer` \{phase, pointerId, isPrimary, clientX, clientY\}, yalnız `editing` varken         |
 | Yöntemler  | `show(recipe)`, `poke()`, `toPng(opts)`, `toGlb()`, `cardSvg(opts)`, `cardPng(opts)`              |
 | Yöntemler  | `rayAt(clientX, clientY)` (o noktadan geçen three.js ışını ya da null), `redraw()`                |
+| Yöntemler  | `groundAt(clientX, clientY)`: oradaki zeminin [lon, lat] değeri ya da null; yeniden kurulurken de |
 | Özellikler | `recipe` (doğrulanmış tarif), `built` (hazır olunca three.js gezegeni)                            |
 | Özellikler | `overlay`: gezegeni izleyen, düzenleme tutamaçları için bir grup; PNG ve GLB'ye hiç girmez        |
 

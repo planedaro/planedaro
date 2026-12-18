@@ -117,3 +117,25 @@ test('living planets look as recorded and stay within 120 draw calls', async ({ 
     });
   }
 });
+
+// K12c: four frozen planets with roads, trails and rivers (fixtures/path-planets.json): a bridge,
+// a pond, road lamps at night, a flat-faceted hull. Same threshold and draw-call limit.
+const PATH_COUNT = 4;
+
+test('path planets look as recorded and stay within 120 draw calls', async ({ page }) => {
+  test.setTimeout(PATH_COUNT * 60_000);
+  await page.setViewportSize({ width: 640, height: 700 });
+  await page.goto('golden.html?webgl&set=paths');
+  await expect(page.locator('#status')).toHaveAttribute('data-state', 'ready', { timeout: 120_000 });
+  expect(await page.evaluate(() => window.goldenCount)).toBe(PATH_COUNT);
+  for (let i = 0; i < PATH_COUNT; i++) {
+    const r = await page.evaluate((n) => window.showGolden(n), i);
+    expect(r.calls, `${r.name} draw calls`).toBeLessThanOrEqual(120);
+    expect(r.triangles, `${r.name} triangles`).toBeLessThanOrEqual(150_000);
+    const png = Buffer.from(r.image.replace(/^data:image\/png;base64,/, ''), 'base64');
+    expect(png, r.name).toMatchSnapshot(`path-${String(i + 1).padStart(2, '0')}.png`, {
+      maxDiffPixelRatio: MAX_DIFF,
+      threshold: PIXEL_THRESHOLD,
+    });
+  }
+});

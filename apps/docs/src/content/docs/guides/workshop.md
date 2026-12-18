@@ -57,8 +57,8 @@ button and a copied address both work, and a share link opens the same planet.
 ## Sections, tool bar and undo
 
 The planet has a small tool bar: **undo**, **redo**, then spin, living and poke. Beside it (below
-it on a narrower element) the sections are tabs: **Mix** (name, cards, rings and moons),
-**Edit** (move, turn, add and join objects by hand), **Share and download**, **Shelf and
+it on a narrower element) the sections are tabs: **Mix** (name, cards, rings and moons, roads and water),
+**Edit** (move, turn, add and join objects by hand, draw roads and rivers), **Share and download**, **Shelf and
 galaxy**. **Mix** and **Sample planet** stay in reach on every
 tab. The tabs follow the WAI-ARIA tab pattern: arrow keys, Home and End move between them.
 
@@ -83,7 +83,12 @@ stands (green where it fits, red where it does not). Then:
   join with a pipe or a span, colour, material and motion;
 - **Add an object**: search the families and add one at the middle of the view;
 - **Poke show**: play the show, choose a moment on the time line and add an action there
-  (jump, spin, flash…); each step can be retimed or removed.
+  (jump, spin, flash…); each step can be retimed or removed;
+- **Roads and rivers**: choose a kind (road, trail, river) and a width, press **Draw** and drag on
+  the planet. The line is smoothed and evened out; an end that starts or stops on an object (or
+  next to it) is tied to it and follows it when it moves. **Eraser** rubs out what you drag over
+  (a path cut in the middle becomes two). Each path is listed with a remove button; Escape turns
+  the tool off. A road over a river gets a bridge, and an object put on a path is noted.
 
 Keys on the Edit tab (outside text boxes): arrows move (while the planet has the focus) the selected object a little, R and Shift+R
 turn it, + and − change its size, D duplicates, Delete removes, Escape clears the selection.
@@ -92,6 +97,9 @@ Tapping outside Edit pokes the planet as before; on the Edit tab a tap selects i
 Hand edits are kept: changing a card, a colour or pressing **Mix** keeps every object you moved,
 added or changed, and mixes the rest around them. **Sample planet** starts afresh. Edits travel in
 share links, files and the shelf like the rest of the recipe.
+
+On the **Mix** tab, **Roads and water** (None, Rivers, Roads, Roads and rivers) lets the mixer lay
+paths by itself. Paths you drew are kept like hand edits; the mixer's own are laid afresh.
 
 ## Events and methods
 

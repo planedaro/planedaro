@@ -138,6 +138,32 @@ export interface ShowCue {
   do: string;
 }
 
+/**
+ * A road, trail or river drawn on the surface (K12c). It lies flat on the hull as a thin ribbon.
+ *
+ * The points are stored, not a rule to make them: a path the mixer laid and a path drawn by
+ * hand are kept the same way, so a later, better path finder never changes an old planet.
+ */
+export interface PlanetPath {
+  /** Short id, unique among the paths ("w1", "w2", …). */
+  id: string;
+  /** "road", "trail" or "river" (see `PATH_KINDS`; plug-ins can register more). */
+  kind: string;
+  /** Points along the path as [longitude, latitude] in 0..1, on the recipe grid. At least two. */
+  pts: [number, number][];
+  /** Width in planet units, `LIMITS.pathWidthMin`..`LIMITS.pathWidthMax`. */
+  width: number;
+  /** Colour; null follows the kind and the palette. */
+  color: Hex | null;
+  /**
+   * The objects the two ends are tied to (null: a loose end). A tied end starts at the edge of
+   * its object, so the path follows the object when it moves.
+   */
+  ends?: [string | null, string | null];
+  /** Set when the path was drawn or changed by hand: "Mix again" keeps it. */
+  kept?: boolean;
+}
+
 /** A whole planet as data. The same recipe always builds the same planet, on every device. Validate untrusted recipes with `validatePlanet()`. */
 export interface PlanetRecipe {
   v: typeof RECIPE_VERSION;
@@ -158,6 +184,11 @@ export interface PlanetRecipe {
   nodes: PlanetNode[];
   sketches: Record<string, Sketch>;
   show: ShowCue[];
+  /**
+   * K12c: roads, trails and rivers on the surface. Left out when there are none, so every planet
+   * without paths has exactly the recipe (and share code) it had before paths existed.
+   */
+  paths?: PlanetPath[];
   /** Unknown fields from newer versions or extensions, kept as-is (size-limited). */
   extra: Record<string, unknown>;
 }
@@ -192,6 +223,15 @@ export const LIMITS = {
   linksPerNode: 4,
   /** Living creatures (K7: cats, birds, …) on one planet; each is posed every frame. */
   creatures: 12,
+  /** K12c: paths (roads, trails, rivers) on one planet. */
+  paths: 16,
+  /** Points of one path. */
+  pointsPerPath: 64,
+  /** Points of all paths together. */
+  pathPoints: 512,
+  /** Width range of a path, in planet units. */
+  pathWidthMin: 0.006,
+  pathWidthMax: 0.04,
 } as const;
 
 /** The recipe a brand-new, unmixed planet starts from. */
