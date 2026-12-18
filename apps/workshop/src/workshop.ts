@@ -120,6 +120,22 @@ const ICONS: Record<'dice' | 'lock', readonly Shape[]> = {
 };
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+/**
+ * Resolves once the page has painted what was just written: after the next animation frame and
+ * the task that follows it. A hidden tab paints no frames, so it resolves after 100 ms at most.
+ */
+function nextPaint(): Promise<void> {
+  return new Promise((done) => {
+    const later = setTimeout(done, 100);
+    requestAnimationFrame(() =>
+      setTimeout(() => {
+        clearTimeout(later);
+        done();
+      }, 0),
+    );
+  });
+}
+
 function svgEl(tag: string, attrs: Readonly<Record<string, string>>): SVGElement {
   const e = document.createElementNS(SVG_NS, tag);
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
@@ -826,8 +842,15 @@ export class PlanedaroWorkshop extends HTMLElement {
     if (perf) this.#measure(dialog, element);
   }
 
-  /** Puts a galaxy into the galaxy window and opens it. */
-  async #showGalaxy(g: GalaxyRecipe): Promise<{ dialog: HTMLDialogElement; element: HTMLElement }> {
+  /**
+   * Puts a galaxy into the galaxy window and opens it. A message (when given) is shown first and
+   * gets one paint before the galaxy is added: without a GPU the galaxy's first frame can keep the
+   * page busy for seconds, and the visitor should already read what happened by then.
+   */
+  async #showGalaxy(
+    g: GalaxyRecipe,
+    message?: string,
+  ): Promise<{ dialog: HTMLDialogElement; element: HTMLElement }> {
     this.#galaxy = g;
     const code = await encodeGalaxy(g);
     const d = this.#root.querySelector('dialog')!;
@@ -835,9 +858,13 @@ export class PlanedaroWorkshop extends HTMLElement {
     const name = d.querySelector('[data-galaxy-name]');
     if (name) name.textContent = g.name || this.#t.galaxyName;
     if (this.#galaxyStatus) this.#galaxyStatus.textContent = '';
+    if (!d.open) d.showModal();
+    if (message) {
+      this.#say(message);
+      await nextPaint();
+    }
     const element = el('planedaro-galaxy', { code, lang: this.#t.code });
     d.append(element);
-    if (!d.open) d.showModal();
     return { dialog: d, element };
   }
 
@@ -845,8 +872,7 @@ export class PlanedaroWorkshop extends HTMLElement {
   async #openGalaxyFrom(input: string | Uint8Array): Promise<boolean> {
     const r = await readGalaxy(input);
     if (!r) return false;
-    await this.#showGalaxy(r.galaxy);
-    this.#say(this.#t.galaxyOpened(r.galaxy.name || this.#t.galaxyName));
+    await this.#showGalaxy(r.galaxy, this.#t.galaxyOpened(r.galaxy.name || this.#t.galaxyName));
     return true;
   }
 

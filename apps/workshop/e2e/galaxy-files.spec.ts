@@ -47,6 +47,34 @@ const nextGalaxy = (page: Page) =>
       ),
   );
 
+/**
+ * Resolves when the next galaxy is ready, with its planet count and the galaxy window's message at
+ * the moment the galaxy was added to the window; or at once, with 0 planets, when the workshop
+ * says it found no galaxy to open.
+ */
+const openedGalaxy = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<{ planets: number; status: string }>((done) => {
+        const root = window.workshop.shadowRoot!;
+        const dialog = root.querySelector('dialog')!;
+        let added: string | null = null;
+        new MutationObserver(() => {
+          if (added === null && dialog.querySelector('planedaro-galaxy'))
+            added = dialog.querySelector('.gstatus')?.textContent ?? '';
+        }).observe(dialog, { childList: true });
+        root.addEventListener('ready', (e) => {
+          const d = (e as CustomEvent<{ planets?: number }>).detail;
+          if (typeof d.planets === 'number') done({ planets: d.planets, status: added ?? '' });
+        });
+        const box = root.querySelector('.status');
+        if (box)
+          new MutationObserver(() => {
+            if (/found/.test(box.textContent ?? '')) done({ planets: 0, status: box.textContent ?? '' });
+          }).observe(box, { childList: true, characterData: true, subtree: true });
+      }),
+  );
+
 /** Two planets on a fresh shelf, then the galaxy window open on them. */
 async function shelfGalaxy(page: Page): Promise<void> {
   await page.evaluate(() => localStorage.removeItem('planedaro-shelf'));
@@ -133,20 +161,16 @@ test('the galaxy window saves the galaxy, and every file opens it again', async 
     'my-shelf-galaxy-galaxy.png',
     'my-shelf-galaxy.galaxy.json',
   ]) {
-    const ready = nextGalaxy(page);
-    const started = Date.now();
+    const opened = openedGalaxy(page);
     await shadow(page)
       .locator('input[type=file]')
       .setInputFiles({ name, mimeType: types[name.split('.').pop()!]!, buffer: files[name]! });
-    // The message first: a file that holds no galaxy says so at once (no ready event would come).
-    // Diagnostics only (CI failed here once on the card PNG, not reproducible in the cloud): how
-    // long the message took, printed whether the check passes or not. The 5 s limit is unchanged.
-    try {
-      await expect(galaxyStatus(page), name).toHaveText('The galaxy My shelf galaxy is open.');
-    } finally {
-      console.log(`galaxy open ${name} (${files[name]!.length} bytes): ${Date.now() - started} ms`);
-    }
-    expect(await ready, name).toBe(2);
+    // Wait for the galaxy itself (without a GPU its first frame can keep the page busy for
+    // seconds), then check the order: the message was shown before the galaxy was added.
+    const { planets, status } = await opened;
+    expect(status, name).toBe('The galaxy My shelf galaxy is open.');
+    expect(planets, name).toBe(2);
+    await expect(galaxyStatus(page), name).toHaveText('The galaxy My shelf galaxy is open.');
     await shadow(page).getByRole('button', { name: 'Close' }).click();
   }
   expect(errors).toEqual([]);
