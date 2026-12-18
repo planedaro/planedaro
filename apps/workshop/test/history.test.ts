@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GROUP_MS, HISTORY_MAX, History } from '../src/history';
+import { HISTORY_MAX, History } from '../src/history';
 
 describe('History', () => {
   it('undoes and redoes in order', () => {
@@ -44,28 +44,34 @@ describe('History', () => {
     expect(first).toBe(20);
   });
 
-  it('joins steps of one control made close together, not further apart', () => {
+  it('joins steps of one control until the control ends them, however far apart', () => {
     const h = new History<string>();
-    h.record('a', 'ab', 'name', 0);
-    h.record('ab', 'abc', 'name', 400);
-    h.record('abc', 'abcd', 'name', 800);
+    h.record('a', 'ab', 'name');
+    h.record('ab', 'abc', 'name');
+    h.end('rings'); // another control's end leaves this group open
+    h.record('abc', 'abcd', 'name');
     expect(h.size).toBe(1);
-    h.record('abcd', 'abcde', 'name', 800 + GROUP_MS + 1);
+    h.end('name');
+    h.record('abcd', 'abcde', 'name');
     expect(h.size).toBe(2);
+    h.end();
+    h.record('abcde', 'abcdef', 'name');
+    expect(h.size).toBe(3);
+    expect(h.undo('abcdef')).toBe('abcde');
     expect(h.undo('abcde')).toBe('abcd');
     expect(h.undo('abcd')).toBe('a');
   });
 
   it('does not join steps of different controls, or across an undo', () => {
     const h = new History<string>();
-    h.record('a', 'b', 'tempo', 0);
-    h.record('b', 'c', 'rings', 10);
+    h.record('a', 'b', 'tempo');
+    h.record('b', 'c', 'rings');
     expect(h.size).toBe(2);
     h.undo('c');
-    h.record('b', 'd', 'rings', 20);
+    h.record('b', 'd', 'rings');
     expect(h.size).toBe(2);
-    h.record('d', 'e', null, 30);
-    h.record('e', 'f', null, 40);
+    h.record('d', 'e', null);
+    h.record('e', 'f', null);
     expect(h.size).toBe(4);
   });
 });

@@ -286,7 +286,8 @@ export class PlanedaroWorkshop extends HTMLElement {
 
   /**
    * A new state from a control. `group` names the control when its changes come in a stream (a
-   * slider being dragged, a colour being picked): they count as one undo step.
+   * slider being dragged, a colour being picked): they count as one undo step, until the
+   * control's `change` event closes the group (see History.end).
    */
   #set(state: WorkshopState, now = false, group: string | null = null): void {
     const before = this.#snapshot();
@@ -557,6 +558,8 @@ export class PlanedaroWorkshop extends HTMLElement {
       this.#record(before, 'name');
       this.#show();
     });
+    // the name box left (or Enter): the typing so far is one step
+    name.addEventListener('change', () => this.#history.end('name'));
     const nameRow = el(
       'div',
       { class: 'card name', part: 'card' },
@@ -713,6 +716,9 @@ export class PlanedaroWorkshop extends HTMLElement {
       };
       main.addEventListener('input', () => onColor('main'));
       accent.addEventListener('input', () => onColor('accent'));
+      // the colour picker closed: the colours tried in it are one step
+      main.addEventListener('change', () => this.#history.end('main'));
+      accent.addEventListener('change', () => this.#history.end('accent'));
       value = [main, accent];
       control = el('div', { class: 'colors', id }, main, accent);
     } else if (card === 'tempo') {
@@ -725,6 +731,8 @@ export class PlanedaroWorkshop extends HTMLElement {
           'tempo',
         );
       });
+      // the slider let go (or moved with a key): the values it went through are one step
+      range.addEventListener('change', () => this.#history.end('tempo'));
       value = range;
       control = range;
     } else {
@@ -791,6 +799,8 @@ export class PlanedaroWorkshop extends HTMLElement {
       out.textContent = range.value;
       this.#set({ ...this.#made.state, [key]: Number(range.value) }, false, key);
     });
+    // the slider let go (or moved with a key): the values it went through are one step
+    range.addEventListener('change', () => this.#history.end(key));
     return el(
       'div',
       { class: 'field', part: 'card', 'data-range': key },

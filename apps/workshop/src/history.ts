@@ -11,9 +11,6 @@
 /** Undo steps kept, as many as the kit's editor keeps. */
 export const HISTORY_MAX = 100;
 
-/** Changes of one control within this many milliseconds count as one step (a slider drag, typing a name). */
-export const GROUP_MS = 1000;
-
 export interface HistoryOptions<T> {
   /** Steps kept; the oldest go first. Default {@link HISTORY_MAX}. */
   max?: number;
@@ -28,7 +25,6 @@ export class History<T> {
   #max: number;
   #same: (a: T, b: T) => boolean;
   #group: string | null = null;
-  #groupAt = -Infinity;
 
   constructor(options: HistoryOptions<T> = {}) {
     this.#max = Math.max(1, Math.floor(options.max ?? HISTORY_MAX));
@@ -50,20 +46,31 @@ export class History<T> {
 
   /**
    * Records a step: `before` is what was on show, `after` what is on show now. A step that
-   * changed nothing is left out. With `group`, further steps of the same group within
-   * {@link GROUP_MS} join this one (only the first `before` is kept). A new step drops the
-   * steps that could be redone.
+   * changed nothing is left out. With `group`, further steps of the same group join this one
+   * (only the first `before` is kept) until {@link end} closes the group, another group or a
+   * step without one is recorded, or a step is undone or redone. A new step drops the steps
+   * that could be redone.
+   *
+   * Groups close on what the person does (a slider let go, a name box left), never on a
+   * clock: how far apart the changes of one drag come depends on how busy the machine is.
    */
-  record(before: T, after: T, group: string | null = null, now = Date.now()): boolean {
+  record(before: T, after: T, group: string | null = null): boolean {
     if (this.#same(before, after)) return false;
-    const joins = group !== null && group === this.#group && now - this.#groupAt <= GROUP_MS;
+    const joins = group !== null && group === this.#group;
     this.#group = group;
-    this.#groupAt = now;
     this.#future = [];
     if (joins && this.#past.length) return true;
     this.#past.push(before);
     if (this.#past.length > this.#max) this.#past.splice(0, this.#past.length - this.#max);
     return true;
+  }
+
+  /**
+   * Closes the open group (all groups when `group` is left out, else only that one): the
+   * control's change is over, its next change is a new step.
+   */
+  end(group?: string): void {
+    if (group === undefined || group === this.#group) this.#group = null;
   }
 
   /** The snapshot to show instead of `current`, or null when there is nothing to undo. */

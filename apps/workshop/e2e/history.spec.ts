@@ -45,9 +45,20 @@ test('cards, rings and an opened planet are steps; the keys undo and redo them',
   await workshop(page)
     .getByRole('combobox', { name: 'Time and weather', exact: true })
     .selectOption('night-lamp');
-  // a slider dragged through three values is one step
+  // a slider dragged through three values is one step, however slowly it is dragged
   const rings = workshop(page).getByRole('slider', { name: 'Rings' });
-  for (const v of ['1', '2', '3']) await rings.fill(v);
+  const box = (await rings.boundingBox())!;
+  const at = (value: number) => box.x + box.height / 2 + ((box.width - box.height) * value) / 3;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(at(0), y);
+  await page.mouse.down();
+  for (const value of [1, 2, 3]) {
+    await page.mouse.move(at(value), y, { steps: 4 });
+    await expect(rings).toHaveValue(String(value));
+    // a pause longer than a busy machine's longest frame: the drag is still one step
+    await page.waitForTimeout(1200);
+  }
+  await page.mouse.up();
   const ringed = await recipeOf(page);
   expect(ringed.rings).toBe(3);
   // a planet opened from code (the element's own `open`, as the share box does)
