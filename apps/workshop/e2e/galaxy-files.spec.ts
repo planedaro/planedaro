@@ -80,7 +80,7 @@ async function shelfGalaxy(page: Page): Promise<void> {
   await page.evaluate(() => localStorage.removeItem('planedaro-shelf'));
   await page.reload();
   await built(page);
-  await shadow(page).getByText('My shelf', { exact: true }).click();
+  await shadow(page).getByRole('tab', { name: 'Shelf and galaxy' }).click();
   await shadow(page).getByRole('button', { name: 'Put on shelf' }).click();
   await expect(shelfButtons(page)).toHaveCount(1);
   await shadow(page).getByRole('button', { name: 'Mix', exact: true }).click();
@@ -154,7 +154,7 @@ test('the galaxy window saves the galaxy, and every file opens it again', async 
 
   await shadow(page).getByRole('button', { name: 'Close' }).click();
   await expect(shadow(page).locator('planedaro-galaxy')).toHaveCount(0);
-  await shadow(page).getByText('Share', { exact: true }).click();
+  await shadow(page).getByRole('tab', { name: 'Share and download' }).click();
   const types: Record<string, string> = { png: 'image/png', json: 'application/json' };
   for (const name of [
     'my-shelf-galaxy-galaxy-card.png',
@@ -189,7 +189,7 @@ test('a galaxy code opens in the galaxy window and its planets go back on the sh
   // An empty shelf, then the code: both planets come back from the galaxy.
   for (const _ of [0, 1]) await shelfButtons(page).first().click();
   await expect(shelfButtons(page)).toHaveCount(0);
-  await shadow(page).getByText('Share', { exact: true }).click();
+  await shadow(page).getByRole('tab', { name: 'Share and download' }).click();
   await shadow(page).getByRole('textbox', { name: 'share code or link' }).fill(code);
   const ready = nextGalaxy(page);
   await shadow(page).getByRole('button', { name: 'Open', exact: true }).click();
@@ -203,7 +203,7 @@ test('a galaxy code opens in the galaxy window and its planets go back on the sh
   // The shelf is kept in the browser: it is still there after a reload.
   await page.reload();
   await built(page);
-  await shadow(page).getByText('My shelf', { exact: true }).click();
+  await shadow(page).getByRole('tab', { name: 'Shelf and galaxy' }).click();
   await expect(shelfButtons(page)).toHaveCount(2);
   expect(errors).toEqual([]);
 });

@@ -8,7 +8,8 @@ the ones they like, mix again, add rings and moons, share a link, download the b
 picture, the 3D model or the recipe, keep planets on a shelf in their own browser and see the
 shelf as a galaxy. The galaxy window downloads the galaxy too (card PNG and SVG, a picture of the
 view, the `.galaxy.json` file) and puts its planets back on the shelf; "Open" in the share box takes
-a galaxy code, link or file as well as a planet. Nothing is sent to a server.
+a galaxy code, link or file as well as a planet. Every step can be undone. Nothing is sent to a
+server.
 
 It is built only on the kit's public entries; the planet in it is a
 [`<planedaro-planet>`](../planet-element/).
@@ -48,23 +49,41 @@ The file is loaded once and cached; load it only on the page that shows the work
 | `webgl`      | draw with WebGL 2 even where WebGPU exists                                          |
 | `perf`       | adds a 100-planet galaxy test with live frame numbers (also `?perf` in the address) |
 | `hide-title` | leaves out the element's own heading, for a page that already has a title           |
+| `tab`        | the section on show: `mix` (default), `share` or `shelf`; can change while shown    |
 
 Without `no-hash`, the planet on show is kept in the address (`#p2.…`), so the browser's back
 button and a copied address both work, and a share link opens the same planet.
+
+## Sections, tool bar and undo
+
+The planet has a small tool bar: **undo**, **redo**, then spin, living and poke. Beside it (below
+it on a narrower element) the sections are tabs: **Mix** (name, cards, rings and moons),
+**Share and download**, **Shelf and galaxy**. **Mix** and **Sample planet** stay in reach on every
+tab. The tabs follow the WAI-ARIA tab pattern: arrow keys, Home and End move between them.
+
+Every step that changes the planet can be undone (up to 100 steps): mixing, the sample planet, a
+card, a colour, rings, moons, the name, a planet opened from a code, a file or the shelf. Dragging
+a slider or typing a name is one step. Locks and the view buttons are not steps. The keys are
+Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y (Cmd on a Mac) while the focus is in the workshop; in the name box
+Ctrl+Z undoes the typing, as in any text box. The history starts afresh when the page loads (the
+address brings the planet back).
 
 ## Events and methods
 
 | Kind            | Name                                                                               |
 | --------------- | ---------------------------------------------------------------------------------- |
 | Events          | `planet` {recipe} after every change, `share` {link} after a link was copied       |
+| Events          | `history` {canUndo, canRedo} after every step recorded, undone or redone           |
 | From the planet | `ready`, `poke`, `failed` bubble up (also from the galaxy dialog while it is open) |
 | Methods         | `open(recipe)` shows a recipe as if it came from a share link                      |
-| Properties      | `recipe`: the recipe on show                                                       |
+| Methods         | `undo()`, `redo()`: return false when there is nothing to undo or redo             |
+| Properties      | `recipe`: the recipe on show; `canUndo`, `canRedo`                                 |
 
 ## Look
 
 The element uses a shadow root, so your page's CSS does not leak into it. Change its look with
-custom properties on the element (or any ancestor):
+custom properties, set on the element itself or on any ancestor (so
+`--planedaro-accent: var(--accent)` on the element picks up your own `--accent`):
 
 ```css
 planedaro-workshop {
@@ -78,11 +97,41 @@ planedaro-workshop {
   --planedaro-line: #2c3552; /* borders */
   --planedaro-stage: #10152a; /* behind the planet */
   --planedaro-radius: 12px;
+  --planedaro-sheet: #141a2b; /* the phone panel (default: the card background) */
+  --planedaro-tab: #ffd27a; /* the open tab's mark (default: the accent) */
+  --planedaro-height: min(100svh, 860px); /* the element's height on a phone */
 }
 ```
 
+For more, style its parts with `::part()`:
+
+| Part                                        | What it is                                         |
+| ------------------------------------------- | -------------------------------------------------- |
+| `root`                                      | everything inside the element                      |
+| `stage`, `toolbar`, `status`                | the planet with its tool bar and status line       |
+| `sheet`, `handle`, `actions`, `tabs`, `tab` | the sections, the phone panel's handle, Mix bar    |
+| `panel`, `card`, `field`                    | a section, one row in it, an input or a list       |
+| `button`, `button-primary`                  | buttons (Mix is both)                              |
+| `dialog`                                    | the galaxy window                                  |
+| `planet-canvas`, `planet-status`            | the planet's own parts (from `<planedaro-planet>`) |
+
+```css
+planedaro-workshop::part(tab) {
+  text-transform: uppercase;
+}
+planedaro-workshop::part(button-primary) {
+  border-radius: 999px;
+}
+```
+
+Custom property and part names are part of the public API: a change to them is a breaking change.
+
 The layout follows the element's own width (container queries), not the window: two columns
-from 780 px, one column below, labels above their controls on phones.
+from 780 px, one column from 640 px. Narrower (a phone), the planet fills the element and the
+sections sit in a panel that slides up from its bottom: closed (only Mix and the tabs), half
+(the planet stays in view above it) or full. Drag its handle, tap it, or use the arrow keys on
+it. The panel stays inside the element, so the page keeps its own scrolling; on a phone the
+element is as tall as `--planedaro-height`.
 
 ## Content Security Policy
 

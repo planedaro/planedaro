@@ -69,6 +69,14 @@ export interface WorkshopText {
   notes: string;
   unnamed: string;
   dragHint: string;
+  tabs: string;
+  tabMix: string;
+  tabShare: string;
+  tabShelf: string;
+  tools: string;
+  undo: string;
+  redo: string;
+  sheet: string;
 }
 
 export const TEXT: Record<'tr' | 'en', WorkshopText> = {
@@ -147,6 +155,14 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
     notes: 'Notlar',
     unnamed: 'Adsız gezegen',
     dragHint: 'Sürükle: döndür · Dokun: dürt',
+    tabs: 'Atölye bölümleri',
+    tabMix: 'Karıştır',
+    tabShare: 'Paylaş ve indir',
+    tabShelf: 'Raf ve galaksi',
+    tools: 'Gezegen araçları',
+    undo: 'Geri al',
+    redo: 'Yinele',
+    sheet: 'Paneli büyüt ya da küçült',
   },
   en: {
     code: 'en',
@@ -227,6 +243,14 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
     notes: 'Notes',
     unnamed: 'Unnamed planet',
     dragHint: 'Drag: turn · Tap: poke',
+    tabs: 'Workshop sections',
+    tabMix: 'Mix',
+    tabShare: 'Share and download',
+    tabShelf: 'Shelf and galaxy',
+    tools: 'Planet tools',
+    undo: 'Undo',
+    redo: 'Redo',
+    sheet: 'Make the panel bigger or smaller',
   },
 };
 
