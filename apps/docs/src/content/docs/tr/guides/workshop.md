@@ -8,7 +8,8 @@ beğendiklerini kilitler, yeniden karıştırır, halka ve ay ekler, bağlantı 
 resmi, 3B modeli ya da tarifi indirir, gezegenleri kendi tarayıcılarındaki rafta saklar ve rafı
 galaksi olarak görürler. Galaksi penceresi galaksiyi de indirir (kart PNG ve SVG, o anki görüntünün
 resmi, `.galaxy.json` dosyası) ve gezegenlerini rafa geri koyar; paylaşım kutusundaki "Aç" gezegenin
-yanında galaksi kodunu, bağlantısını ya da dosyasını da açar. Hiçbir şey bir sunucuya gönderilmez.
+yanında galaksi kodunu, bağlantısını ya da dosyasını da açar. Her adım geri alınabilir. Hiçbir şey bir
+sunucuya gönderilmez.
 
 Yalnızca kitin herkese açık girişleri üzerine kuruludur; içindeki gezegen bir
 [`<planedaro-planet>`](../planet-element/)'tir.
@@ -48,23 +49,41 @@ Dosya bir kez yüklenir ve önbelleğe alınır; yalnızca atölyeyi gösteren s
 | `webgl`      | WebGPU olsa bile WebGL 2 ile çiz                                                     |
 | `perf`       | canlı kare sayılarıyla 100 gezegenlik galaksi testi ekler (adreste `?perf` de olur)  |
 | `hide-title` | öğenin kendi başlığını göstermez (sayfanın kendi başlığı varsa)                      |
+| `tab`        | gösterilen bölüm: `mix` (varsayılan), `share` ya da `shelf`; açıkken değişebilir     |
 
 `no-hash` yoksa gösterilen gezegen adreste tutulur (`#p2.…`); tarayıcının geri düğmesi de
 kopyalanan adres de çalışır ve bir paylaşım bağlantısı aynı gezegeni açar.
 
+## Bölümler, araç çubuğu ve geri al
+
+Gezegenin küçük bir araç çubuğu var: **geri al**, **yinele**, sonra döndür, canlı ve dürt. Yanında
+(daha dar bir öğede altında) bölümler sekmedir: **Karıştır** (ad, kartlar, halka ve ay),
+**Paylaş ve indir**, **Raf ve galaksi**. **Karıştır** ve **Örnek gezegen** her sekmede elinin
+altındadır. Sekmeler WAI-ARIA sekme desenine uyar: ok tuşları, Home ve End aralarında gezer.
+
+Gezegeni değiştiren her adım geri alınabilir (en çok 100 adım): karıştırmak, örnek gezegen, bir
+kart, bir renk, halka, ay, ad, koddan, dosyadan ya da raftan açılan gezegen. Sürgüyü sürüklemek ya
+da adı yazmak tek adımdır. Kilitler ve görünüm düğmeleri adım değildir. Kısayollar Ctrl+Z,
+Ctrl+Shift+Z ve Ctrl+Y'dir (Mac'te Cmd), odak atölyedeyken; ad kutusunda Ctrl+Z, her yazı
+kutusunda olduğu gibi yazıyı geri alır. Geçmiş sayfa yüklenince sıfırdan başlar (gezegeni adres
+geri getirir).
+
 ## Olaylar ve yöntemler
 
-| Tür        | Ad                                                                                  |
-| ---------- | ----------------------------------------------------------------------------------- |
-| Olaylar    | her değişiklikten sonra `planet` \{recipe\}, bağlantı kopyalanınca `share` \{link\} |
-| Gezegenden | `ready`, `poke`, `failed` yukarı kabarır (galaksi penceresi açıkken ondan da)       |
-| Yöntemler  | `open(recipe)` bir tarifi paylaşım bağlantısından gelmiş gibi gösterir              |
-| Özellikler | `recipe`: gösterilen tarif                                                          |
+| Tür        | Ad                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------- |
+| Olaylar    | her değişiklikten sonra `planet` \{recipe\}, bağlantı kopyalanınca `share` \{link\}   |
+| Olaylar    | her adım kaydedilince, geri alınınca ya da yinelenince `history` \{canUndo, canRedo\} |
+| Gezegenden | `ready`, `poke`, `failed` yukarı kabarır (galaksi penceresi açıkken ondan da)         |
+| Yöntemler  | `open(recipe)` bir tarifi paylaşım bağlantısından gelmiş gibi gösterir                |
+| Yöntemler  | `undo()`, `redo()`: geri alınacak ya da yinelenecek bir şey yoksa false döner         |
+| Özellikler | `recipe`: gösterilen tarif; `canUndo`, `canRedo`                                      |
 
 ## Görünüş
 
-Öğe gölge kökü kullanır; sayfanın CSS'i içine sızmaz. Görünüşünü öğenin (ya da bir üst öğenin)
-özel özellikleriyle değiştir:
+Öğe gölge kökü kullanır; sayfanın CSS'i içine sızmaz. Görünüşünü özel özelliklerle değiştir;
+bunları öğenin kendisine de bir üst öğeye de yazabilirsin (öğeye yazılan
+`--planedaro-accent: var(--accent)` senin kendi `--accent`'ini alır):
 
 ```css
 planedaro-workshop {
@@ -78,11 +97,42 @@ planedaro-workshop {
   --planedaro-line: #2c3552; /* çizgiler */
   --planedaro-stage: #10152a; /* gezegenin arkası */
   --planedaro-radius: 12px;
+  --planedaro-sheet: #141a2b; /* telefondaki panel (varsayılan: kart arka planı) */
+  --planedaro-tab: #ffd27a; /* açık sekmenin işareti (varsayılan: vurgu rengi) */
+  --planedaro-height: min(100svh, 860px); /* telefonda öğenin yüksekliği */
 }
 ```
 
+Daha fazlası için parçalarını `::part()` ile biçimlendir:
+
+| Parça                                       | Ne                                                    |
+| ------------------------------------------- | ----------------------------------------------------- |
+| `root`                                      | öğenin içindeki her şey                               |
+| `stage`, `toolbar`, `status`                | gezegen, araç çubuğu ve durum satırı                  |
+| `sheet`, `handle`, `actions`, `tabs`, `tab` | bölümler, telefon panelinin tutamağı, Karıştır çubuğu |
+| `panel`, `card`, `field`                    | bir bölüm, içindeki bir satır, bir giriş ya da liste  |
+| `button`, `button-primary`                  | düğmeler (Karıştır ikisi birden)                      |
+| `dialog`                                    | galaksi penceresi                                     |
+| `planet-canvas`, `planet-status`            | gezegenin kendi parçaları (`<planedaro-planet>`'ten)  |
+
+```css
+planedaro-workshop::part(tab) {
+  text-transform: uppercase;
+}
+planedaro-workshop::part(button-primary) {
+  border-radius: 999px;
+}
+```
+
+Özel özelliklerin ve parçaların adları herkese açık API'nin parçasıdır: değişmeleri kırıcı
+değişikliktir.
+
 Yerleşim pencereye değil öğenin kendi genişliğine göre değişir (container query): 780 pikselden
-itibaren iki sütun, altında tek sütun, telefonlarda etiketler denetimlerin üstünde.
+itibaren iki sütun, 640 pikselden itibaren tek sütun. Daha darda (telefonda) gezegen öğeyi
+doldurur, bölümler altından kayarak açılan bir panelde durur: kapalı (yalnız Karıştır ve
+sekmeler), yarım (gezegen üstünde görünmeye devam eder) ya da tam. Tutamağı sürükle, ona dokun ya
+da üstündeyken ok tuşlarını kullan. Panel öğenin içinde kalır, sayfa kendi kaydırmasını korur;
+telefonda öğe `--planedaro-height` kadar uzundur.
 
 ## İçerik Güvenlik Politikası (CSP)
 
