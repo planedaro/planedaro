@@ -11,15 +11,22 @@
  *   webgl      draw with WebGL 2 even where WebGPU exists
  *   perf       adds a "100 planets" galaxy test with live frame numbers (also `?perf` in the address)
  *   hide-title leaves out the element's own "Planet workshop" heading (for a page that has its own)
- *   tab        the section to show: `mix` (default), `share` or `shelf`
+ *   tab        the section to show: `mix` (default), `edit`, `share` or `shelf`
  *
  * Layout: the planet with a small tool bar (undo, redo, spin, living, poke), and the sections
  * as tabs beside it on a wide element, below it on a middle one; on a narrow one (a phone) the
  * planet fills the element and the tabs sit in a panel that slides up from its bottom, inside
  * the element (the page around it keeps its own scrolling).
  *
+ * Edit (K12b): tap an object on the planet to select it, drag it to move it, turn and size it
+ * with the ring (two fingers on a phone), and the panel's tools: mix this one again, duplicate,
+ * delete, join two objects (pipe, fence, bridge), colour, material, motion, add any of the
+ * standing families, and the poke show's steps. Every edit goes through the kit's editor, so the
+ * placement rules hold. Objects edited by hand stay when a card changes or the planet is mixed
+ * again (the town grows around them); Sample replaces everything.
+ *
  * Undo and redo: every step that changes the planet (mix, sample, a card, a colour, rings,
- * moons, the name, a planet opened from a code, a file or the shelf) can be undone, up to 100
+ * moons, the name, an edit, a planet opened from a code, a file or the shelf) can be undone, up to 100
  * steps; locks and view buttons are not steps. Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y (Cmd on a Mac)
  * while the focus is in the workshop and not in a text box; `undo()`, `redo()`, `canUndo`,
  * `canRedo` and the `history` event for a page's own buttons.
@@ -66,6 +73,8 @@ import { toGlb } from '@planedaro/kit/export';
 import type { GalaxyView, GalaxyViewStats } from '@planedaro/kit/galaxy';
 import { en, tr, type Locale } from '@planedaro/kit/locales';
 import { CARDS, PALETTES, cardChoices, type CardName } from '@planedaro/kit/mixer';
+import { createEditor, type EditOp, type EditResult, type Editor } from '@planedaro/kit/edit';
+import { EditTab } from './edit';
 import { cardPng, downloadBytes, galaxyCardPng, planetPng, pngDataUrl } from '@planedaro/kit/view';
 import { History } from './history';
 import { icon, type IconName } from './icons';
@@ -117,9 +126,9 @@ function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 /** The sections, in tab order. */
-const TABS = ['mix', 'share', 'shelf'] as const;
+const TABS = ['mix', 'edit', 'share', 'shelf'] as const;
 type TabName = (typeof TABS)[number];
-const TAB_ICON: Record<TabName, IconName> = { mix: 'mix', share: 'share', shelf: 'shelf' };
+const TAB_ICON: Record<TabName, IconName> = { mix: 'mix', edit: 'edit', share: 'share', shelf: 'shelf' };
 
 /**
  * Resolves once the page has painted what was just written: after the next animation frame and
@@ -195,6 +204,32 @@ export class PlanedaroWorkshop extends HTMLElement {
   #redoButton: HTMLButtonElement | null = null;
   #tab: TabName = 'mix';
   #sheet: SheetStop = 'half';
+  /** An editor on the recipe on show, for the Edit tab's checks (made again when the recipe changes). */
+  #editor: { for: PlanetRecipe; editor: Editor } | null = null;
+  /** Said once the planet rebuilt after an edit (instead of the usual "ready" line). */
+  #afterBuild: string | null = null;
+  /**
+   * True while the status line still shows "building": the "ready" line then replaces it. Any
+   * other message said meanwhile (a link copied, a planet opened) stays instead of being covered.
+   */
+  #building = false;
+  #editTab = new EditTab({
+    text: () => this.#t,
+    locale: () => this.#locale(),
+    planet: () => this.#planet,
+    recipe: () => this.#recipe,
+    editor: () => this.#currentEditor(),
+    apply: (op, group) => this.#edit(op, group ?? null),
+    endGroup: (group) => this.#history.end(group),
+    say: (text) => {
+      this.#say(text);
+      this.#afterBuild = text || null;
+    },
+    living: () => {
+      const b = this.#root.querySelector<HTMLButtonElement>('[data-attr=living]');
+      if (b && b.getAttribute('aria-pressed') !== 'true') b.click();
+    },
+  });
 
   constructor() {
     super();
@@ -289,9 +324,10 @@ export class PlanedaroWorkshop extends HTMLElement {
    * slider being dragged, a colour being picked): they count as one undo step, until the
    * control's `change` event closes the group (see History.end).
    */
-  #set(state: WorkshopState, now = false, group: string | null = null): void {
+  #set(state: WorkshopState, now = false, group: string | null = null, keepEdits = true): void {
     const before = this.#snapshot();
-    this.#made = make(state);
+    // Objects edited by hand stay (the new town grows around them); Sample starts afresh.
+    this.#made = make(state, keepEdits ? this.#recipe.nodes : []);
     this.#recipe = this.#made.recipe;
     this.#record(before, group);
     this.#sync();
@@ -336,6 +372,31 @@ export class PlanedaroWorkshop extends HTMLElement {
     if (this.#history.record(before, this.#snapshot(), group)) this.#historyChanged();
   }
 
+  /** The Edit tab's editor, on the recipe on show. */
+  #currentEditor(): Editor {
+    if (this.#editor?.for !== this.#recipe)
+      this.#editor = { for: this.#recipe, editor: createEditor(this.#recipe) };
+    return this.#editor.editor;
+  }
+
+  /**
+   * One edit from the Edit tab, through the kit's editor (every placement rule holds). Applied,
+   * it is one undo step (or joins `group`) and the planet is rebuilt; refused, nothing changes.
+   */
+  #edit(op: EditOp, group: string | null): EditResult {
+    const editor = this.#currentEditor();
+    const r = editor.apply(op);
+    if (!r.ok) return r;
+    const before = this.#snapshot();
+    this.#recipe = editor.recipe;
+    // The editor now holds the recipe on show: the next check needs no new editor.
+    this.#editor = { for: this.#recipe, editor };
+    this.#record(before, group);
+    if (this.#timer) clearTimeout(this.#timer);
+    this.#show();
+    return r;
+  }
+
   /** Puts a snapshot back. Locks are the user's choice of what to keep, not a step: they stay. */
   #restore(snap: Snapshot): void {
     const locks = this.#made.state.locks;
@@ -355,6 +416,8 @@ export class PlanedaroWorkshop extends HTMLElement {
 
   /** Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y (Cmd on a Mac), unless a text box or the galaxy window has the keys. */
   #onKey(e: KeyboardEvent): void {
+    // The Edit tab's own keys (Delete, R, +, −, D, Esc) when its tab is open.
+    if (this.#tab === 'edit') this.#editTab.key(e);
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     const key = e.key.toLowerCase();
     if (key !== 'z' && key !== 'y') return;
@@ -377,6 +440,7 @@ export class PlanedaroWorkshop extends HTMLElement {
     if (key === this.#shownKey) return;
     this.#shownKey = key;
     this.#say(this.#t.building);
+    this.#building = true;
     p.show(this.#recipe).catch(() => this.#say(this.#t.failed));
   }
 
@@ -408,7 +472,11 @@ export class PlanedaroWorkshop extends HTMLElement {
       planet.addEventListener('ready', (e) => {
         const d = (e as CustomEvent<{ name: string; triangles: number }>).detail;
         const objects = this.#recipe.nodes.filter((n) => n.at).length;
-        this.#say(this.#t.ready(d.name || this.#t.unnamed, objects));
+        if (this.#afterBuild !== null) this.#say(this.#afterBuild);
+        else if (this.#building) this.#say(this.#t.ready(d.name || this.#t.unnamed, objects));
+        this.#afterBuild = null;
+        this.#building = false;
+        this.#editTab.rebuilt();
       });
       planet.addEventListener('failed', () => this.#say(this.#t.failed));
       this.#planet = planet;
@@ -431,6 +499,7 @@ export class PlanedaroWorkshop extends HTMLElement {
     this.#redoButton = redo;
     const toggle = (name: IconName, label: string, attr: string) => {
       const b = iconButton(name, label, {
+        'data-attr': attr,
         'aria-pressed': String(planet.hasAttribute(attr)),
         'aria-label': label,
         title: label,
@@ -470,9 +539,15 @@ export class PlanedaroWorkshop extends HTMLElement {
     const want = this.getAttribute('tab');
     if (!this.#built && isTab(want)) this.#tab = want;
     const tablist = el('div', { class: 'tabs', part: 'tabs', role: 'tablist', 'aria-label': t.tabs });
-    const label: Record<TabName, string> = { mix: t.tabMix, share: t.tabShare, shelf: t.tabShelf };
+    const label: Record<TabName, string> = {
+      mix: t.tabMix,
+      edit: t.tabEdit,
+      share: t.tabShare,
+      shelf: t.tabShelf,
+    };
     const body: Record<TabName, () => HTMLElement[]> = {
       mix: () => this.#mixSection(),
+      edit: () => this.#editTab.panel(),
       share: () => [this.#shareBox(), this.#downloadBox()],
       shelf: () => [this.#shelfBox()],
     };
@@ -583,7 +658,7 @@ export class PlanedaroWorkshop extends HTMLElement {
     const mix = iconButton('mix', t.mix, { class: 'primary', part: 'button button-primary' });
     mix.addEventListener('click', () => this.#set(mixAgain(this.#made.state, freshSeed()), true));
     const sample = iconButton('planet', t.example);
-    sample.addEventListener('click', () => this.#set(sampleState(), true));
+    sample.addEventListener('click', () => this.#set(sampleState(), true, null, false));
     const seed = el('span', { class: 'seed', id: 'seed' });
     return el('div', { class: 'actions', part: 'actions' }, mix, sample, seed);
   }
@@ -599,6 +674,10 @@ export class PlanedaroWorkshop extends HTMLElement {
     }
     for (const panel of this.#root.querySelectorAll<HTMLElement>('[role=tabpanel]'))
       panel.hidden = panel.id !== `panel-${name}`;
+    // The planet hands its pointer to the editor only while the Edit tab is open.
+    this.#editTab.active = name === 'edit';
+    const hint = this.#root.querySelector('.stage .hint');
+    if (hint) hint.textContent = name === 'edit' ? this.#t.edit.dragHint : this.#t.dragHint;
     // On a phone a closed panel opens when a section is picked.
     if (focus && this.#sheet === 'closed') this.#setSheet('half');
   }
@@ -999,6 +1078,7 @@ export class PlanedaroWorkshop extends HTMLElement {
     if (notes) notes.replaceChildren(...this.#made.notes.map((n) => el('li', {}, n)));
     const box = q('[data-notes]') as HTMLElement | null;
     if (box) box.hidden = this.#made.notes.length === 0;
+    this.#editTab.changed();
     this.#drawShelf();
   }
 
@@ -1302,6 +1382,8 @@ export class PlanedaroWorkshop extends HTMLElement {
 
   /** Status line under the planet, and in the galaxy window while it is open (it covers the page). */
   #say(text: string): void {
+    // An empty line (a selection cleared) does not count as news that "ready" must leave alone.
+    if (text) this.#building = false;
     if (this.#status) this.#status.textContent = text;
     if (this.#galaxyStatus) this.#galaxyStatus.textContent = text;
   }

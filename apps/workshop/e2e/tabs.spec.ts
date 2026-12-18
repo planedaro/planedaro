@@ -3,21 +3,26 @@ import { openWorkshop, workshop } from './helpers';
 
 // K12a: the sections are tabs (the WAI-ARIA tab pattern), and `tab` picks the one on show.
 
-test('three tabs, one open; arrow keys, Home and End move between them', async ({ page }) => {
+test('four tabs, one open; arrow keys, Home and End move between them', async ({ page }) => {
   const errors = await openWorkshop(page);
   const tabs = workshop(page).getByRole('tab');
-  await expect(tabs).toHaveCount(3);
+  await expect(tabs).toHaveCount(4);
   await expect(workshop(page).getByRole('tablist', { name: 'Workshop sections' })).toBeVisible();
   const mix = workshop(page).getByRole('tab', { name: 'Mix' });
+  const edit = workshop(page).getByRole('tab', { name: 'Edit' });
   const share = workshop(page).getByRole('tab', { name: 'Share and download' });
   const shelf = workshop(page).getByRole('tab', { name: 'Shelf and galaxy' });
   await expect(mix).toHaveAttribute('aria-selected', 'true');
   await expect(workshop(page).getByRole('tabpanel')).toHaveCount(1);
   await expect(workshop(page).getByRole('tabpanel', { name: 'Mix' })).toBeVisible();
   // only the open tab is in the Tab order
-  expect(await tabs.evaluateAll((all) => all.map((t) => (t as HTMLElement).tabIndex))).toEqual([0, -1, -1]);
+  expect(await tabs.evaluateAll((all) => all.map((t) => (t as HTMLElement).tabIndex))).toEqual([
+    0, -1, -1, -1,
+  ]);
 
   await mix.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(edit).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(share).toBeFocused();
   await expect(share).toHaveAttribute('aria-selected', 'true');
