@@ -1,6 +1,8 @@
 # Moved: Galaxies
 
-This page now lives in the documentation site:
+This page now lives in the documentation site: <https://planedaro.github.io/planedaro/guides/galaxy/>
+
+Source:
 [apps/docs/src/content/docs/guides/galaxy.mdx](../apps/docs/src/content/docs/guides/galaxy.mdx)
 (Turkish: [tr/guides/galaxy.mdx](../apps/docs/src/content/docs/tr/guides/galaxy.mdx)).
 

@@ -1,6 +1,8 @@
 # Moved: Export and import
 
-This page now lives in the documentation site:
+This page now lives in the documentation site: <https://planedaro.github.io/planedaro/guides/export/>
+
+Source:
 [apps/docs/src/content/docs/guides/export.md](../apps/docs/src/content/docs/guides/export.md)
 (Turkish: [tr/guides/export.md](../apps/docs/src/content/docs/tr/guides/export.md)).
 

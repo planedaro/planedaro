@@ -1,6 +1,8 @@
 # Moved: Birth cards
 
-This page now lives in the documentation site:
+This page now lives in the documentation site: <https://planedaro.github.io/planedaro/guides/card/>
+
+Source:
 [apps/docs/src/content/docs/guides/card.md](../apps/docs/src/content/docs/guides/card.md)
 (Turkish: [tr/guides/card.md](../apps/docs/src/content/docs/tr/guides/card.md)).
 

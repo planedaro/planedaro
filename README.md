@@ -2,7 +2,7 @@
 
 <picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/header-light.svg"><img src="docs/readme/header-dark.svg" alt="Planedaro: a planet and galaxy workshop for the web. Mix a few cards, get a detailed little world. Share it as a link. Hang it in your galaxy." width="100%"></picture>
 
-<p><a href="apps/docs"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/buttons/docs-light.svg"><img src="docs/readme/buttons/docs-dark.svg" alt="Documentation" height="44"></picture></a> <a href="apps/workshop"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/buttons/workshop-light.svg"><img src="docs/readme/buttons/workshop-dark.svg" alt="Workshop" height="44"></picture></a> <a href="apps/docs/src/content/docs/guides/galaxy.mdx"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/buttons/galaxy-light.svg"><img src="docs/readme/buttons/galaxy-dark.svg" alt="Galaxies" height="44"></picture></a> <a href="CONTRIBUTING.md"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/buttons/contribute-light.svg"><img src="docs/readme/buttons/contribute-dark.svg" alt="Contribute" height="44"></picture></a></p>
+<p><a href="https://planedaro.github.io/planedaro/"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/buttons/docs-light.svg"><img src="docs/readme/buttons/docs-dark.svg" alt="Documentation" height="44"></picture></a> <a href="https://planedaro.github.io/planedaro/playground/"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/buttons/workshop-light.svg"><img src="docs/readme/buttons/workshop-dark.svg" alt="Workshop" height="44"></picture></a> <a href="https://planedaro.github.io/planedaro/guides/galaxy/"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/buttons/galaxy-light.svg"><img src="docs/readme/buttons/galaxy-dark.svg" alt="Galaxies" height="44"></picture></a> <a href="CONTRIBUTING.md"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/buttons/contribute-light.svg"><img src="docs/readme/buttons/contribute-dark.svg" alt="Contribute" height="44"></picture></a></p>
 
 <p><img alt="version" src="https://img.shields.io/badge/version-0.1.0_pre--release-0b0e17?style=for-the-badge&labelColor=0b0e17&color=1f2a4a"> <img alt="license" src="https://img.shields.io/badge/license-MIT-0b0e17?style=for-the-badge&labelColor=0b0e17&color=1f2a4a"> <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-0b0e17?style=for-the-badge&logo=typescript&logoColor=eef0f5"> <img alt="three.js" src="https://img.shields.io/badge/three.js-0b0e17?style=for-the-badge&logo=threedotjs&logoColor=eef0f5"> <img alt="WebGPU" src="https://img.shields.io/badge/WebGPU_+_WebGL_2-0b0e17?style=for-the-badge"></p>
 
@@ -21,6 +21,8 @@ Everything is also a drop-in element: `<planedaro-planet>`, `<planedaro-galaxy>`
 <h2><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/titles/try-light.svg"><img src="docs/readme/titles/try-dark.svg" alt="Try it" height="58"></picture></h2>
 
 > **Status:** 0.1.0 is a pre-release. The package is **not on npm yet** and the API may still change. Until then, build it from this repository (see below).
+
+**No install needed to look around:** the [playground](https://planedaro.github.io/planedaro/playground/) is the whole workshop on one page.
 
 A planet without code:
 
@@ -53,7 +55,7 @@ scene.add(planet.object);
 planet.update(dt, camera, playing);
 ```
 
-The full guide, the API reference and a live playground are in the documentation site (`apps/docs`, English and Turkish).
+The full guide, the API reference and a live playground are on the [documentation site](https://planedaro.github.io/planedaro/) (English and [Turkish](https://planedaro.github.io/planedaro/tr/); source in `apps/docs`).
 
 <h2><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/titles/entries-light.svg"><img src="docs/readme/titles/entries-dark.svg" alt="Inside the kit" height="58"></picture></h2>
 
@@ -98,7 +100,7 @@ Every public name has a doc comment (CI checks it), and visual tests compare eve
 - More variety inside every object family, and new styles
 - Galaxy centres with fewer draw calls
 - A plugin system, so you can add your own object families and styles
-- npm release and a hosted documentation site
+- npm release
 - Later: draw something by hand and turn it into a 3D object
 
 <h2><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/titles/license-light.svg"><img src="docs/readme/titles/license-dark.svg" alt="License" height="58"></picture></h2>
@@ -106,6 +108,6 @@ Every public name has a doc comment (CI checks it), and visual tests compare eve
 The code is MIT licensed, © The Planedaro Authors. See [LICENSE](LICENSE).
 The Planedaro name and logo (`brand/`) are not covered by the MIT license: all rights reserved.
 
-<sub>Türkçe: Planedaro, tarayıcıda ayrıntılı ve özgün küçük gezegenler kurup onları galaksilerde bir araya getiren bir kütüphane ve atölyedir. Belgelerin Türkçesi `apps/docs` içinde.</sub>
+<sub>Türkçe: Planedaro, tarayıcıda ayrıntılı ve özgün küçük gezegenler kurup onları galaksilerde bir araya getiren bir kütüphane ve atölyedir. Türkçe belgeler: <a href="https://planedaro.github.io/planedaro/tr/">https://planedaro.github.io/planedaro/tr/</a></sub>
 
 <picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/footer-light.svg"><img src="docs/readme/footer-dark.svg" alt="A small galaxy turning slowly. Made with three.js and a lot of stars." width="100%"></picture>
