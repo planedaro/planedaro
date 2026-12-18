@@ -3,7 +3,7 @@
  * reading a planet back into cards, the shelf. Kept apart from the element so it can be tested
  * in Node (test/state.test.ts).
  */
-import { birth, encodePlanet, type PlanetRecipe } from '@planedaro/kit/core';
+import { birth, encodePlanet, type PlanetNode, type PlanetRecipe } from '@planedaro/kit/core';
 import {
   CARDS,
   EXAMPLE_SEED,
@@ -37,8 +37,12 @@ export interface Made {
 
 const clampInt = (v: number, max: number) => Math.max(0, Math.min(max, Math.round(v || 0)));
 
-/** Mixes the state into a recipe. Same state, same recipe, in every browser. */
-export function make(state: WorkshopState): Made {
+/**
+ * Mixes the state into a recipe. Same state, same recipe, in every browser. `keep` (K12b): the
+ * nodes of the planet on show; the ones edited by hand (marked `kept`) stay where they are and
+ * the new town grows around them. Without hand edits it changes nothing.
+ */
+export function make(state: WorkshopState, keep: readonly PlanetNode[] = []): Made {
   const s: WorkshopState = {
     ...state,
     rings: clampInt(state.rings, MAX_RINGS),
@@ -51,6 +55,7 @@ export function make(state: WorkshopState): Made {
     name: s.name,
     rings: s.rings,
     moons: s.moons,
+    keep,
   });
   return { state: s, recipe, notes };
 }

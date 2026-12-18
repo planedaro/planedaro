@@ -49,7 +49,7 @@ Dosya bir kez yüklenir ve önbelleğe alınır; yalnızca atölyeyi gösteren s
 | `webgl`      | WebGPU olsa bile WebGL 2 ile çiz                                                     |
 | `perf`       | canlı kare sayılarıyla 100 gezegenlik galaksi testi ekler (adreste `?perf` de olur)  |
 | `hide-title` | öğenin kendi başlığını göstermez (sayfanın kendi başlığı varsa)                      |
-| `tab`        | gösterilen bölüm: `mix` (varsayılan), `share` ya da `shelf`; açıkken değişebilir     |
+| `tab`        | gösterilen bölüm: `mix` (varsayılan), `edit`, `share` ya da `shelf`; açıkken değişir |
 
 `no-hash` yoksa gösterilen gezegen adreste tutulur (`#p2.…`); tarayıcının geri düğmesi de
 kopyalanan adres de çalışır ve bir paylaşım bağlantısı aynı gezegeni açar.
@@ -58,15 +58,41 @@ kopyalanan adres de çalışır ve bir paylaşım bağlantısı aynı gezegeni a
 
 Gezegenin küçük bir araç çubuğu var: **geri al**, **yinele**, sonra döndür, canlı ve dürt. Yanında
 (daha dar bir öğede altında) bölümler sekmedir: **Karıştır** (ad, kartlar, halka ve ay),
-**Paylaş ve indir**, **Raf ve galaksi**. **Karıştır** ve **Örnek gezegen** her sekmede elinin
+**Düzenle** (eşyaları elle taşı, döndür, ekle, bağla), **Paylaş ve indir**, **Raf ve galaksi**. **Karıştır** ve **Örnek gezegen** her sekmede elinin
 altındadır. Sekmeler WAI-ARIA sekme desenine uyar: ok tuşları, Home ve End aralarında gezer.
 
 Gezegeni değiştiren her adım geri alınabilir (en çok 100 adım): karıştırmak, örnek gezegen, bir
-kart, bir renk, halka, ay, ad, koddan, dosyadan ya da raftan açılan gezegen. Sürgüyü sürüklemek ya
-da adı yazmak tek adımdır. Kilitler ve görünüm düğmeleri adım değildir. Kısayollar Ctrl+Z,
+kart, bir renk, halka, ay, ad, her elle düzenleme, koddan, dosyadan ya da raftan açılan gezegen.
+Sürgüyü sürüklemek, adı yazmak, bir eşyayı sürüklemek ya da ok tuşunu basılı tutmak tek adımdır. Kilitler ve görünüm düğmeleri adım değildir. Kısayollar Ctrl+Z,
 Ctrl+Shift+Z ve Ctrl+Y'dir (Mac'te Cmd), odak atölyedeyken; ad kutusunda Ctrl+Z, her yazı
 kutusunda olduğu gibi yazıyı geri alır. Geçmiş sayfa yüklenince sıfırdan başlar (gezegeni adres
 geri getirir).
+
+## Düzenle
+
+**Düzenle** sekmesi tek tek eşyalarla çalışır. Bir eşyaya dokununca seçilir: durduğu yeri bir
+halka gösterir (sığıyorsa yeşil, sığmıyorsa kırmızı). Sonra:
+
+- **sürükle**, taşınsın; boş yuvası olan bir eşyanın üstüne bırakılan küçük bir eşya en yakın
+  yuvaya oturur, gezegenin kurallarının izin vermediği bir taşıma nedeniyle geri çevrilir (örneğin
+  "Yolda bir şey var.");
+- **sarı halkayı** sürükle, dönsün; **halkadaki topuzu** sürükle, büyüsün ya da küçülsün;
+  telefonda iki parmakla **çevir ve sıkıştır**;
+- sekmedeki düğmeler: yalnız bunu yeniden karıştır, döndür, küçült, büyüt, çoğalt, sil,
+  boru ya da köprüyle bağla, renk, malzeme ve hareket;
+- **Eşya ekle**: aileler arasında ara, birini görünümün ortasına ekle;
+- **Canlandır gösterisi**: gösteriyi oynat, zaman çizgisinde bir an seç ve oraya bir eylem ekle
+  (zıpla, dön, parla…); her adımın zamanı değiştirilebilir ya da adım silinebilir.
+
+Düzenle sekmesindeki kısayollar (yazı kutularının dışında): oklar seçili eşyayı biraz taşır
+(odak gezegendeyken), R ve Shift+R döndürür, + ve − boyunu değiştirir, D çoğaltır, Delete siler,
+Escape seçimi bırakır. Düzenle dışında dokunmak gezegeni eskisi gibi dürter; Düzenle sekmesinde
+dokunmak seçer.
+
+Elle yapılanlar korunur: bir kartı, bir rengi değiştirmek ya da **Karıştır**'a basmak taşıdığın,
+eklediğin ya da değiştirdiğin her eşyayı yerinde tutar, kalanını onların çevresinde karıştırır.
+**Örnek gezegen** sıfırdan başlar. Düzenlemeler tarifin geri kalanı gibi paylaşım bağlantısıyla,
+dosyayla ve rafla taşınır.
 
 ## Olaylar ve yöntemler
 

@@ -49,7 +49,7 @@ The file is loaded once and cached; load it only on the page that shows the work
 | `webgl`      | draw with WebGL 2 even where WebGPU exists                                          |
 | `perf`       | adds a 100-planet galaxy test with live frame numbers (also `?perf` in the address) |
 | `hide-title` | leaves out the element's own heading, for a page that already has a title           |
-| `tab`        | the section on show: `mix` (default), `share` or `shelf`; can change while shown    |
+| `tab`        | the section on show: `mix` (default), `edit`, `share` or `shelf`; can change live   |
 
 Without `no-hash`, the planet on show is kept in the address (`#p2.…`), so the browser's back
 button and a copied address both work, and a share link opens the same planet.
@@ -58,7 +58,8 @@ button and a copied address both work, and a share link opens the same planet.
 
 The planet has a small tool bar: **undo**, **redo**, then spin, living and poke. Beside it (below
 it on a narrower element) the sections are tabs: **Mix** (name, cards, rings and moons),
-**Share and download**, **Shelf and galaxy**. **Mix** and **Sample planet** stay in reach on every
+**Edit** (move, turn, add and join objects by hand), **Share and download**, **Shelf and
+galaxy**. **Mix** and **Sample planet** stay in reach on every
 tab. The tabs follow the WAI-ARIA tab pattern: arrow keys, Home and End move between them.
 
 Every step that changes the planet can be undone (up to 100 steps): mixing, the sample planet, a
@@ -67,6 +68,30 @@ a slider or typing a name is one step. Locks and the view buttons are not steps.
 Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y (Cmd on a Mac) while the focus is in the workshop; in the name box
 Ctrl+Z undoes the typing, as in any text box. The history starts afresh when the page loads (the
 address brings the planet back).
+
+## Edit
+
+The **Edit** tab works on single objects. Tap an object to select it: a ring shows where it
+stands (green where it fits, red where it does not). Then:
+
+- **drag** it to move it; a small object dropped onto one with free slots snaps into the nearest
+  slot, and a move the planet's rules do not allow is refused with the reason (for example
+  "Something is in the way.");
+- **drag the yellow ring** to turn it and **the knob on the ring** to make it bigger or smaller;
+  on a phone, **twist and pinch** with two fingers;
+- the buttons on the tab: mix this one again, turn, smaller, bigger, duplicate, delete,
+  join with a pipe or a span, colour, material and motion;
+- **Add an object**: search the families and add one at the middle of the view;
+- **Poke show**: play the show, choose a moment on the time line and add an action there
+  (jump, spin, flash…); each step can be retimed or removed.
+
+Keys on the Edit tab (outside text boxes): arrows move (while the planet has the focus) the selected object a little, R and Shift+R
+turn it, + and − change its size, D duplicates, Delete removes, Escape clears the selection.
+Tapping outside Edit pokes the planet as before; on the Edit tab a tap selects instead.
+
+Hand edits are kept: changing a card, a colour or pressing **Mix** keeps every object you moved,
+added or changed, and mixes the rest around them. **Sample planet** starts afresh. Edits travel in
+share links, files and the shelf like the rest of the recipe.
 
 ## Events and methods
 

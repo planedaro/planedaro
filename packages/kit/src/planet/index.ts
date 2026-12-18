@@ -5,4 +5,5 @@
 export * from './build';
 export * from './mood';
 export * from './steam';
+export * from './gestures';
 export * from '../families/index';

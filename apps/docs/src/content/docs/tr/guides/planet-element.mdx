@@ -40,14 +40,23 @@ ayırır).
 | `lang`    | `tr` ya da `en`: etiket, durum metni ve kart dili                                  |
 | `mood`    | tarifin saat ve havasının yerine geçer (`night`, `night-lamp`'in kısaltmasıdır)    |
 | `detail`  | `low`, `medium` ya da `high` doku ayrıntısı; verilmezse öğenin boyuna göre seçilir |
+| `editing` | elle düzenleme kipi: dokunmak dürtmez, işaretçi önce sayfaya sunulur               |
 
 ## Olaylar, yöntemler ve özellikler
 
 | Tür        | Ad                                                                                                |
 | ---------- | ------------------------------------------------------------------------------------------------- |
 | Olaylar    | `ready` \{name, triangles, warnings\}, `poke` \{length\}, `secret` \{kind\}, `failed` \{message\} |
+| Olaylar    | `edit-pointer` \{phase, pointerId, isPrimary, clientX, clientY\}, yalnız `editing` varken         |
 | Yöntemler  | `show(recipe)`, `poke()`, `toPng(opts)`, `toGlb()`, `cardSvg(opts)`, `cardPng(opts)`              |
+| Yöntemler  | `rayAt(clientX, clientY)` (o noktadan geçen three.js ışını ya da null), `redraw()`                |
 | Özellikler | `recipe` (doğrulanmış tarif), `built` (hazır olunca three.js gezegeni)                            |
+| Özellikler | `overlay`: gezegeni izleyen, düzenleme tutamaçları için bir grup; PNG ve GLB'ye hiç girmez        |
+
+`editing` varken gezegendeki her işaretçi `down`, `move`, `up` ve `cancel` adımı önce iptal
+edilebilir bir `edit-pointer` olayı olarak gönderilir. Bir `down` için `preventDefault()` çağırmak
+hareketi sahiplenir: görünüm o zaman dönmez. Kitteki `createEditGestures(host)`, atölyenin Düzenle
+sekmesinin kullandığı hazır seçim halkası, sürükleme, döndürme, boy, sıkıştırma ve bağlamadır.
 
 Bütün olaylar kabarır ve gölge kökleri aşar (`composed`); sayfa onları herhangi bir üst öğede
 dinleyebilir.

@@ -70,6 +70,24 @@ const ICONS = {
     ['circle', { cx: '12', cy: '12', r: '1.2', fill: 'currentColor', stroke: 'none' }],
   ],
   close: [p('M6 6l12 12'), p('M18 6 6 18')],
+  // K12b: the Edit tab
+  edit: [p('M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z'), p('M13.5 6.5l4 4')],
+  turnLeft: [p('M4 12a8 8 0 1 0 2.34-5.66'), p('M4 4v4h4')],
+  turnRight: [p('M20 12a8 8 0 1 1-2.34-5.66'), p('M20 4v4h-4')],
+  smaller: [['circle', { cx: '12', cy: '12', r: '8' }], p('M8.5 12h7')],
+  bigger: [['circle', { cx: '12', cy: '12', r: '8' }], p('M8.5 12h7'), p('M12 8.5v7')],
+  duplicate: [
+    ['rect', { x: '8', y: '8', width: '12', height: '12', rx: '2.5' }],
+    p('M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2'),
+  ],
+  trash: [p('M4 7h16'), p('M9 7V4.5h6V7'), p('M6.5 7l1 13h9l1-13'), p('M10 11v5.5'), p('M14 11v5.5')],
+  join: [
+    ['circle', { cx: '5.5', cy: '17', r: '2.3' }],
+    ['circle', { cx: '18.5', cy: '7', r: '2.3' }],
+    p('M7.6 15.6c3-1 3.4-4.6 6.3-6.3 1-.6 1.6-.9 2.5-1.2'),
+  ],
+  add: [p('M12 5v14'), p('M5 12h14')],
+  play: [p('M8 5.5v13l10.5-6.5z')],
 } satisfies Record<string, readonly Shape[]>;
 
 export type IconName = keyof typeof ICONS;

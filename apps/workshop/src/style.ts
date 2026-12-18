@@ -189,6 +189,22 @@ dialog .tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 6px; }
 }
 dialog .gstatus { padding: 0 12px 6px; font-size: 0.9em; }
 dialog planedaro-galaxy { display: block; width: 100%; flex: 1; min-height: 0; }
+/* the Edit tab (K12b) */
+.edit .sel { margin: 4px 0 8px; font-weight: 600; min-height: 1.45em; }
+.edit .tools { margin: 8px 0; gap: 6px; }
+.edit .cards { margin: 8px 0; }
+.edit .check { display: inline-flex; gap: 8px; align-items: center; min-height: 36px; cursor: pointer; }
+.edit .check input { width: 20px; height: 20px; accent-color: var(--pw-accent); }
+.edit input[type=search] { width: 100%; min-height: 36px; font: inherit; color: var(--pw-ink); background: var(--pw-bg);
+  border: 1px solid var(--pw-line); border-radius: 8px; padding: 4px 8px; margin-bottom: 8px; }
+.edit input[type=number] { width: 5.5em; min-height: 36px; font: inherit; color: var(--pw-ink); background: var(--pw-bg);
+  border: 1px solid var(--pw-line); border-radius: 8px; padding: 4px 6px; }
+.families { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr)); gap: 6px;
+  max-height: 16em; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+.families button { justify-content: flex-start; text-align: left; }
+.families button[hidden] { display: none; }
+.families .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cues li span { white-space: normal; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 `;
