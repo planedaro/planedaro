@@ -51,21 +51,22 @@ test('a step added to the poke show plays when poked and can be removed', async 
   await sound(page);
   await builtFor(page);
 
-  const poked = page.evaluate(
-    () =>
-      new Promise<number>((done) => {
-        window.workshop.addEventListener(
-          'poke',
-          (e) => done((e as CustomEvent<{ length: number }>).detail.length),
-          {
-            once: true,
-          },
-        );
-        setTimeout(() => done(-1), 10_000);
-      }),
-  );
+  // The listener is set (awaited) BEFORE the click: an un-awaited page.evaluate does not promise
+  // that, and on a slow machine the event came first and was missed (K12b flake, 2026-12-21).
+  await page.evaluate(() => {
+    (window as unknown as { poked: Promise<number> }).poked = new Promise<number>((done) => {
+      window.workshop.addEventListener(
+        'poke',
+        (e) => done((e as CustomEvent<{ length: number }>).detail.length),
+        {
+          once: true,
+        },
+      );
+      setTimeout(() => done(-1), 10_000);
+    });
+  });
   await panel.getByRole('button', { name: 'Play the show' }).click();
-  const len = await poked;
+  const len = await page.evaluate(() => (window as unknown as { poked: Promise<number> }).poked);
   expect(len).toBeGreaterThan(1);
   // the show is as long as its last step (1 s) plus one action
   const showLength = await page.evaluate(

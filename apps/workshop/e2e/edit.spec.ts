@@ -279,13 +279,14 @@ test('outside the Edit tab a tap pokes the planet again', async ({ page }) => {
   await workshop(page).getByRole('tab', { name: 'Mix' }).click();
   await expect(planet).not.toHaveAttribute('editing', '');
   const box = (await planet.boundingBox())!;
-  const poked = page.evaluate(
-    () =>
-      new Promise<boolean>((done) => {
-        window.workshop.addEventListener('poke', () => done(true), { once: true });
-        setTimeout(() => done(false), 10_000);
-      }),
-  );
+  // The listener is set (awaited) BEFORE the click: an un-awaited page.evaluate does not promise
+  // that, and on a slow machine the event came first and was missed (K12b flake, 2026-12-21).
+  await page.evaluate(() => {
+    (window as unknown as { poked: Promise<boolean> }).poked = new Promise<boolean>((done) => {
+      window.workshop.addEventListener('poke', () => done(true), { once: true });
+      setTimeout(() => done(false), 10_000);
+    });
+  });
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  expect(await poked).toBe(true);
+  expect(await page.evaluate(() => (window as unknown as { poked: Promise<boolean> }).poked)).toBe(true);
 });
