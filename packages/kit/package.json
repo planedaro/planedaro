@@ -110,7 +110,7 @@
     "gltf-validator": "2.0.0-dev.3.10",
     "three": "^0.187.0",
     "typescript": "^7.0.2",
-    "vite": "^8.4.2",
+    "vite": "^8.4.3",
     "vitest": "^5.1.2"
   },
   "keywords": [
