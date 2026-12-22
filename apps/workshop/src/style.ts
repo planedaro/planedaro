@@ -44,11 +44,12 @@ export const css = `
 h2[hidden] { display: none; }
 h2 { margin: 0; font-size: 1.25em; font-weight: 600; letter-spacing: 0.01em; }
 .main { display: grid; gap: 14px; grid-template-columns: 1fr; }
+.stage { display: grid; gap: 8px; position: relative; }
+/* after .stage: the same specificity, so the later rule wins (it was overridden before) */
 @container (min-width: 780px) {
   .main { grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); align-items: start; }
   .stage { position: sticky; top: 10px; }
 }
-.stage { display: grid; gap: 8px; position: relative; }
 planedaro-planet {
   display: block; width: 100%; height: auto; aspect-ratio: 1; max-height: 78vh;
   background: var(--pw-stage); border-radius: var(--pw-r);
