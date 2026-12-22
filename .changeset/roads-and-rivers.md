@@ -1,5 +1,0 @@
----
-'@planedaro/kit': minor
----
-
-Roads, trails and rivers. A recipe can hold `paths` (up to 16, each a line of points on the ground with a kind, a width, an optional colour and ends tied to objects); a recipe without paths is written exactly as before, so old share codes and files do not change. `mixPlanet({ ways })` lays rivers (downhill on a hidden height map, ending in a pond or another river) and roads (joining buildings to the landmark, around everything in their way) when asked; the default `'none'` mixes every planet as before. The viewer builds paths as two merged meshes lying on the hull's facets, with bridges where a road crosses a river, ponds, flowing water while the planet plays and road lamps that light up at night; the birth card draws them too. The editor gains `path-add`, `path-set`, `path-remove` and `path-erase` (all undoable; ends come loose when their object goes), `tidyStroke()` smooths a hand-drawn line, and `<planedaro-planet>` gains `groundAt(clientX, clientY)`. The workshop's Edit tab gets **Roads and rivers** (Draw, Eraser, kind, width, list) and the Mix tab **Roads and water**.
