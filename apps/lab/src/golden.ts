@@ -5,7 +5,8 @@
  *
  * `?i=3` opens a planet; `?webgl` forces the WebGL 2 backend; `?set=styles` shows the K6b style
  * planets (fixtures/style-planets.json, one per style) instead, `?set=topics` the K6d topic planets
- * (fixtures/topic-planets.json). Tests call `window.showGolden(i)`.
+ * (fixtures/topic-planets.json), `?set=paths` the K12c planets with roads and rivers
+ * (fixtures/path-planets.json). Tests call `window.showGolden(i)`.
  */
 import * as THREE from 'three/webgpu';
 import type { PlanetRecipe } from '@planedaro/kit/core';
@@ -15,6 +16,7 @@ import { buildPlanet, moodLight, paintedMaterials, type BuiltPlanet } from '@pla
 import golden from '../../../fixtures/golden-planets.json';
 import styles from '../../../fixtures/style-planets.json';
 import topics from '../../../fixtures/topic-planets.json';
+import paths from '../../../fixtures/path-planets.json';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 const params = new URLSearchParams(location.search);
@@ -23,7 +25,9 @@ const planets = (set === 'styles'
   ? styles.planets
   : set === 'topics'
     ? topics.planets
-    : golden.planets) as unknown as PlanetRecipe[];
+    : set === 'paths'
+      ? paths.planets
+      : golden.planets) as unknown as PlanetRecipe[];
 
 declare global {
   interface Window {

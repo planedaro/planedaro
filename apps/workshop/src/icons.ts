@@ -88,6 +88,17 @@ const ICONS = {
   ],
   add: [p('M12 5v14'), p('M5 12h14')],
   play: [p('M8 5.5v13l10.5-6.5z')],
+  // K12c: a winding road between two dots, and an eraser
+  road: [
+    p('M5 19c3-1 4-4 7-5s5-2 6-6'),
+    ['circle', { cx: '5', cy: '19', r: '1.6' }],
+    ['circle', { cx: '18', cy: '8', r: '1.6' }],
+  ],
+  eraser: [
+    p('M8.5 19.5 3.8 14.8a1.8 1.8 0 0 1 0-2.6l8.4-8.4a1.8 1.8 0 0 1 2.6 0l5 5a1.8 1.8 0 0 1 0 2.6l-8.3 8.1'),
+    p('M8 9.5l6.5 6.5'),
+    p('M8.5 19.5H20'),
+  ],
 } satisfies Record<string, readonly Shape[]>;
 
 export type IconName = keyof typeof ICONS;

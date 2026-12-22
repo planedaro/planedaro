@@ -10,6 +10,9 @@ export interface WorkshopText {
   cards: Record<CardName, string>;
   rings: string;
   moons: string;
+  /** K12c: the "roads and water" choice and its four values. */
+  ways: string;
+  waysNames: Record<'none' | 'rivers' | 'roads' | 'both', string>;
   name: string;
   namePlaceholder: string;
   seed: string;
@@ -127,6 +130,21 @@ export interface EditText {
   pipeRemoved: (id: string) => string;
   moreRemoved: (n: number) => string;
   keys: string;
+  /** K12c: drawing roads, trails and rivers. */
+  paths: string;
+  pathsHint: string;
+  pathKind: string;
+  pathWidth: string;
+  draw: string;
+  erase: string;
+  drawing: string;
+  erasing: string;
+  pathsEmpty: string;
+  pathRemove: (what: string) => string;
+  pathAdded: (what: string) => string;
+  pathTied: string;
+  pathOver: (id: string, what: string) => string;
+  standsOnPath: (what: string, path: string) => string;
 }
 
 export const TEXT: Record<'tr' | 'en', WorkshopText> = {
@@ -146,6 +164,8 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
     },
     rings: 'Halka',
     moons: 'Ay',
+    ways: 'Yollar ve su',
+    waysNames: { none: 'Yok', rivers: 'Nehirler', roads: 'Yollar', both: 'Yollar ve nehirler' },
     name: 'Adı',
     namePlaceholder: 'gezegenine bir ad ver',
     seed: 'Tohum',
@@ -278,11 +298,27 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
         'pipe-blocked': 'Bağlantının yolunda bir şey var.',
         'not-allowed': 'Bu burada yapılamaz.',
         invalid: 'Bu değişiklik gezegeni bozardı, yapılmadı.',
+        'too-short': 'Çizgi yol olmak için çok kısa.',
       },
       refused: 'Yapılamadı.',
       pipeRemoved: (id) => `${id} bağlantısı kaldırıldı: uçları artık uymuyor.`,
       moreRemoved: (n) => `Onunla birlikte ${n} eşya daha silindi.`,
       keys: 'Klavye: Delete sil · R / Shift+R döndür · + / − boyut · D çoğalt · oklar kaydır · Esc bırak',
+      paths: 'Yollar ve nehirler',
+      pathsHint:
+        'Türünü seç, "Çiz"e bas ve parmağınla ya da fareyle gezegenin üstüne çiz; çizgi kendiliğinden yumuşar. Ucunu bir evin yanına bırakırsan yol ona bağlanır ve ev taşınınca peşinden gelir. Silgiyle bir parçasını silersin.',
+      pathKind: 'Tür',
+      pathWidth: 'Genişlik',
+      draw: 'Çiz',
+      erase: 'Silgi',
+      drawing: 'Çizmek için gezegenin üstünde sürükle (Esc: bitir).',
+      erasing: 'Silmek için yolun üstünde sürükle (Esc: bitir).',
+      pathsEmpty: 'Henüz yol ya da nehir yok.',
+      pathRemove: (what) => `${what} sil`,
+      pathAdded: (what) => `${what} eklendi.`,
+      pathTied: 'ucu bir eşyaya bağlı',
+      pathOver: (id, what) => `${id} bir eşyanın üstünden geçiyor (${what}).`,
+      standsOnPath: (what, path) => `${what} bir yolun üstünde duruyor (${path}).`,
     },
   },
   en: {
@@ -301,6 +337,8 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
     },
     rings: 'Rings',
     moons: 'Moons',
+    ways: 'Roads and water',
+    waysNames: { none: 'None', rivers: 'Rivers', roads: 'Roads', both: 'Roads and rivers' },
     name: 'Name',
     namePlaceholder: 'give your planet a name',
     seed: 'Seed',
@@ -438,11 +476,27 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
         'pipe-blocked': 'Something stands in the way of the link.',
         'not-allowed': 'That cannot be done here.',
         invalid: 'That change would break the planet, so it was not made.',
+        'too-short': 'That line is too short to be a path.',
       },
       refused: 'Could not be done.',
       pipeRemoved: (id) => `Link ${id} removed: its ends no longer fit.`,
       moreRemoved: (n) => `${n} more removed with it.`,
       keys: 'Keys: Delete removes · R / Shift+R turn · + / − size · D duplicates · arrows nudge · Esc lets go',
+      paths: 'Roads and rivers',
+      pathsHint:
+        'Pick a kind, press "Draw" and draw on the planet with a finger or the mouse; the line smooths itself. Let an end go next to a house and the road is tied to it: it follows when the house moves. The eraser rubs out a piece.',
+      pathKind: 'Kind',
+      pathWidth: 'Width',
+      draw: 'Draw',
+      erase: 'Eraser',
+      drawing: 'Drag on the planet to draw (Esc: done).',
+      erasing: 'Drag over a path to rub it out (Esc: done).',
+      pathsEmpty: 'No roads or rivers yet.',
+      pathRemove: (what) => `Remove ${what}`,
+      pathAdded: (what) => `${what} added.`,
+      pathTied: 'tied to an object',
+      pathOver: (id, what) => `${id} runs over an object (${what}).`,
+      standsOnPath: (what, path) => `${what} stands on a path (${path}).`,
     },
   },
 };

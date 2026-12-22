@@ -21,6 +21,8 @@ export interface Locale {
     families: Record<string, string>;
     conversions: Record<string, string>;
     motions: Record<string, string>;
+    /** K12c: road, trail, river. */
+    pathKinds: Record<string, string>;
   };
   traits: Record<Trait, string>;
   /** Index 0 = Aries … 11 = Pisces. */

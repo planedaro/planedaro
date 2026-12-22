@@ -59,6 +59,7 @@ import { makeAir } from './atmosphere';
 import { makeSecretScene, secretKeeper, type SecretScene } from './secrets';
 import { topicRule } from '../mixer/topics';
 import { makeOrbiters } from './orbiters';
+import { buildPaths, type BuiltPaths } from './paths';
 
 /** Reach of a planet without rings or moons: the hull plus its tallest objects (planet radii). */
 export const REACH_BASE = 1.3;
@@ -715,6 +716,21 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     for (const g of srcGeos) g.dispose();
   }
 
+  // --- K12c: roads, trails and rivers (two merged meshes); road lamps join the night lights.
+  let ways: BuiltPaths | null = null;
+  if (recipe.paths?.length) {
+    const built = buildPaths(recipe, { hullSegments: segs, flat: style.hull.shading === 'flat' });
+    if (built && spent + built.triangles <= TRIANGLE_BUDGET) {
+      ways = built;
+      root.add(ways.object);
+      spent += ways.triangles;
+      marks.light.push(...ways.lamps);
+    } else if (built) {
+      built.dispose();
+      overBudget += recipe.paths.length;
+    }
+  }
+
   // --- craft pass: one instanced mesh per marker kind
   const rng = makeRng(subSeed(seed, 'craft'));
   let rivets: InstancedMesh | null = null;
@@ -873,6 +889,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
   // --- time: looping motion on the planet clock, the poke show on its own clock
   const speed = tempoSpeed(recipe.mix.tempo);
   const animated =
+    ways?.flowing === true ||
     orbiters?.animated === true ||
     spinners.length > 0 ||
     steam !== null ||
@@ -994,6 +1011,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       if (playing && animated) {
         clock += dt * speed;
         steam?.update(dt * speed);
+        ways?.update(dt * speed);
         moved = true;
       }
       if (showT >= 0) {
@@ -1138,6 +1156,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       particles?.dispose();
       air?.dispose();
       orbiters?.dispose();
+      ways?.dispose();
       if (scene) scene.s.dispose();
       for (const g of ghosts) g.traverse((o) => (o as Mesh).geometry?.dispose());
       root.traverse((o) => (o as Mesh).geometry?.dispose());

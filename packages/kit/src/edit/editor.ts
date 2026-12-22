@@ -10,6 +10,9 @@
  *  - slots hold only small objects that fit, at most `LIMITS.stackDepth` levels deep,
  *  - connectors (pipes) follow their ends; one that would become too long or blocked is
  *    removed and the result says so,
+ *  - paths (K12c: roads, trails, rivers) follow the objects their ends are tied to; removing an
+ *    object unties them. A path may run over an object and an object may stand on a path (the
+ *    result's notes say so: it is the user's choice),
  *  - the validator accepts the result unchanged (checked after every operation).
  *
  * Touched nodes are marked `kept`, so "mix again" leaves them alone.
@@ -21,12 +24,15 @@ import {
   type Hex,
   type ParamValue,
   type PlanetNode,
+  type PlanetPath,
   type PlanetRecipe,
   type ShowCue,
 } from '../core/recipe';
 import { isKnown } from '../core/registry';
+import { PATH_WIDTH } from '../core/validate';
+import { pathBlockers, resolvePath } from '../mixer/paths';
 import { makeRng, subSeed } from '../core/rng';
-import { offset, toLonLat, toVec } from '../core/sphere';
+import { angle, offset, toLonLat, toVec } from '../core/sphere';
 import { quant, validatePlanet } from '../core/validate';
 import { familySpec, readParams, rollParams } from '../mixer/families';
 import { AT_STEP, GAP, HULL_RADIUS, grid } from '../mixer/mix';
@@ -78,6 +84,23 @@ export type EditOp =
   | { op: 'unslot'; id: string; at: [number, number] }
   /** Lays a connector between two objects: a pipe unless `family` names another (fence, bridge). */
   | { op: 'link'; a: string; b: string; seed?: number; family?: string }
+  /**
+   * K12c: lays a road, trail or river through `pts` (recipe positions, already tidy: see
+   * `tidyStroke`). Ends tied to objects follow them.
+   */
+  | {
+      op: 'path-add';
+      kind: string;
+      pts: [number, number][];
+      width?: number;
+      color?: Hex | null;
+      ends?: [string | null, string | null];
+    }
+  /** Changes a path's kind, width or colour. */
+  | { op: 'path-set'; id: string; kind?: string; width?: number; color?: Hex | null }
+  | { op: 'path-remove'; id: string }
+  /** The eraser: removes every piece of a path within `radius` (radians) of `at`; a path cut in the middle becomes two. */
+  | { op: 'path-erase'; at: [number, number]; radius: number }
   | { op: 'cue-add'; cue: ShowCue }
   | { op: 'cue-move'; index: number; t: number }
   | { op: 'cue-remove'; index: number };
@@ -98,6 +121,7 @@ export type EditReason =
   | 'pipe-too-long'
   | 'pipe-blocked'
   | 'not-allowed'
+  | 'too-short'
   | 'invalid';
 
 /** Result of an edit: whether it was applied, and why not. */
@@ -106,7 +130,7 @@ export interface EditResult {
   reason?: EditReason;
   /** The node in the way, for `overlap`. */
   with?: string;
-  /** The node an `add` or `duplicate` made. */
+  /** The node an `add` or `duplicate` made (or the path a `path-add` laid). */
   id?: string;
   /** Side effects worth telling the user, e.g. "pipe n12 removed: too long". */
   notes: string[];
@@ -210,6 +234,39 @@ function slotsFit(r: PlanetRecipe, id: string): boolean {
   return true;
 }
 
+function nextPathId(paths: readonly PlanetPath[]): string {
+  let max = 0;
+  for (const p of paths) {
+    const m = /^w(\d+)$/.exec(p.id);
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `w${max + 1}`;
+}
+
+/** Paths tied to objects that are gone (or no longer stand on the surface) come loose. */
+function untie(r: PlanetRecipe): void {
+  if (!r.paths) return;
+  const standing = new Set(r.nodes.filter(isStanding).map((n) => n.id));
+  for (const p of r.paths) {
+    if (!p.ends) continue;
+    const ends = p.ends.map((e) => (e && standing.has(e) ? e : null)) as [string | null, string | null];
+    if (ends[0] || ends[1]) p.ends = ends;
+    else delete p.ends;
+  }
+  if (!r.paths.length) delete r.paths;
+}
+
+/** Notes for a node standing on a path (allowed, but worth saying). */
+function onPathNotes(r: PlanetRecipe, id: string, notes: string[]): void {
+  const n = find(r, id);
+  if (!n || !isStanding(n)) return;
+  for (const p of r.paths ?? []) {
+    if (p.ends?.includes(id)) continue;
+    if (pathBlockers([n], resolvePath(r.nodes, p), p.width).length)
+      notes.push(`${id} stands on path ${p.id}`);
+  }
+}
+
 /** Starts an editor on a recipe (validated first). Every edit keeps the recipe valid; refused edits change nothing. */
 export function createEditor(start: PlanetRecipe, options: EditorOptions = {}): Editor {
   let current = validatePlanet(start).recipe;
@@ -220,7 +277,8 @@ export function createEditor(start: PlanetRecipe, options: EditorOptions = {}): 
 
   /** Commits a draft if the validator accepts it unchanged. */
   const commit = (draft: PlanetRecipe, result: EditResult): EditResult => {
-    if (!withinBudget(draft.nodes)) return fail('budget');
+    untie(draft);
+    if (!withinBudget(draft.nodes, draft.paths)) return fail('budget');
     // Nothing may stand in the way of any pipe (the moved or added object included).
     for (const c of draft.nodes) {
       if (!c.link) continue;
@@ -283,6 +341,7 @@ export function createEditor(start: PlanetRecipe, options: EditorOptions = {}): 
           slots: {},
           kept: true,
         });
+        onPathNotes(r, id, notes);
         return commit(r, { ok: true, id, notes });
       }
       case 'move': {
@@ -295,6 +354,7 @@ export function createEditor(start: PlanetRecipe, options: EditorOptions = {}): 
         n.at = at;
         touch(r, n.id);
         fixConnectors(r, n.id, notes);
+        onPathNotes(r, n.id, notes);
         return commit(r, { ok: true, notes });
       }
       case 'rotate': {
@@ -568,6 +628,117 @@ export function createEditor(start: PlanetRecipe, options: EditorOptions = {}): 
         if (!c) return fail('not-allowed');
         c.t = grid(Math.min(LIMITS.showSeconds, Math.max(0, op.t)), 0.05);
         r.show.sort((x, y) => x.t - y.t);
+        return commit(r, { ok: true, notes });
+      }
+      case 'path-add': {
+        if (!isKnown('pathKinds', op.kind)) return fail('not-allowed');
+        const paths = r.paths ?? [];
+        if (paths.length >= LIMITS.paths) return fail('limit');
+        const pts: [number, number][] = [];
+        for (const p of op.pts ?? []) {
+          if (!Array.isArray(p) || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) continue;
+          const at = placeAt(p, false);
+          const last = pts[pts.length - 1];
+          if (!last || last[0] !== at[0] || last[1] !== at[1]) pts.push(at);
+        }
+        if (pts.length < 2) return fail('too-short');
+        if (pts.length > LIMITS.pointsPerPath) return fail('limit');
+        if (paths.reduce((t, p) => t + p.pts.length, 0) + pts.length > LIMITS.pathPoints)
+          return fail('limit');
+        const id = nextPathId(paths);
+        const path: PlanetPath = {
+          id,
+          kind: op.kind,
+          pts,
+          width: grid(
+            Math.min(
+              LIMITS.pathWidthMax,
+              Math.max(LIMITS.pathWidthMin, op.width ?? PATH_WIDTH[op.kind] ?? 0.012),
+            ),
+            0.001,
+          ),
+          color: op.color ?? null,
+          kept: true,
+        };
+        if (op.ends) {
+          const ends = op.ends.map((e) => {
+            const n = e ? find(r, e) : undefined;
+            return n && isStanding(n) ? n.id : null;
+          }) as [string | null, string | null];
+          if (ends[0] || ends[1]) path.ends = ends;
+        }
+        r.paths = [...paths, path];
+        const over = pathBlockers(
+          r.nodes,
+          resolvePath(r.nodes, path),
+          path.width,
+          new Set(path.ends?.filter((e) => e !== null)),
+        );
+        for (const o of over) notes.push(`path ${id} runs over ${o}`);
+        return commit(r, { ok: true, id, notes });
+      }
+      case 'path-set': {
+        const p = r.paths?.find((x) => x.id === op.id);
+        if (!p) return fail('unknown-node');
+        if (op.kind !== undefined) {
+          if (!isKnown('pathKinds', op.kind)) return fail('not-allowed');
+          p.kind = op.kind;
+        }
+        if (op.width !== undefined)
+          p.width = grid(Math.min(LIMITS.pathWidthMax, Math.max(LIMITS.pathWidthMin, op.width)), 0.001);
+        if (op.color !== undefined) p.color = op.color;
+        p.kept = true;
+        return commit(r, { ok: true, notes });
+      }
+      case 'path-remove': {
+        const before = r.paths?.length ?? 0;
+        r.paths = (r.paths ?? []).filter((x) => x.id !== op.id);
+        if (r.paths.length === before) return fail('unknown-node');
+        if (!r.paths.length) delete r.paths;
+        return commit(r, { ok: true, notes });
+      }
+      case 'path-erase': {
+        const c = toVec(op.at[0], op.at[1]);
+        const rad = Math.max(0, Math.min(0.5, op.radius));
+        const out: PlanetPath[] = [];
+        let changed = false;
+        for (const p of r.paths ?? []) {
+          // Pieces of the path outside the eraser, in order; a tied end stays tied if it survives.
+          const keep = p.pts.map(([lon, lat]) => angle(toVec(lon, lat), c) > rad);
+          if (keep.every(Boolean)) {
+            out.push(p);
+            continue;
+          }
+          changed = true;
+          const runs: [number, number][] = [];
+          let start = -1;
+          keep.forEach((k, i) => {
+            if (k && start < 0) start = i;
+            if ((!k || i === keep.length - 1) && start >= 0) {
+              runs.push([start, k ? i : i - 1]);
+              start = -1;
+            }
+          });
+          for (const [s0, s1] of runs) {
+            if (s1 - s0 < 1) continue;
+            const piece: PlanetPath = {
+              ...structuredClone(p),
+              pts: p.pts.slice(s0, s1 + 1),
+              kept: true,
+            };
+            const first = s0 === 0 ? (p.ends?.[0] ?? null) : null;
+            const last = s1 === p.pts.length - 1 ? (p.ends?.[1] ?? null) : null;
+            if (first || last) piece.ends = [first, last];
+            else delete piece.ends;
+            // The first piece keeps the id; later ones get new ids.
+            piece.id = out.some((x) => x.id === p.id) ? nextPathId([...(r.paths ?? []), ...out]) : p.id;
+            out.push(piece);
+          }
+        }
+        if (!changed) return fail('not-allowed');
+        if (out.length > LIMITS.paths) return fail('limit');
+        r.paths = out;
+        if (!out.length) delete r.paths;
         return commit(r, { ok: true, notes });
       }
       case 'cue-remove': {

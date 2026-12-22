@@ -193,6 +193,7 @@ export const en: Locale = {
       swing: 'Swing',
       pulse: 'Pulse',
     },
+    pathKinds: { road: 'Road', trail: 'Trail', river: 'River' },
   },
   traits: {
     curious: 'curious',

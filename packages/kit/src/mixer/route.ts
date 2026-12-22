@@ -21,7 +21,8 @@ import { makeRng, subSeed } from '../core/rng';
 import { angle, arcDistance, offset, slerp, toLonLat, toVec, type Vec3 } from '../core/sphere';
 import type { PlanetNode } from '../core/recipe';
 import { familySpec, readParams } from './families';
-import { HULL_RADIUS, connectorEnds } from './mix';
+import { HULL_RADIUS } from './units';
+import { connectorEnds } from './mix';
 
 /** Something a walker must go round: a circle on the sphere, angular radius `r` (radians). */
 export interface Obstacle {

@@ -196,6 +196,7 @@ export const tr: Locale = {
       swing: 'Sallan',
       pulse: 'Nabız gibi at',
     },
+    pathKinds: { road: 'Yol', trail: 'Patika', river: 'Nehir' },
   },
   traits: {
     curious: 'meraklı',

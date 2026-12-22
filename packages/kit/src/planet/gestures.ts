@@ -89,6 +89,8 @@ export interface EditGestures {
   refresh(): void;
   /** The ground (recipe coordinates) under a screen point, or null when it misses the planet. */
   groundAt(clientX: number, clientY: number): [number, number] | null;
+  /** The object under a screen point (its node id), or null. */
+  objectAt(clientX: number, clientY: number): string | null;
   /** Milliseconds of each pick, for measurements. */
   readonly pickTimes: number[];
   /** Frees the ring and handle geometry. */
@@ -486,6 +488,10 @@ export function createEditGestures(host: EditGestureHost): EditGestures {
     groundAt(clientX, clientY) {
       host.aim(ray, clientX, clientY);
       return groundAt();
+    },
+    objectAt(clientX, clientY) {
+      host.aim(ray, clientX, clientY);
+      return pick();
     },
     pickTimes,
     dispose() {

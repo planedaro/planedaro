@@ -18,6 +18,7 @@ Everything about a planet is one small JSON object, a `PlanetRecipe` (`@planedar
 | `rings`, `moons`     | up to three rings and four moons                                                   |
 | `nodes`              | every object on the surface (family, place, turn, size, parameters, slot children) |
 | `sketches`, `show`   | drawings turned into objects, the poke show                                        |
+| `paths`              | roads, trails and rivers on the ground (left out when there are none)              |
 | `extra`              | unknown fields from newer versions or plugins, kept as they are                    |
 
 A recipe stores results, not rules: the objects the mixer placed, not the topic rule that placed
@@ -34,6 +35,13 @@ what the others get. `cardChoices(card)` lists what a card can be.
 The topic picks a landmark (a lighthouse, a forge, a gramophone) and the things around it; the
 style picks the look (steam and copper, origami, knit, neon night, …); the dweller adds
 creatures that walk on their own.
+
+`mixPlanet({ …, ways })` can also lay roads and water by itself: `ways` is `'none'` (the default,
+so every planet mixed without it comes out as before), `'rivers'`, `'roads'` or `'both'`. Rivers
+run downhill on a hidden height map from a spring and end in a pond or in another river; roads
+join the buildings to the landmark and go round everything in their way; long ones become
+trails. Where a road crosses a river the viewer puts a bridge; at night road lamps are lit.
+Paths marked `kept` (drawn by hand) stay when the planet is mixed again.
 
 ## Validation
 

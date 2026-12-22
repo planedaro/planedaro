@@ -5,19 +5,28 @@
  * Every edit goes through the kit's editor (`@planedaro/kit/edit`) by way of the host, so the
  * placement rules hold, and every applied edit is one step of the workshop's own undo history
  * (cards and hand edits share one undo button). The tab never changes a recipe by itself.
+ *
+ * K12c: the "Roads and rivers" box. With "Draw" on, a drag on the planet draws a road, trail or
+ * river: the line is tidied by the kit (`tidyStroke`) and an end let go next to an object is tied
+ * to it. With "Eraser" on, a drag rubs out the pieces of paths under it (one undo step per drag).
  */
+import { BufferGeometry, Float32BufferAttribute, Line, LineBasicMaterial } from 'three';
 import {
   BODY_MATERIALS,
   LIMITS,
   MOTIONS,
+  PATH_KINDS,
+  PATH_WIDTH,
+  angle,
   freshSeed,
+  toVec,
   type PlanetNode,
   type PlanetRecipe,
 } from '@planedaro/kit/core';
-import type { EditOp, EditResult, Editor } from '@planedaro/kit/edit';
+import { footprintOf, type EditOp, type EditResult, type Editor } from '@planedaro/kit/edit';
 import type { EditPointerDetail, PlanedaroPlanet } from '@planedaro/kit/element';
 import type { Locale } from '@planedaro/kit/locales';
-import { availableFamilies, familySpec, showActions } from '@planedaro/kit/mixer';
+import { HULL_RADIUS, availableFamilies, familySpec, showActions, tidyStroke } from '@planedaro/kit/mixer';
 import { createEditGestures, type EditGestures } from '@planedaro/kit/planet';
 import { icon, type IconName } from './icons';
 import type { WorkshopText } from './text';
@@ -44,6 +53,12 @@ export interface EditHost {
 
 /** Recipe steps the arrow keys move a selected object (about a third of a tree). */
 const NUDGE = 0.004;
+/** K12c: how close to an object (planet units, beyond its footprint) a drawn end is tied to it. */
+const TIE_REACH = 0.014;
+/** K12c: the eraser's radius (radians). */
+const ERASE_RADIUS = 0.035;
+
+type PathTool = 'draw' | 'erase' | null;
 
 const reducedMotion = () =>
   typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -83,6 +98,13 @@ export class EditTab {
   #snap = false;
   #panel: HTMLElement | null = null;
   #bound: PlanedaroPlanet | null = null;
+  // K12c: the path tools
+  #tool: PathTool = null;
+  #kind: string = 'road';
+  #width: number | null = null;
+  /** The line being drawn: its pointer, the ground under it, the object it started on. */
+  #stroke: { pointerId: number; raw: [number, number][]; from: string | null } | null = null;
+  #preview: Line | null = null;
 
   constructor(host: EditHost) {
     this.#host = host;
@@ -122,6 +144,7 @@ export class EditTab {
   /** On while the Edit tab is open: the planet hands its pointer to the gestures. */
   set active(on: boolean) {
     this.#active = on;
+    if (!on) this.#setTool(null);
     const p = this.#host.planet();
     if (p) this.#bind(p);
     p?.toggleAttribute('editing', on);
@@ -163,6 +186,11 @@ export class EditTab {
     if (id && !this.#node(id)) this.#gestures.select(null);
   }
 
+  /** The object whose slot holds `id`, or undefined. */
+  #parentOf(id: string): PlanetNode | undefined {
+    return this.#host.recipe().nodes.find((n) => Object.values(n.slots).some((ids) => ids.includes(id)));
+  }
+
   #node(id: string | null): PlanetNode | undefined {
     return id ? this.#host.recipe().nodes.find((n) => n.id === id) : undefined;
   }
@@ -179,7 +207,17 @@ export class EditTab {
     if (pipe) return t.pipeRemoved(pipe[1]!);
     const more = /^(\d+) more removed with it/.exec(n);
     if (more) return t.moreRemoved(Number(more[1]));
+    const over = /^path (\S+) runs over (\S+)/.exec(n);
+    if (over) return t.pathOver(over[1]!, this.#label(over[2]!));
+    const on = /^(\S+) stands on path (\S+)/.exec(n);
+    if (on) return t.standsOnPath(this.#label(on[1]!), on[2]!);
     return n;
+  }
+
+  /** A node's name and id, for notes ("House · n3"). */
+  #label(id: string): string {
+    const n = this.#node(id);
+    return n ? `${this.#name(n)} · ${n.id}` : id;
   }
 
   #bind(p: PlanedaroPlanet): void {
@@ -188,6 +226,11 @@ export class EditTab {
     p.addEventListener('edit-pointer', (e) => {
       const ev = e as CustomEvent<EditPointerDetail>;
       const d = ev.detail;
+      // K12c: with a path tool on, the pointer draws or erases instead of picking.
+      if (this.#tool) {
+        if (this.#pathPointer(d) && d.phase === 'down') ev.preventDefault();
+        return;
+      }
       if (d.phase === 'down') {
         if (this.#gestures.down(d)) ev.preventDefault();
       } else if (d.phase === 'move') this.#gestures.move(d);
@@ -211,6 +254,12 @@ export class EditTab {
     const n = this.#node(id);
     let op: EditOp | null = null;
     let group: string | null = null;
+    if (e.key === 'Escape' && this.#tool) {
+      this.#setTool(null);
+      this.#host.say('');
+      e.preventDefault();
+      return;
+    }
     if (e.key === 'Escape') {
       if (!id) return;
       if (this.#gestures.linking) this.#gestures.link(null);
@@ -444,7 +493,7 @@ export class EditTab {
       cues,
     );
 
-    this.#panel = el('div', { class: 'edit' }, editBox, addBox, showBox);
+    this.#panel = el('div', { class: 'edit' }, editBox, addBox, showBox, this.#pathsBox());
     this.sync();
     return [this.#panel];
   }
@@ -478,6 +527,7 @@ export class EditTab {
       (q('#ed-material') as HTMLSelectElement).value = n.material ?? '';
       (q('#ed-motion') as HTMLSelectElement).value = n.motion[0] ?? '';
     }
+    this.#syncPaths(recipe);
     const action = q('#ed-show-do') as HTMLSelectElement;
     action.replaceChildren(
       ...showActions(n?.family).map((a) => el('option', { value: a }, t.actions[a] ?? a)),
@@ -512,6 +562,214 @@ export class EditTab {
           })
         : [el('li', { class: 'note' }, t.showEmpty)]),
     );
+  }
+
+  // --- K12c: roads, trails and rivers --------------------------------------------------------------
+
+  /** The "Roads and rivers" box: kind, width, Draw, Eraser and the list of paths. */
+  #pathsBox(): HTMLElement {
+    const t = this.#host.text().edit;
+    const loc = this.#host.locale();
+    const kind = el('select', { id: 'ed-path-kind', part: 'field' });
+    for (const k of PATH_KINDS) kind.append(el('option', { value: k }, loc.names.pathKinds[k] ?? k));
+    kind.value = this.#kind;
+    const width = el('input', {
+      type: 'range',
+      id: 'ed-path-width',
+      min: String(LIMITS.pathWidthMin),
+      max: String(LIMITS.pathWidthMax),
+      step: '0.001',
+      part: 'field',
+    });
+    width.value = String(this.#width ?? PATH_WIDTH[this.#kind] ?? 0.012);
+    kind.addEventListener('change', () => {
+      this.#kind = kind.value;
+      // A new kind starts at its own width until the slider is moved.
+      this.#width = null;
+      width.value = String(PATH_WIDTH[this.#kind] ?? 0.012);
+    });
+    width.addEventListener('input', () => (this.#width = Number(width.value)));
+    const tool = (name: 'draw' | 'erase', iconName: IconName, label: string) => {
+      const b = el(
+        'button',
+        { type: 'button', part: 'button', 'data-tool': name, 'aria-pressed': 'false' },
+        icon(iconName),
+        el('span', { class: 'lbl' }, label),
+      );
+      b.addEventListener('click', () => {
+        this.#setTool(this.#tool === name ? null : name);
+        this.#host.say(this.#tool === 'draw' ? t.drawing : this.#tool === 'erase' ? t.erasing : '');
+      });
+      return b;
+    };
+    const row = (label: string, control: HTMLElement) =>
+      el('div', { class: 'card', part: 'card' }, el('label', { for: control.id }, label), control);
+    return el(
+      'div',
+      { class: 'box', 'data-paths-box': '' },
+      el('h3', {}, t.paths),
+      el('p', { class: 'note first' }, t.pathsHint),
+      el('div', { class: 'cards' }, row(t.pathKind, kind), row(t.pathWidth, width)),
+      el('div', { class: 'row tools' }, tool('draw', 'road', t.draw), tool('erase', 'eraser', t.erase)),
+      el('ol', { class: 'list paths', 'data-paths': '' }),
+    );
+  }
+
+  /** Turns a path tool on or off (only one at a time). */
+  #setTool(tool: PathTool): void {
+    this.#tool = tool;
+    if (!tool) this.#endStroke();
+    this.#panel?.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.tool === tool));
+    });
+    if (tool) {
+      this.#gestures.select(null);
+      // The tool buttons sit low in a long panel: bring the planet back into view to draw on.
+      this.#host.planet()?.scrollIntoView?.({ block: 'nearest' });
+    }
+  }
+
+  /** The path tool currently on ('draw', 'erase'), or null. */
+  get tool(): PathTool {
+    return this.#tool;
+  }
+
+  #syncPaths(recipe: PlanetRecipe): void {
+    const list = this.#panel?.querySelector('[data-paths]');
+    if (!list) return;
+    const t = this.#host.text().edit;
+    const names = this.#host.locale().names.pathKinds;
+    const paths = recipe.paths ?? [];
+    list.replaceChildren(
+      ...(paths.length
+        ? paths.map((p) => {
+            const label = `${names[p.kind] ?? p.kind} · ${p.id}`;
+            const remove = iconButton('close', t.pathRemove(label));
+            remove.addEventListener('click', () => void this.run({ op: 'path-remove', id: p.id }));
+            const tied = p.ends && (p.ends[0] || p.ends[1]) ? ` (${t.pathTied})` : '';
+            return el('li', { 'data-path': p.id }, el('span', {}, label + tied), remove);
+          })
+        : [el('li', { class: 'note' }, t.pathsEmpty)]),
+    );
+  }
+
+  /** A pointer on the planet while a path tool is on; true when the tool took it. */
+  #pathPointer(d: EditPointerDetail): boolean {
+    if (d.phase === 'down') {
+      if (!d.isPrimary || this.#stroke) return false;
+      const at = this.#host.planet()?.groundAt(d.clientX, d.clientY) ?? null;
+      if (!at) return false; // off the planet: the view turns as usual
+      this.#stroke = {
+        pointerId: d.pointerId,
+        raw: [at],
+        from: this.#gestures.objectAt(d.clientX, d.clientY),
+      };
+      if (this.#tool === 'erase') this.#erase(at);
+      else this.#drawPreview();
+      return true;
+    }
+    const s = this.#stroke;
+    if (!s || d.pointerId !== s.pointerId) return false;
+    if (d.phase === 'move') {
+      const at = this.#host.planet()?.groundAt(d.clientX, d.clientY) ?? null;
+      if (!at) return true;
+      s.raw.push(at);
+      if (this.#tool === 'erase') this.#erase(at);
+      else this.#drawPreview();
+      return true;
+    }
+    if (d.phase === 'up' && this.#tool === 'draw')
+      this.#finishStroke(s.raw, s.from, this.#gestures.objectAt(d.clientX, d.clientY));
+    if (this.#tool === 'erase') this.#host.endGroup('path-erase');
+    this.#endStroke();
+    return true;
+  }
+
+  #erase(at: [number, number]): void {
+    // Rubbing over bare ground changes nothing and says nothing.
+    const r = this.#host.apply({ op: 'path-erase', at, radius: ERASE_RADIUS }, 'path-erase');
+    if (r.ok) {
+      this.sync();
+      this.#gestures.refresh();
+    }
+  }
+
+  /** The object a drawn end was let go next to (the nearest whose ground it is near), or null. */
+  #tieAt(at: [number, number], on: string | null): string | null {
+    // An end drawn on an object itself ties to it (or to what it stands on).
+    let n = on ? this.#node(on) : undefined;
+    while (n && !n.at) n = n.link ? undefined : this.#parentOf(n.id);
+    if (n?.at && !n.link) return n.id;
+    const v = toVec(at[0], at[1]);
+    let best: string | null = null;
+    let bestD = Infinity;
+    for (const n of this.#host.recipe().nodes) {
+      if (!n.at || n.link) continue;
+      const d = angle(v, toVec(n.at[0], n.at[1])) * HULL_RADIUS;
+      if (d < footprintOf(n) + TIE_REACH && d < bestD) {
+        bestD = d;
+        best = n.id;
+      }
+    }
+    return best;
+  }
+
+  #finishStroke(raw: [number, number][], from: string | null, to: string | null): void {
+    const t = this.#host.text().edit;
+    const pts = tidyStroke(raw);
+    if (!pts.length) {
+      this.#host.say(t.reasons['too-short'] ?? t.refused);
+      return;
+    }
+    const a = this.#tieAt(raw[0]!, from);
+    const b = this.#tieAt(raw[raw.length - 1]!, to);
+    const op: EditOp = {
+      op: 'path-add',
+      kind: this.#kind,
+      pts,
+      width: this.#width ?? PATH_WIDTH[this.#kind] ?? 0.012,
+      ends: a === b ? [a, null] : [a, b],
+    };
+    const r = this.run(op);
+    if (r.ok && !r.notes.length)
+      this.#host.say(t.pathAdded(this.#host.locale().names.pathKinds[this.#kind] ?? this.#kind));
+  }
+
+  /** The line under the finger while drawing (a thin line over the planet, gone when the path is laid). */
+  #drawPreview(): void {
+    const parent = this.#host.planet()?.overlay;
+    const s = this.#stroke;
+    if (!parent || !s) return;
+    const lift = HULL_RADIUS + 0.008;
+    const pos: number[] = [];
+    for (const [lon, lat] of s.raw) {
+      const v = toVec(lon, lat);
+      pos.push(v[0] * lift, v[1] * lift, v[2] * lift);
+    }
+    if (!this.#preview) {
+      this.#preview = new Line(
+        new BufferGeometry(),
+        new LineBasicMaterial({ color: '#7dffb0', depthTest: false, transparent: true }),
+      );
+      this.#preview.name = 'path-preview';
+      this.#preview.renderOrder = 11;
+      parent.add(this.#preview);
+    }
+    const g = this.#preview.geometry;
+    g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+    g.computeBoundingSphere();
+    this.#host.planet()?.redraw();
+  }
+
+  #endStroke(): void {
+    this.#stroke = null;
+    if (this.#preview) {
+      this.#preview.removeFromParent();
+      this.#preview.geometry.dispose();
+      (this.#preview.material as LineBasicMaterial).dispose();
+      this.#preview = null;
+      this.#host.planet()?.redraw();
+    }
   }
 
   /** Adds an object in the middle of the view, or at the nearest free spot to it. */
