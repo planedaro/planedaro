@@ -1,5 +1,19 @@
 # @planedaro/kit
 
+## 0.2.0
+
+### Minor Changes
+
+- 1d25119: Brighter evening and night moods: `golden-dusk`, `night-lamp` and `festive` light a planet about a third more (stronger key light, lighter sky fill, a little more environment), so dark planets read well on a page. The light keeps its colour (warm dusk, cool moonlight) and windows and lamps stay the brightest things on the planet. Day moods do not change. Pictures of planets in these moods look brighter than before.
+- 8760238: Roads, trails and rivers. A recipe can hold `paths` (up to 16, each a line of points on the ground with a kind, a width, an optional colour and ends tied to objects); a recipe without paths is written exactly as before, so old share codes and files do not change. `mixPlanet({ ways })` lays rivers (downhill on a hidden height map, ending in a pond or another river) and roads (joining buildings to the landmark, around everything in their way) when asked; the default `'none'` mixes every planet as before. The viewer builds paths as two merged meshes lying on the hull's facets, with bridges where a road crosses a river, ponds, flowing water while the planet plays and road lamps that light up at night; the birth card draws them too. The editor gains `path-add`, `path-set`, `path-remove` and `path-erase` (all undoable; ends come loose when their object goes), `tidyStroke()` smooths a hand-drawn line, and `<planedaro-planet>` gains `groundAt(clientX, clientY)`. The workshop's Edit tab gets **Roads and rivers** (Draw, Eraser, kind, width, list) and the Mix tab **Roads and water**.
+- cda8bb0: Hand editing on `<planedaro-planet>` and in the workshop. The planet element gains an `editing` attribute (a tap no longer pokes, and every pointer step is first sent as a cancelable `edit-pointer` event, so a page can claim a gesture and stop the view turning), `rayAt(clientX, clientY)`, `redraw()` and an `overlay` group that follows the planet and never appears in PNG or GLB exports. The new `createEditGestures(host)` holds the selection ring, drag with slot magnet, turn and size handles, two-finger twist and pinch, and pipe or span joining that the lab editor used; the lab and the workshop's new **Edit** tab both use it. The workshop keeps hand edits when a card changes or Mix is pressed (Sample planet starts afresh), and every edit is one undoable step.
+
+### Patch Changes
+
+- 32856f1: Galaxy centre: repeated pieces are now merged or instanced, so the worst core × crown × surround draws in 11 calls instead of 65 (the 100-planet overview with the busiest centre: 71 → 13 calls, under its budget of 50). The picture is unchanged: same pieces, places, sizes, colours and blending (checked for every combination). Every combination is now tested to stay at or under 12 calls.
+- 9d29da8: `<planedaro-planet>`: `built` is now null until the planet of the current recipe has sent `ready`, as documented; before, it was set a moment earlier, while shaders were still compiling, and kept the old planet during a rebuild.
+- 32856f1: Mixer: an object placed `near` others (lanterns by houses, for example) that finds no room gets a second try after the whole town is placed, with its own random stream. Theatre lanterns, placed before the houses they stand by, were often left out (43 of 60 seeds); now none are. Planets where everything fitted the first time mix exactly as before; the frozen theatre fixture gains one lantern.
+
 ## 0.1.0
 
 ### Minor Changes

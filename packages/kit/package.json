@@ -1,6 +1,6 @@
 {
   "name": "@planedaro/kit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Seeded, framework-free planet and galaxy builder for three.js: recipes, detailed procedural planets, birth cards, GLB/PNG export and a <planedaro-planet> web component.",
   "license": "MIT",
   "homepage": "https://planedaro.github.io/planedaro/",
