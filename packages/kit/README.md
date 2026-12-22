@@ -4,7 +4,7 @@ Seeded, framework-free planet and galaxy builder for [three.js](https://threejs.
 
 > Status: 0.1.0, an internal release. Nothing is published yet and the API may still change.
 >
-> Full documentation, guides and the generated API reference: `apps/docs` in this repository (`pnpm docs`).
+> Full documentation, guides, the API reference and a live playground: <https://planedaro.github.io/planedaro/> (English and Turkish).
 
 The same recipe always gives the same planet, on every device. Planets are built from a small JSON recipe: a mixer of cards (topic, style, dweller, ...), objects placed on the surface, and your own drawings turned into 3D objects. The library adds the craft layer (bevels, painted materials, wear, lights) so every planet looks detailed.
 

@@ -13,12 +13,24 @@
  *  - checks connectors: both ends exist, stand on the surface, differ, one connector per pair,
  *    at most `LIMITS.linksPerNode` per node,
  *  - counts nodes that move or take part in the poke show against `LIMITS.movingNodes`,
+ *  - checks paths (K12c): known kind, points on the grid, at most `LIMITS.pointsPerPath` per
+ *    path and `LIMITS.pathPoints` in all, ends tied only to objects standing on the surface,
  *  - enforces size limits so a hostile recipe cannot freeze the page,
  *  - keeps unknown top-level fields in `extra` (size-limited) for forward compatibility.
  */
 import { CREATURE_FAMILIES } from './catalog';
 import { LIMITS, RECIPE_VERSION, defaultPlanet } from './recipe';
-import type { Hex, Moon, ParamValue, PlanetNode, PlanetRecipe, Ring, ShowCue, Sketch } from './recipe';
+import type {
+  Hex,
+  Moon,
+  ParamValue,
+  PlanetNode,
+  PlanetPath,
+  PlanetRecipe,
+  Ring,
+  ShowCue,
+  Sketch,
+} from './recipe';
 import { ID_PATTERN, isKnown, type IdListName } from './registry';
 import { migrate } from './migrate';
 import { cellAt } from './cells';
@@ -53,6 +65,7 @@ const KNOWN_TOP = new Set([
   'nodes',
   'sketches',
   'show',
+  'paths',
   'extra',
 ]);
 
@@ -318,6 +331,10 @@ function validateInner(input: unknown, warn: (w: string) => void): PlanetRecipe 
   }
   show.sort((x, y) => x.t - y.t);
 
+  // --- paths (K12c). Absent when there are none, so older recipes come out unchanged.
+  typeWarn('paths', raw.paths, Array.isArray(raw.paths));
+  const paths = validPaths(raw.paths, nodes, warn);
+
   // --- extra: explicit extra + unknown top-level fields (forward compatibility)
   const extraIn: Obj = isObj(raw.extra) ? { ...raw.extra } : {};
   for (const k of Object.keys(raw)) if (!KNOWN_TOP.has(k) && !FORBIDDEN_KEYS.has(k)) extraIn[k] = raw[k];
@@ -341,8 +358,82 @@ function validateInner(input: unknown, warn: (w: string) => void): PlanetRecipe 
     nodes,
     sketches,
     show,
+    ...(paths.length ? { paths } : {}),
     extra,
   };
+}
+
+const PATH_ID = /^w[0-9]{1,4}$/;
+/** Width a path of each built-in kind gets when its recipe gives none. */
+export const PATH_WIDTH: Record<string, number> = { road: 0.018, trail: 0.011, river: 0.02 };
+
+function validPaths(input: unknown, nodes: readonly PlanetNode[], warn: (w: string) => void): PlanetPath[] {
+  if (!Array.isArray(input)) return [];
+  if (input.length > LIMITS.paths) warn(`only ${LIMITS.paths} paths kept`);
+  const standing = new Set(nodes.filter((n) => n.at && !n.link).map((n) => n.id));
+  const out: PlanetPath[] = [];
+  const seen = new Set<string>();
+  let total = 0;
+  let cut = false;
+  for (const x of input.slice(0, 64)) {
+    if (out.length >= LIMITS.paths) break;
+    if (!isObj(x)) {
+      warn('path that is not an object dropped');
+      continue;
+    }
+    const id = typeof x.id === 'string' && PATH_ID.test(x.id) && !seen.has(x.id) ? x.id : null;
+    if (!id) {
+      warn(`path "${brief(x.id)}" dropped: bad or repeated id`);
+      continue;
+    }
+    if (!isKnown('pathKinds', x.kind)) {
+      warn(`path ${id} dropped: unknown kind "${brief(x.kind)}"`);
+      continue;
+    }
+    const pts: [number, number][] = [];
+    const room = Math.min(LIMITS.pointsPerPath, LIMITS.pathPoints - total);
+    const rawPts = Array.isArray(x.pts) ? x.pts : [];
+    if (rawPts.length > LIMITS.pointsPerPath) warn(`path ${id}: only ${LIMITS.pointsPerPath} points kept`);
+    for (const p of rawPts.slice(0, LIMITS.pointsPerPath * 4)) {
+      if (pts.length >= room) {
+        if (room < LIMITS.pointsPerPath) cut = true;
+        break;
+      }
+      if (!Array.isArray(p) || !isNum(p[0]) || !isNum(p[1])) continue;
+      const lon = num((((p[0] as number) % 1) + 1) % 1, 0, 1, 0, 0.0005);
+      const at: [number, number] = [lon === 1 ? 0 : lon, num(p[1], 0, 1, 0.5, 0.0005)];
+      const last = pts[pts.length - 1];
+      if (last && last[0] === at[0] && last[1] === at[1]) continue;
+      pts.push(at);
+    }
+    if (pts.length < 2) {
+      warn(`path ${id} dropped: it needs two points`);
+      continue;
+    }
+    total += pts.length;
+    seen.add(id);
+    const path: PlanetPath = {
+      id,
+      kind: x.kind,
+      pts,
+      width: num(x.width, LIMITS.pathWidthMin, LIMITS.pathWidthMax, PATH_WIDTH[x.kind] ?? 0.012, 0.001),
+      color: hex(x.color),
+    };
+    if (Array.isArray(x.ends)) {
+      const end = (e: unknown): string | null => {
+        if (e === null || e === undefined) return null;
+        if (typeof e === 'string' && standing.has(e)) return e;
+        warn(`path ${id}: end "${brief(e)}" is not an object on the surface, untied`);
+        return null;
+      };
+      const ends: [string | null, string | null] = [end(x.ends[0]), end(x.ends[1])];
+      if (ends[0] !== null || ends[1] !== null) path.ends = ends;
+    }
+    if (x.kept === true) path.kept = true;
+    out.push(path);
+  }
+  if (cut) warn(`paths: at most ${LIMITS.pathPoints} points in all`);
+  return out;
 }
 
 function validSketch(x: unknown): Sketch | null {

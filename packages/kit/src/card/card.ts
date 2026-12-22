@@ -10,6 +10,7 @@ import type { PlanetRecipe } from '../core/recipe';
 import { galaxyFacts, orbitPosition, type GalaxyRecipe } from '../core/galaxy';
 import { derive, type Constellation, type DeriveConfig } from '../core/derive';
 import { makeRng, subSeed } from '../core/rng';
+import { toVec } from '../core/sphere';
 import type { Locale } from '../locales/types';
 import { attrs, el, esc, num } from './xml';
 import { ellipsize, fit, measure, wrap, type Face } from './fit';
@@ -219,9 +220,52 @@ function drawnPlanet(r: PlanetRecipe, cx: number, cy: number, rad: number, id: s
       { 'clip-path': `url(#${id}-clip)` },
       el('circle', { cx, cy, r: rad, fill: `url(#${id}-ball)` }) +
         bands +
+        drawnPaths(r, cx, cy, rad) +
         el('circle', { cx, cy, r: rad, fill: `url(#${id}-shadow)` }),
     )
   );
+}
+
+/** Line colours of the built-in path kinds on a drawn card (K12c). */
+const CARD_PATH: Record<string, string> = { road: '#4b4741', trail: '#9a7651', river: '#3c7fae' };
+
+/**
+ * K12c: the planet's roads, trails and rivers as thin lines on the drawn ball, seen from the
+ * front (longitude 0, tilted a little so the town near the top shows), back side left out.
+ */
+function drawnPaths(r: PlanetRecipe, cx: number, cy: number, rad: number): string {
+  let out = '';
+  const tilt = 0.35;
+  const ct = Math.cos(tilt);
+  const st = Math.sin(tilt);
+  for (const p of r.paths ?? []) {
+    const color = p.color ?? CARD_PATH[p.kind] ?? CARD_PATH.road!;
+    let d = '';
+    let pen = false;
+    for (const [lon, lat] of p.pts) {
+      const [x, y, z] = toVec(lon, lat);
+      // Turn the far top towards the viewer: rotate about the x axis by `tilt`.
+      const y2 = y * ct - z * st;
+      const z2 = y * st + z * ct;
+      if (z2 <= 0.02) {
+        pen = false;
+        continue;
+      }
+      d += `${pen ? 'L' : 'M'}${num(cx + x * rad)} ${num(cy - y2 * rad)}`;
+      pen = true;
+    }
+    if (!d) continue;
+    out += el('path', {
+      d,
+      fill: 'none',
+      stroke: color,
+      'stroke-width': num(Math.max(1.2, (p.width / 0.95) * rad)),
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      opacity: 0.85,
+    });
+  }
+  return out;
 }
 
 function constellationSvg(

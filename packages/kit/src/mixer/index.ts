@@ -11,3 +11,5 @@ export * from './mix';
 export * from './fingerprint';
 export * from './show';
 export * from './route';
+export * from './paths';
+export * from './ways';

@@ -3,7 +3,8 @@
  * cell capacity, slot fit, connector paths and the triangle budget. Pure data, exact maths.
  */
 import { cellAt, cellOf, cellRings, ringsFor } from '../core/cells';
-import { LIMITS, type PlanetNode } from '../core/recipe';
+import { LIMITS, type PlanetNode, type PlanetPath } from '../core/recipe';
+import { pathTriangles } from '../mixer/paths';
 import { ORBIT_MOTION } from '../core/catalog';
 import { angle, toVec, type Vec3 } from '../core/sphere';
 import { familySpec, fitsSlot, readParams, type FamilySpec, type SlotSpec } from '../mixer/families';
@@ -41,8 +42,9 @@ export function totalCost(nodes: readonly PlanetNode[]): number {
   return t;
 }
 
-/** True when the nodes stay within the planet's triangle budget. */
-export const withinBudget = (nodes: readonly PlanetNode[]) => totalCost(nodes) <= TRIANGLE_BUDGET;
+/** True when the nodes (and the paths, K12c) stay within the planet's triangle budget. */
+export const withinBudget = (nodes: readonly PlanetNode[], paths: readonly PlanetPath[] = []) =>
+  totalCost(nodes) + (paths.length ? pathTriangles(nodes, paths) : 0) <= TRIANGLE_BUDGET;
 
 /** Slot specs of a node (empty when its family has none). */
 export function slotsOf(n: PlanetNode): SlotSpec[] {

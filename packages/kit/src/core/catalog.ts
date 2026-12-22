@@ -245,6 +245,8 @@ export const RING_STYLES = ['flat', 'lined', 'grainy', 'dust'] as const;
 export const MOON_KINDS = ['rock', 'ice', 'lava', 'crystal'] as const;
 /** Mirror symmetry of a sketch: none, across x or across y. */
 export const SYMMETRY = ['none', 'x', 'y'] as const;
+/** Kinds of path on the surface (K12c): a road, a trail (footpath) and a river. */
+export const PATH_KINDS = ['road', 'trail', 'river'] as const;
 
 /**
  * How strongly each card points to each trait. Used by `temperament()`.

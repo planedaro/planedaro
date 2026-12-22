@@ -1,6 +1,8 @@
 # Moved: The planet element (and the galaxy element: guides/galaxy.mdx)
 
-This page now lives in the documentation site:
+This page now lives in the documentation site: <https://planedaro.github.io/planedaro/guides/planet-element/>
+
+Source:
 [apps/docs/src/content/docs/guides/planet-element.mdx](../apps/docs/src/content/docs/guides/planet-element.mdx)
 (Turkish: [tr/guides/planet-element.mdx](../apps/docs/src/content/docs/tr/guides/planet-element.mdx)).
 

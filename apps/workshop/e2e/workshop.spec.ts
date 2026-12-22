@@ -107,7 +107,7 @@ test('a share link opens the same planet', async ({ page, context }) => {
   await open(page, '&lang=en');
   await shadow(page).getByRole('button', { name: 'Mix', exact: true }).click();
   await built(page);
-  await shadow(page).getByText('Share', { exact: true }).click();
+  await shadow(page).getByRole('tab', { name: 'Share and download' }).click();
   await shadow(page).getByRole('button', { name: 'Copy link' }).click();
   await expect(shadow(page).locator('.status')).toHaveText('Link copied.');
   const link = await page.evaluate(() => navigator.clipboard.readText());
@@ -128,7 +128,7 @@ test('a broken code in the address shows a message and the sample planet', async
 
 test('downloads carry the planet: card PNG, JSON and GLB open it again', async ({ page }) => {
   await open(page, '&lang=en');
-  await shadow(page).getByText('Download', { exact: true }).click();
+  await shadow(page).getByRole('tab', { name: 'Share and download' }).click();
   const r = await recipe(page);
   expect(r.born).toBeNull();
   const files: Record<string, Buffer> = {};
@@ -150,7 +150,7 @@ test('downloads carry the planet: card PNG, JSON and GLB open it again', async (
   // Every file but the SVG holds the planet: opening it in the workshop gives the same recipe.
   const bornRecipe = await recipe(page);
   expect(bornRecipe.born).not.toBeNull();
-  await shadow(page).getByText('Share', { exact: true }).click();
+  await shadow(page).getByRole('tab', { name: 'Share and download' }).click();
   const types: Record<string, string> = {
     png: 'image/png',
     glb: 'model/gltf-binary',
@@ -176,7 +176,7 @@ test('downloads carry the planet: card PNG, JSON and GLB open it again', async (
 test('the shelf keeps planets across visits and shows them as a galaxy', async ({ page }) => {
   await open(page, '&lang=en');
   await page.evaluate(() => localStorage.removeItem('planedaro-shelf'));
-  await shadow(page).getByText('My shelf', { exact: true }).click();
+  await shadow(page).getByRole('tab', { name: 'Shelf and galaxy' }).click();
   await shadow(page).getByRole('button', { name: 'Put on shelf' }).click();
   await expect(shadow(page).locator('.status')).toContainText('on the shelf');
   await shadow(page).getByRole('button', { name: 'Mix', exact: true }).click();
@@ -186,38 +186,56 @@ test('the shelf keeps planets across visits and shows them as a galaxy', async (
   await expect(shadow(page).getByRole('button', { name: /^Remove .* from the shelf$/ })).toHaveCount(2);
   await page.reload();
   await built(page);
-  await shadow(page).getByText('My shelf', { exact: true }).click();
+  await shadow(page).getByRole('tab', { name: 'Shelf and galaxy' }).click();
   await expect(shadow(page).getByRole('button', { name: /^Remove .* from the shelf$/ })).toHaveCount(2);
-  const ready = page.evaluate(
-    () =>
-      new Promise<{ planets: number }>((done) =>
-        window.workshop.shadowRoot!.addEventListener('ready', (e) => {
-          const d = (e as CustomEvent<{ planets?: number }>).detail;
-          if (typeof d.planets === 'number') done({ planets: d.planets });
-        }),
-      ),
-  );
+  // The listener is set (awaited) BEFORE the click: an un-awaited page.evaluate does not promise
+  // that, and on a slow machine the event came first and was missed (K12b flake, 2026-12-21).
+  await page.evaluate(() => {
+    (window as unknown as { galaxyReady: Promise<{ planets: number }> }).galaxyReady = new Promise<{
+      planets: number;
+    }>((done) =>
+      window.workshop.shadowRoot!.addEventListener('ready', (e) => {
+        const d = (e as CustomEvent<{ planets?: number }>).detail;
+        if (typeof d.planets === 'number') done({ planets: d.planets });
+      }),
+    );
+  });
   await shadow(page).getByRole('button', { name: 'See as a galaxy' }).click();
-  expect((await ready).planets).toBe(2);
+  expect(
+    (
+      await page.evaluate(
+        () => (window as unknown as { galaxyReady: Promise<{ planets: number }> }).galaxyReady,
+      )
+    ).planets,
+  ).toBe(2);
   await shadow(page).getByRole('button', { name: 'Close' }).click();
   await expect(shadow(page).locator('planedaro-galaxy')).toHaveCount(0);
 });
 
 test('perf mode measures a galaxy of 100 planets with live numbers', async ({ page }) => {
   await open(page, '&lang=en&perf');
-  const ready = page.evaluate(
-    () =>
-      new Promise<{ planets: number }>((done) =>
-        window.workshop.shadowRoot!.addEventListener('ready', (e) => {
-          const d = (e as CustomEvent<{ planets?: number }>).detail;
-          if (typeof d.planets === 'number') done({ planets: d.planets });
-        }),
-      ),
-  );
+  // The listener is set (awaited) BEFORE the click: an un-awaited page.evaluate does not promise
+  // that, and on a slow machine the event came first and was missed (K12b flake, 2026-12-21).
+  await page.evaluate(() => {
+    (window as unknown as { galaxyReady: Promise<{ planets: number }> }).galaxyReady = new Promise<{
+      planets: number;
+    }>((done) =>
+      window.workshop.shadowRoot!.addEventListener('ready', (e) => {
+        const d = (e as CustomEvent<{ planets?: number }>).detail;
+        if (typeof d.planets === 'number') done({ planets: d.planets });
+      }),
+    );
+  });
   // No shelf needed in perf mode: the galaxy is made of 100 fixed-seed planets.
-  await shadow(page).getByText('My shelf', { exact: true }).click();
+  await shadow(page).getByRole('tab', { name: 'Shelf and galaxy' }).click();
   await shadow(page).getByRole('button', { name: 'See as a galaxy' }).click();
-  expect((await ready).planets).toBe(100);
+  expect(
+    (
+      await page.evaluate(
+        () => (window as unknown as { galaxyReady: Promise<{ planets: number }> }).galaxyReady,
+      )
+    ).planets,
+  ).toBe(100);
   const line = shadow(page).locator('[data-perf]');
   await expect(line).toContainText('fps', { timeout: 60_000 });
   await expect(line).toContainText('draw calls');

@@ -12,16 +12,26 @@
  *   lang     "tr" or "en" (default: the page's lang, else en): label, status and card language
  *   mood     overrides the recipe's mood (e.g. "night-lamp"); `night` is short for night-lamp
  *   detail   "low", "medium" or "high" texture detail; default picks by page and size
+ *   editing  hands the pointer to an editor (K12b): a tap no longer pokes, and every pointer
+ *            down / move / up / cancel on the planet is sent as an `edit-pointer` event first.
+ *            A listener that calls `preventDefault()` on a "down" owns that pointer: the planet
+ *            does not turn while it moves. Pair it with `rayAt()`, `overlay` and `redraw()`, or
+ *            with `createEditGestures()` from `@planedaro/kit/planet`.
  *
  * Events: `ready` {name, triangles, warnings}, `poke` {length}, `secret` {kind}, `failed` {message}
- * (not "error": that name is taken by the DOM's ErrorEvent, which would mistype listeners).
- * Methods: poke(), toPng(opts), toGlb(), cardSvg(opts), cardPng(opts); properties recipe, built.
+ * (not "error": that name is taken by the DOM's ErrorEvent, which would mistype listeners),
+ * `edit-pointer` {phase, pointerId, isPrimary, clientX, clientY} with `editing` only.
+ * Methods: poke(), toPng(opts), toGlb(), cardSvg(opts), cardPng(opts), rayAt(x, y), groundAt(x, y),
+ * redraw();
+ * properties recipe, built, overlay.
  *
  * Every element draws with the page's one shared renderer (see view/renderer.ts) and the shared
  * frame loop (view/loop.ts): 40 planets on a page use one GPU context, at most six move at once.
  * A planet is built only when it first comes near the screen.
  */
-import { Raycaster, Vector2 } from 'three';
+import { Group, Matrix4, Raycaster, Sphere, Vector2, Vector3 } from 'three';
+import { toLonLat } from '../core/sphere';
+import { HULL_RADIUS } from '../mixer/units';
 import { derive } from '../core/derive';
 import { readPlanet, planetFileNames } from '../core/file';
 import { encodePlanet } from '../core/codec';
@@ -60,13 +70,23 @@ const TEXT = {
   en: { loading: 'preparing the planet…', failed: 'the planet could not be opened', empty: 'no planet' },
 } as const;
 
-const OBSERVED = ['code', 'src', 'spin', 'living', 'lang', 'mood', 'night', 'detail'] as const;
+const OBSERVED = ['code', 'src', 'spin', 'living', 'lang', 'mood', 'night', 'detail', 'editing'] as const;
+
+/** Detail of the `edit-pointer` event (`editing` only): one pointer on the planet, in client pixels. */
+export interface EditPointerDetail {
+  phase: 'down' | 'move' | 'up' | 'cancel';
+  pointerId: number;
+  isPrimary: boolean;
+  clientX: number;
+  clientY: number;
+}
 
 const css = `
 :host { display: inline-block; position: relative; width: 320px; height: 320px; contain: content; outline: none; }
 :host([hidden]) { display: none; }
 canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; border-radius: inherit; }
 canvas.drag { cursor: grabbing; }
+:host([editing]) canvas { touch-action: none; cursor: default; }
 :host(:focus-visible) canvas { outline: 2px solid #ffd27a; outline-offset: 2px; }
 [part=status] { position: absolute; inset: 0; display: grid; place-items: center; font: 14px/1.4 system-ui, sans-serif;
   color: #c9d2e8; text-align: center; padding: 1em; pointer-events: none; }
@@ -145,6 +165,8 @@ export class PlanedaroPlanet extends HTMLElement {
   #pokedUntil = 0;
   #secretFound = false;
   #view: LoopView;
+  /** Drawn over the planet and turned with it; never part of a picture or a model. */
+  #overlay = new Group();
 
   constructor() {
     super();
@@ -158,6 +180,8 @@ export class PlanedaroPlanet extends HTMLElement {
     this.#status.setAttribute('part', 'status');
     this.#status.setAttribute('aria-hidden', 'true');
     root.append(style, this.#canvas, this.#status);
+    this.#overlay.name = 'planet-overlay';
+    this.#overlay.matrixAutoUpdate = false;
     // Arrow functions keep `this` (the element), so the loop can call them as plain functions.
     this.#view = {
       dirty: true,
@@ -180,6 +204,70 @@ export class PlanedaroPlanet extends HTMLElement {
   /** The built planet (three.js object and controls) once ready, else null. */
   get built(): BuiltPlanet | null {
     return this.#ready ? this.#built : null;
+  }
+
+  /**
+   * A group drawn over the planet that turns with it, in the planet's own space (an editor's
+   * selection ring, a dragged ghost). It is kept across rebuilds and is never part of `toPng()`,
+   * `toGlb()` or the cards. What you add stays yours to dispose.
+   */
+  get overlay(): Group {
+    return this.#overlay;
+  }
+
+  /**
+   * A ray from the camera through a point of the page (client pixels), for picking with
+   * `built.pick()`; null before the planet is ready. The planet's pose is brought up to date first.
+   */
+  rayAt(clientX: number, clientY: number, target = new Raycaster()): Raycaster | null {
+    const built = this.built;
+    const stage = this.#stage;
+    if (!built || !stage) return null;
+    const rect = this.#canvas.getBoundingClientRect();
+    built.object.rotation.y = this.#turn;
+    built.object.updateMatrixWorld(true);
+    target.setFromCamera(
+      new Vector2(
+        ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1,
+        -((clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1,
+      ),
+      stage.camera,
+    );
+    return target;
+  }
+
+  /**
+   * The ground (recipe coordinates [lon, lat]) under a point of the page (client pixels), or null
+   * when it misses the planet. Unlike `rayAt()` it answers while a changed recipe is being built:
+   * the ground sphere and the turn stay the same, so a line drawn on the planet still on show
+   * lands where the visitor sees it.
+   */
+  groundAt(clientX: number, clientY: number): [number, number] | null {
+    const built = this.#built;
+    const stage = this.#stage;
+    if (!built || !stage) return null;
+    const rect = this.#canvas.getBoundingClientRect();
+    built.object.rotation.y = this.#turn;
+    built.object.updateMatrixWorld(true);
+    const ray = new Raycaster();
+    ray.setFromCamera(
+      new Vector2(
+        ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1,
+        -((clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1,
+      ),
+      stage.camera,
+    );
+    const local = ray.ray.clone().applyMatrix4(new Matrix4().copy(built.object.matrixWorld).invert());
+    const hit = local.intersectSphere(new Sphere(new Vector3(), HULL_RADIUS), new Vector3());
+    if (!hit) return null;
+    hit.normalize();
+    return toLonLat([hit.x, hit.y, hit.z]);
+  }
+
+  /** Asks for one new frame (after changing `overlay` or the built planet by hand). */
+  redraw(): void {
+    this.#view.dirty = true;
+    wake();
   }
 
   /** Shows a recipe directly (instead of the code / src attributes). */
@@ -402,6 +490,7 @@ export class PlanedaroPlanet extends HTMLElement {
       this.#built = built;
       built.object.rotation.y = this.#turn;
       stage.showPlanet(built, this.#mood());
+      stage.scene.add(this.#overlay);
       this.#fit();
       built.update(0, stage.camera, false, 0);
       await sharedRendererWork(this.#renderer.renderer.compileAsync(stage.scene, stage.camera));
@@ -422,6 +511,7 @@ export class PlanedaroPlanet extends HTMLElement {
 
   #teardown(clearRecipe = true): void {
     this.#ready = false;
+    this.#overlay.removeFromParent();
     if (this.#built) {
       this.#stage?.showPlanet(null);
       this.#built.dispose();
@@ -459,6 +549,11 @@ export class PlanedaroPlanet extends HTMLElement {
       const living = motionOk && this.hasAttribute('living');
       built.update(dt, stage.camera, living, dt);
     } else built.update(0, stage.camera, false, 0);
+    if (this.#overlay.children.length) {
+      built.object.updateMatrixWorld(true);
+      this.#overlay.matrix.copy(built.object.matrixWorld);
+      this.#overlay.matrixWorldNeedsUpdate = true;
+    }
     drawInto(r, stage.scene, stage.camera, this.#ctx, this.#canvas.width, this.#canvas.height);
   }
 
@@ -490,11 +585,20 @@ export class PlanedaroPlanet extends HTMLElement {
     const c = this.#canvas;
     c.addEventListener('pointerdown', (e) => {
       if (!this.#built) return;
-      this.#drag = { x: e.clientX, y: e.clientY, t: performance.now(), turn: this.#turn, moved: false };
       c.setPointerCapture?.(e.pointerId);
+      if (this.#editPointer('down', e)) {
+        // An editor owns this pointer (a drag, or the second finger of a pinch): no turning.
+        if (this.#drag) this.#turn = this.#drag.turn;
+        this.#drag = null;
+        c.classList.remove('drag');
+        wake();
+        return;
+      }
+      this.#drag = { x: e.clientX, y: e.clientY, t: performance.now(), turn: this.#turn, moved: false };
       wake();
     });
     c.addEventListener('pointermove', (e) => {
+      this.#editPointer('move', e);
       const d = this.#drag;
       if (!d) return;
       const dx = e.clientX - d.x;
@@ -505,12 +609,14 @@ export class PlanedaroPlanet extends HTMLElement {
       }
     });
     const end = (e: PointerEvent, cancelled: boolean) => {
+      this.#editPointer(cancelled ? 'cancel' : 'up', e);
       const d = this.#drag;
       this.#drag = null;
       c.classList.remove('drag');
       this.#view.dirty = true;
       wake();
-      if (!d || cancelled || d.moved || performance.now() - d.t > 450) return;
+      // While editing, a tap belongs to the editor (it selects): no poke, no hop.
+      if (!d || cancelled || d.moved || performance.now() - d.t > 450 || this.hasAttribute('editing')) return;
       this.#tapAt(e.clientX, e.clientY);
     };
     c.addEventListener('pointerup', (e) => end(e, false));
@@ -518,7 +624,8 @@ export class PlanedaroPlanet extends HTMLElement {
     this.addEventListener('pointerenter', () => (this.#hover = true));
     this.addEventListener('pointerleave', () => (this.#hover = false));
     this.addEventListener('keydown', (e) => {
-      if (!this.#built) return;
+      // A page listener that handled the key first (e.g. an editor's arrow keys) wins.
+      if (!this.#built || e.defaultPrevented) return;
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         this.poke();
@@ -529,6 +636,26 @@ export class PlanedaroPlanet extends HTMLElement {
         wake();
       }
     });
+  }
+
+  /** Sends `edit-pointer` (with `editing` only); true when a listener took the pointer. */
+  #editPointer(phase: EditPointerDetail['phase'], e: PointerEvent): boolean {
+    if (!this.hasAttribute('editing')) return false;
+    const detail: EditPointerDetail = {
+      phase,
+      pointerId: e.pointerId,
+      isPrimary: e.isPrimary,
+      clientX: e.clientX,
+      clientY: e.clientY,
+    };
+    const ev = new CustomEvent('edit-pointer', {
+      detail,
+      bubbles: true,
+      composed: true,
+      cancelable: phase === 'down',
+    });
+    this.dispatchEvent(ev);
+    return ev.defaultPrevented;
   }
 
   #tapAt(x: number, y: number): void {
