@@ -510,6 +510,7 @@ export class PlanedaroPlanet extends HTMLElement {
           hullSegments: d.hullSegments,
           secretFound: this.#secretFound,
           signal: abort.signal,
+          calmEvents: reducedMotion(),
           onSecret: (kind) => {
             this.#secretFound = true;
             this.#emit('secret', { kind });

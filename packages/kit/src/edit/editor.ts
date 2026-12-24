@@ -103,7 +103,9 @@ export type EditOp =
   | { op: 'path-erase'; at: [number, number]; radius: number }
   | { op: 'cue-add'; cue: ShowCue }
   | { op: 'cue-move'; index: number; t: number }
-  | { op: 'cue-remove'; index: number };
+  | { op: 'cue-remove'; index: number }
+  /** K15: sets the event the whole planet plays when poked (null or "" for none). */
+  | { op: 'event'; event: string | null };
 
 /** Why an edit was refused (unknown node, overlap, full cell, slot does not fit, over budget, …). */
 export type EditReason =
@@ -744,6 +746,15 @@ export function createEditor(start: PlanetRecipe, options: EditorOptions = {}): 
       case 'cue-remove': {
         if (!r.show[op.index]) return fail('not-allowed');
         r.show.splice(op.index, 1);
+        return commit(r, { ok: true, notes });
+      }
+      case 'event': {
+        if (!op.event) {
+          delete r.event;
+          return commit(r, { ok: true, notes });
+        }
+        if (!isKnown('events', op.event)) return fail('not-allowed');
+        r.event = op.event;
         return commit(r, { ok: true, notes });
       }
       default:

@@ -197,6 +197,12 @@ export const tr: Locale = {
       pulse: 'Nabız gibi at',
     },
     pathKinds: { road: 'Yol', trail: 'Patika', river: 'Nehir' },
+    events: {
+      shatter: 'Parçalara ayrıl, birleş',
+      atomize: 'Atomlarına ayrıl, birleş',
+      sprout: 'Tohumdan doğ',
+      quake: 'Deprem',
+    },
   },
   traits: {
     curious: 'meraklı',

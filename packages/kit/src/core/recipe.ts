@@ -189,6 +189,12 @@ export interface PlanetRecipe {
    * without paths has exactly the recipe (and share code) it had before paths existed.
    */
   paths?: PlanetPath[];
+  /**
+   * K15: the event the whole planet plays when poked, before the show's cues (see `EVENTS`,
+   * e.g. "shatter"). Left out when there is none, so every planet without an event keeps the
+   * recipe (and share code) it had before events existed.
+   */
+  event?: string;
   /** Unknown fields from newer versions or extensions, kept as-is (size-limited). */
   extra: Record<string, unknown>;
 }

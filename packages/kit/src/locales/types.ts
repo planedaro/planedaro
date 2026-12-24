@@ -23,6 +23,8 @@ export interface Locale {
     motions: Record<string, string>;
     /** K12c: road, trail, river. */
     pathKinds: Record<string, string>;
+    /** K15: events (see `EVENTS`). */
+    events: Record<string, string>;
   };
   traits: Record<Trait, string>;
   /** Index 0 = Aries … 11 = Pisces. */

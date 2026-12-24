@@ -88,7 +88,11 @@ halka gösterir (sığıyorsa yeşil, sığmıyorsa kırmızı). Sonra:
   boru ya da köprüyle bağla, renk, malzeme ve hareket;
 - **Eşya ekle**: aileler arasında ara, birini görünümün ortasına ekle;
 - **Canlandır gösterisi**: gösteriyi oynat, zaman çizgisinde bir an seç ve oraya bir eylem ekle
-  (zıpla, dön, parla…); her adımın zamanı değiştirilebilir ya da adım silinebilir;
+  (zıpla, dön, parla…); her adımın zamanı değiştirilebilir ya da adım silinebilir. **Olay**,
+  dürtülünce gezegenin bütün olarak önce ne yapacağını seçer: parçalara ayrılıp birleşmek,
+  atomlarına ayrılıp yeniden toplanmak, tohumdan doğmak ya da deprem. Gösterinin adımları ondan
+  sonra gelir. Yeniden karıştırınca olay kalır, Örnek gezegen olaysız başlar; hareketin azaltılmasını
+  isteyen ziyaretçide olay kısa, sakin bir nefese döner;
 - **Yollar ve nehirler**: bir tür (yol, patika, nehir) ve genişlik seç, **Çiz**'e bas ve gezegenin
   üstünde sürükle. Çizgi yumuşatılır ve düzlenir; bir eşyanın üstünde (ya da yanında) başlayan ya
   da biten uç ona bağlanır ve eşya taşınınca onunla gider. **Silgi** üstünden geçtiğin yeri siler

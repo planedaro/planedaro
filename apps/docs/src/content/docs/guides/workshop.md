@@ -89,7 +89,11 @@ stands (green where it fits, red where it does not). Then:
   join with a pipe or a span, colour, material and motion;
 - **Add an object**: search the families and add one at the middle of the view;
 - **Poke show**: play the show, choose a moment on the time line and add an action there
-  (jump, spin, flash…); each step can be retimed or removed;
+  (jump, spin, flash…); each step can be retimed or removed. **Event** picks what the whole
+  planet does first when it is poked: break apart and come together, turn to dust and gather
+  again, grow from a seed, or quake. The show's steps follow it. Mixing again keeps the event, a
+  new sample starts without one; for visitors who ask for reduced motion it is a short, calm
+  breath;
 - **Roads and rivers**: choose a kind (road, trail, river) and a width, press **Draw** and drag on
   the planet. The line is smoothed and evened out; an end that starts or stops on an object (or
   next to it) is tied to it and follows it when it moves. **Eraser** rubs out what you drag over

@@ -9,6 +9,7 @@ import {
   CLIMATES,
   CONVERSIONS,
   DWELLERS,
+  EVENTS,
   FAMILIES,
   MOODS,
   MOON_KINDS,
@@ -39,7 +40,8 @@ export type IdListName =
   | 'ringStyles'
   | 'moonKinds'
   | 'symmetry'
-  | 'pathKinds';
+  | 'pathKinds'
+  | 'events';
 
 const BUILT_IN: Record<IdListName, readonly string[]> = {
   topics: TOPICS,
@@ -58,6 +60,7 @@ const BUILT_IN: Record<IdListName, readonly string[]> = {
   moonKinds: MOON_KINDS,
   symmetry: SYMMETRY,
   pathKinds: PATH_KINDS,
+  events: EVENTS,
 };
 
 /** Ids must be short kebab-case words. */

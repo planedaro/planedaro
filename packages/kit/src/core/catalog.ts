@@ -249,6 +249,13 @@ export const SYMMETRY = ['none', 'x', 'y'] as const;
 export const PATH_KINDS = ['road', 'trail', 'river'] as const;
 
 /**
+ * K15: events, shows the whole planet plays when it is poked, before the show's cues: break
+ * into pieces and come back together, turn to sparkling dust and gather again, grow from a
+ * seed, shake in a quake. A recipe has at most one (`PlanetRecipe.event`).
+ */
+export const EVENTS = ['shatter', 'atomize', 'sprout', 'quake'] as const;
+
+/**
  * How strongly each card points to each trait. Used by `temperament()`.
  * Missing entries count as 0. Values are small integers so ties are common and the seed decides.
  */

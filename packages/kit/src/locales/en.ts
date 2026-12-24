@@ -194,6 +194,12 @@ export const en: Locale = {
       pulse: 'Pulse',
     },
     pathKinds: { road: 'Road', trail: 'Trail', river: 'River' },
+    events: {
+      shatter: 'Break apart and come together',
+      atomize: 'Turn to dust and gather again',
+      sprout: 'Grow from a seed',
+      quake: 'Quake',
+    },
   },
   traits: {
     curious: 'curious',
