@@ -120,6 +120,9 @@ export interface EditText {
   showAction: string;
   showAdd: string;
   showEmpty: string;
+  /** K15: the event the whole planet plays first. */
+  event: string;
+  eventNone: string;
   cueTime: (n: number) => string;
   cueRemove: (n: number) => string;
   /** Show actions (jump, spin, …); the kit has no names for them. */
@@ -269,6 +272,8 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
       showAction: 'Eylem',
       showAdd: 'Bu ana ekle',
       showEmpty: 'Gösteride henüz bir şey yok.',
+      event: 'Olay',
+      eventNone: 'Yok',
       cueTime: (n) => `${n}. adımın zamanı (saniye)`,
       cueRemove: (n) => `${n}. adımı sil`,
       actions: {
@@ -447,6 +452,8 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
       showAction: 'Action',
       showAdd: 'Add at this moment',
       showEmpty: 'Nothing in the show yet.',
+      event: 'Event',
+      eventNone: 'None',
       cueTime: (n) => `Time of step ${n} (seconds)`,
       cueRemove: (n) => `Remove step ${n}`,
       actions: {

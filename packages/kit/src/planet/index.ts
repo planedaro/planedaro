@@ -7,3 +7,4 @@ export * from './mood';
 export * from './steam';
 export * from './gestures';
 export * from '../families/index';
+export * from './events';

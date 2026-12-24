@@ -19,6 +19,7 @@ Everything about a planet is one small JSON object, a `PlanetRecipe` (`@planedar
 | `nodes`              | every object on the surface (family, place, turn, size, parameters, slot children) |
 | `sketches`, `show`   | drawings turned into objects, the poke show                                        |
 | `paths`              | roads, trails and rivers on the ground (left out when there are none)              |
+| `event`              | what the whole planet plays first when poked, e.g. `shatter` (left out when none)  |
 | `extra`              | unknown fields from newer versions or plugins, kept as they are                    |
 
 A recipe stores results, not rules: the objects the mixer placed, not the topic rule that placed

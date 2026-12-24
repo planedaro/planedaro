@@ -25,7 +25,7 @@ import {
   type Material,
   type Raycaster,
 } from 'three';
-import type { PlanetNode, PlanetRecipe } from '../core/recipe';
+import { LIMITS, type PlanetNode, type PlanetRecipe } from '../core/recipe';
 import { validatePlanet } from '../core/validate';
 import { hash32, makeRng, subSeed } from '../core/rng';
 import { mix, parseHex, toHex } from '../materials/color';
@@ -60,6 +60,7 @@ import { makeSecretScene, secretKeeper, type SecretScene } from './secrets';
 import { topicRule } from '../mixer/topics';
 import { makeOrbiters } from './orbiters';
 import { buildPaths, type BuiltPaths } from './paths';
+import { eventSeconds, makeEventRig, type EventPiece, type EventRig } from './events';
 
 /** Reach of a planet without rings or moons: the hull plus its tallest objects (planet radii). */
 export const REACH_BASE = 1.3;
@@ -128,6 +129,11 @@ export interface BuildOptions {
    * while it builds then does no more work for it.
    */
   signal?: AbortSignal;
+  /**
+   * K15: plays the recipe's event as a calm, short breath instead (for visitors who ask for
+   * reduced motion; `<planedaro-planet>` sets it from `prefers-reduced-motion`).
+   */
+  calmEvents?: boolean;
 }
 
 /** What `buildPlanet()` built: nodes built and skipped, triangles, draw calls, time. */
@@ -172,8 +178,10 @@ export interface BuiltPlanet {
    * of it instead of playing it slower. Returns true when something moved.
    */
   update(dt: number, camera: Camera, playing: boolean, showDt?: number): boolean;
-  /** Seconds the poke show lasts (0 when the recipe has no show). */
+  /** Seconds the poke show lasts, the event included (0 when the recipe has neither). */
   showLength: number;
+  /** K15: seconds of the event at the start of the poke show (0 without one); the cues follow it. */
+  readonly eventLength: number;
   /** True while the poke show plays. */
   readonly showing: boolean;
   /** Starts the poke show from the beginning; returns its length in seconds. */
@@ -762,8 +770,11 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     root.add(steam.object);
   }
   // --- K7: finale, particles, rain, fireworks, the secret's hint, and the air
+  // K15: the event plays first; the show's cues and its finale follow it.
+  const calm = opts.calmEvents === true;
+  const eventLength = eventSeconds(recipe.event, calm);
   const lastCue = recipe.show.length ? Math.max(...recipe.show.map((c) => c.t)) : 0;
-  const finaleStart = lastCue + ACTION_SECONDS;
+  const finaleStart = eventLength + lastCue + ACTION_SECONDS;
   const hasFinale = recipe.show.length > 0 && ACTION_PARTICLES[recipe.mix.action] !== undefined;
   const surfaceTop = (id: string) => {
     const n = nodes[indexOf.get(id) ?? -1];
@@ -839,6 +850,25 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       seed: hash32(`${seed}:fireworks`),
     });
   }
+  // K15: dust as the objects break loose (shatter) or as the ground shakes (quake).
+  const eventRoots = nodes.filter((n) => n.at && !n.link && builtIds.has(indexOf.get(n.id)!));
+  if (!calm && (recipe.event === 'quake' || recipe.event === 'shatter')) {
+    const quake = recipe.event === 'quake';
+    for (const n of eventRoots.slice(0, 6)) {
+      const top = surfaceTop(n.id)!;
+      emitters.push({
+        kind: quake ? 'smoke' : 'puff',
+        at: top.ground,
+        up: top.up,
+        clock: 'show',
+        start: quake ? 0.25 : 0.12,
+        duration: quake ? 1.4 : 0.35,
+        count: quake ? 5 : 4,
+        size: 0.8,
+        seed: hash32(`${seed}:event:${n.id}`),
+      });
+    }
+  }
   const keeper = secretKeeper(
     nodes.filter((n) => builtIds.has(indexOf.get(n.id)!)),
     recipe.mix.secret,
@@ -896,7 +926,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     creatures.length > 0 ||
     posed.some((x) => x.node.motion.length > 0);
   // K7: the show ends with the action's finale (particles at the target, creatures cheer).
-  const showLength = recipe.show.length ? finaleStart + (hasFinale ? FINALE_SECONDS : 0) : 0;
+  const showLength = recipe.show.length ? finaleStart + (hasFinale ? FINALE_SECONDS : 0) : eventLength;
   let scene: { s: SecretScene; at: number } | null = null;
   /** Opens the secret (once). */
   const reveal = () => {
@@ -940,7 +970,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     for (const x of posed) {
       Object.assign(pose, restPose());
       addMotion(x.node.motion, clock, x.phase, ownSpin.has(x.i), pose);
-      if (showT >= 0) for (const c of x.cues) addAction(c.do, actionU(showT, c.t), pose);
+      if (showT >= 0) for (const c of x.cues) addAction(c.do, actionU(showT - eventLength, c.t), pose);
       up.set(0, 1, 0).applyQuaternion(x.quaternion);
       x.o.position.copy(x.position).addScaledVector(up, pose.lift * x.scale.y);
       if (pose.sideX !== 0 || pose.sideZ !== 0)
@@ -957,6 +987,9 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
         hasFinale && showT >= finaleStart ? Math.min(1, (showT - finaleStart) / FINALE_SECONDS) : 0;
       poseCreatures(creatures, clock, cheer, tapClock);
     }
+    // K15: the event moves whole object trees (their roots) on top of their own poses.
+    if (rig && showT >= 0 && showT < eventLength)
+      for (const x of posed) if (x.node.at) rig.movePosed(pieceOf(x.i), showT, x.o);
     animRoot.updateMatrixWorld(true);
     for (const pt of parts) pt.batch.setMatrixAt(pt.id, pt.mesh.matrixWorld);
     for (const f of follow) {
@@ -985,6 +1018,94 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     if (tag) baked.push({ mesh: m, tag: tag.array as Float32Array, rest: new Float32Array(0) });
   });
 
+  // --- K15: the event rig (pieces = object trees standing on the surface)
+  const parentOf = new Map<string, string>();
+  for (const n of nodes)
+    for (const list of Object.values(n.slots)) for (const c of list) parentOf.set(c, n.id);
+  const pieceIndex = new Map<string, number>();
+  const pieces: EventPiece[] = [];
+  for (const n of eventRoots) {
+    const up = new Vector3(...toVec(n.at![0], n.at![1]));
+    pieceIndex.set(n.id, pieces.length);
+    pieces.push({ pivot: up.clone().multiplyScalar(R), up, seed: hash32(`${seed}:piece:${n.id}`) });
+  }
+  const pieceCache = new Map<number, number>();
+  /** The piece a node moves with: the tree it stands in (-1: a connector or nothing). */
+  const pieceOf = (i: number): number => {
+    let p = pieceCache.get(i);
+    if (p !== undefined) return p;
+    let id = nodes[i]?.id;
+    for (let d = 0; id !== undefined && !pieceIndex.has(id) && d <= LIMITS.stackDepth + 1; d++)
+      id = parentOf.get(id);
+    p = id !== undefined ? (pieceIndex.get(id) ?? -1) : -1;
+    pieceCache.set(i, p);
+    return p;
+  };
+  const followed = { rivet: new Set<number>(), light: new Set<number>() };
+  for (const f of follow) if (f.kind !== 'steam') followed[f.kind].add(f.i);
+  const staticMarks = (kind: 'rivet' | 'light') => {
+    const points: Vector3[] = [];
+    const ownersOf: number[] = [];
+    owners[kind].forEach((o, i) => {
+      if (followed[kind].has(i)) return;
+      points.push(marks[kind][i]!);
+      ownersOf.push(o);
+    });
+    return { points, owners: ownersOf };
+  };
+  let rig: EventRig | null = null;
+  if (eventLength > 0) {
+    const make = (calmRig: boolean) =>
+      makeEventRig({
+        kind: recipe.event!,
+        calm: calmRig,
+        radius: R,
+        seed,
+        body: root.children.filter((o) => o !== orbiters?.object),
+        orbit: orbiters?.object ?? null,
+        baked,
+        pieceOf,
+        pieces,
+        hidden: (i) => hidden.has(i),
+        marks: [staticMarks('rivet'), staticMarks('light')],
+        colors: [palette.main, palette.accent, ...palette.extra],
+      });
+    rig = make(calm);
+    // The dust cloud counts against the triangle budget; past it the planet breathes calmly.
+    if (spent + rig.triangles > TRIANGLE_BUDGET) {
+      rig.dispose();
+      rig = make(true);
+      overBudget++;
+    }
+    if (rig.object) root.add(rig.object);
+    spent += rig.triangles;
+  }
+  let steamHidden = false;
+  /** Poses the event for the show moment; markers that moved are pushed to their instances. */
+  const applyEvent = () => {
+    if (!rig) return false;
+    const t = showT >= 0 && showT < eventLength ? showT : -1;
+    const moved = rig.apply(t);
+    // Steam vents stay where they are: hide them while the objects move (not in a quake).
+    const hideSteam = t >= 0 && rig.kind !== 'quake' && !calm;
+    if (steam && hideSteam !== steamHidden) {
+      steamHidden = hideSteam;
+      steam.update(0, hideSteam ? new Set(owners.steam.map((_, i) => i)) : hiddenMarks('steam'));
+    }
+    if (!moved) return false;
+    if (rivets) {
+      const rv = rivets;
+      owners.rivet.forEach((o, i) => {
+        if (followed.rivet.has(i)) return;
+        if (hidden.has(o)) rv.setMatrixAt(i, zero);
+        else rv.setMatrixAt(i, rivetBase[i]!.clone().setPosition(marks.rivet[i]!));
+      });
+      rv.instanceMatrix.needsUpdate = true;
+    }
+    lights?.refresh(hiddenMarks('light'));
+    return true;
+  };
+
   // The first frame already shows moment 0, so a still planet and a seek to 0 look the same.
   if (posed.length + spinners.length) applyPoses();
   particles?.update(0, -1, 0);
@@ -1001,6 +1122,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     object: root,
     animated,
     showLength,
+    eventLength,
     get showing() {
       return showT >= 0;
     },
@@ -1019,6 +1141,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
         if (showT > showLength) showT = -1;
         moved = true;
       }
+      if (applyEvent()) moved = true;
       tapClock += Math.max(0, showDt);
       if (creatures.some((c) => tapClock - c.tapped < 1)) moved = true;
       if (realBusy()) moved = true;
@@ -1081,6 +1204,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       if (t.clock !== undefined) clock = Math.max(0, t.clock);
       if (t.show !== undefined) showT = t.show < 0 ? -1 : Math.min(showLength, t.show);
       applyPoses();
+      applyEvent();
       particles?.update(clock, showT, tapClock);
       air?.update(clock);
     },
@@ -1154,6 +1278,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       if (disposed) return;
       disposed = true;
       particles?.dispose();
+      rig?.dispose();
       air?.dispose();
       orbiters?.dispose();
       ways?.dispose();

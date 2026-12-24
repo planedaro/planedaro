@@ -13,6 +13,7 @@
  *  - checks connectors: both ends exist, stand on the surface, differ, one connector per pair,
  *    at most `LIMITS.linksPerNode` per node,
  *  - counts nodes that move or take part in the poke show against `LIMITS.movingNodes`,
+ *  - checks the event (K15): a known id, else dropped with a warning,
  *  - checks paths (K12c): known kind, points on the grid, at most `LIMITS.pointsPerPath` per
  *    path and `LIMITS.pathPoints` in all, ends tied only to objects standing on the surface,
  *  - enforces size limits so a hostile recipe cannot freeze the page,
@@ -66,6 +67,7 @@ const KNOWN_TOP = new Set([
   'sketches',
   'show',
   'paths',
+  'event',
   'extra',
 ]);
 
@@ -335,6 +337,13 @@ function validateInner(input: unknown, warn: (w: string) => void): PlanetRecipe 
   typeWarn('paths', raw.paths, Array.isArray(raw.paths));
   const paths = validPaths(raw.paths, nodes, warn);
 
+  // --- event (K15). Absent when there is none, so older recipes come out unchanged.
+  let event: string | undefined;
+  if (raw.event !== undefined && raw.event !== null && raw.event !== '') {
+    if (isKnown('events', raw.event)) event = raw.event;
+    else warn(`unknown event "${brief(raw.event)}" dropped`);
+  }
+
   // --- extra: explicit extra + unknown top-level fields (forward compatibility)
   const extraIn: Obj = isObj(raw.extra) ? { ...raw.extra } : {};
   for (const k of Object.keys(raw)) if (!KNOWN_TOP.has(k) && !FORBIDDEN_KEYS.has(k)) extraIn[k] = raw[k];
@@ -359,6 +368,7 @@ function validateInner(input: unknown, warn: (w: string) => void): PlanetRecipe 
     sketches,
     show,
     ...(paths.length ? { paths } : {}),
+    ...(event ? { event } : {}),
     extra,
   };
 }

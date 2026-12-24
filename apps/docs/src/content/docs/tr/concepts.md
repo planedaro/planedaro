@@ -19,6 +19,7 @@ Bir gezegenle ilgili her şey tek bir küçük JSON nesnesidir: `PlanetRecipe` (
 | `nodes`              | yüzeydeki her nesne (aile, yer, dönüş, boy, parametreler, yuvadaki çocuklar)        |
 | `sketches`, `show`   | nesneye dönüşen çizimler, dürtme gösterisi                                          |
 | `paths`              | yerdeki yollar, patikalar ve nehirler (hiç yoksa alan yazılmaz)                     |
+| `event`              | dürtülünce gezegenin önce oynadığı olay, ör. `shatter` (yoksa alan yazılmaz)        |
 | `extra`              | yeni sürümlerden ya da eklentilerden gelen bilinmeyen alanlar, olduğu gibi saklanır |
 
 Tarif kuralları değil sonuçları saklar: konu kuralını değil, karıştırıcının yerleştirdiği

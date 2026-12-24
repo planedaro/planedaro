@@ -332,6 +332,8 @@ export class PlanedaroWorkshop extends HTMLElement {
       keepEdits ? this.#recipe.nodes : [],
       keepEdits ? (this.#recipe.paths ?? []) : [],
     );
+    // K15: the event is the user's choice, not a card: mixing again keeps it (Sample does not).
+    if (keepEdits && this.#recipe.event) this.#made.recipe.event = this.#recipe.event;
     this.#recipe = this.#made.recipe;
     this.#record(before, group);
     this.#sync();

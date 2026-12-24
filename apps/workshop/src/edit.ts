@@ -13,6 +13,7 @@
 import { BufferGeometry, Float32BufferAttribute, Line, LineBasicMaterial } from 'three';
 import {
   BODY_MATERIALS,
+  EVENTS,
   LIMITS,
   MOTIONS,
   PATH_KINDS,
@@ -27,7 +28,7 @@ import { footprintOf, type EditOp, type EditResult, type Editor } from '@planeda
 import type { EditPointerDetail, PlanedaroPlanet } from '@planedaro/kit/element';
 import type { Locale } from '@planedaro/kit/locales';
 import { HULL_RADIUS, availableFamilies, familySpec, showActions, tidyStroke } from '@planedaro/kit/mixer';
-import { createEditGestures, type EditGestures } from '@planedaro/kit/planet';
+import { createEditGestures, eventSeconds, type EditGestures } from '@planedaro/kit/planet';
 import { icon, type IconName } from './icons';
 import type { WorkshopText } from './text';
 
@@ -167,6 +168,11 @@ export class EditTab {
     this.sync();
     this.#gestures.refresh();
     return r;
+  }
+
+  /** K15: seconds of the event at the start of the show (what the planet on show plays). */
+  #eventLength(): number {
+    return eventSeconds(this.#host.recipe().event, reducedMotion());
   }
 
   /** The recipe on show changed (undo, a card, an opened planet): selection and panel follow. */
@@ -479,14 +485,29 @@ export class EditTab {
     addCue.addEventListener('click', () => {
       const id = this.#gestures.selection;
       if (id && action.value)
-        this.run({ op: 'cue-add', cue: { t: Number(scrub.value), node: id, do: action.value } });
+        this.run({
+          op: 'cue-add',
+          // The slider runs over the whole show, the event first; a cue's time starts after it.
+          cue: { t: Math.max(0, Number(scrub.value) - this.#eventLength()), node: id, do: action.value },
+        });
     });
     const cues = el('ol', { class: 'list cues', 'data-cues': '' });
+    // K15: the event the whole planet plays first when poked.
+    const event = el('select', { id: 'ed-event', part: 'field', 'aria-label': t.event });
+    event.append(el('option', { value: '' }, t.eventNone));
+    for (const e of EVENTS) event.append(el('option', { value: e }, loc.names.events[e] ?? e));
+    event.addEventListener('change', () => {
+      const p = this.#host.planet();
+      if (!this.run({ op: 'event', event: event.value || null }).ok || !event.value || !p) return;
+      // Show it at once: the planet is rebuilt first, so poke it when it is ready.
+      p.addEventListener('ready', () => p.poke(), { once: true });
+    });
     const showBox = el(
       'div',
       { class: 'box' },
       el('h3', {}, t.show),
       el('p', { class: 'note first' }, t.showHint),
+      el('div', { class: 'field' }, el('label', { for: 'ed-event' }, t.event), event),
       el('div', { class: 'row' }, play),
       el('div', { class: 'field' }, el('label', { for: 'ed-show-t' }, t.showTime), scrub, at),
       el('div', { class: 'row' }, el('div', { style: 'flex:1;min-width:9em' }, action), addCue),
@@ -528,6 +549,10 @@ export class EditTab {
       (q('#ed-motion') as HTMLSelectElement).value = n.motion[0] ?? '';
     }
     this.#syncPaths(recipe);
+    (q('#ed-event') as HTMLSelectElement).value = recipe.event ?? '';
+    (q('#ed-show-t') as HTMLInputElement).max = String(
+      LIMITS.showSeconds + eventSeconds(recipe.event, reducedMotion()),
+    );
     const action = q('#ed-show-do') as HTMLSelectElement;
     action.replaceChildren(
       ...showActions(n?.family).map((a) => el('option', { value: a }, t.actions[a] ?? a)),
