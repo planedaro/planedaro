@@ -12,6 +12,7 @@ export {
   definePlanetElement,
   configurePlanetElements,
   DETAIL,
+  PLANET_ZOOM,
   type Detail,
   type ElementConfig,
   type EditPointerDetail,

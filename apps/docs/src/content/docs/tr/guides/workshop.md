@@ -54,6 +54,12 @@ Dosya bir kez yüklenir ve önbelleğe alınır; yalnızca atölyeyi gösteren s
 `no-hash` yoksa gösterilen gezegen adreste tutulur (`#p2.…`); tarayıcının geri düğmesi de
 kopyalanan adres de çalışır ve bir paylaşım bağlantısı aynı gezegeni açar.
 
+## Yaklaşmak
+
+Sürüklemek gezegeni döndürür; fare tekerleği, iki parmak ya da **+** ve **−** tuşları gezegeni
+2 kata kadar yaklaştırır, **0** bütün gezegene geri döner. Düzenle sekmesinde bir eşya seçiliyken
+**+** ve **−** o eşyanın boyunu değiştirir.
+
 ## Bölümler, araç çubuğu ve geri al
 
 Gezegenin küçük bir araç çubuğu var: **geri al**, **yinele**, sonra döndür, canlı ve dürt. Yanında

@@ -26,16 +26,17 @@ keyboard, and reports trouble with a `failed` event (not `error`, which the DOM 
 
 ## Attributes
 
-| Attribute | What it does                                                                        |
-| --------- | ----------------------------------------------------------------------------------- |
-| `code`    | share code or link (wins over `src`)                                                |
-| `src`     | URL of a `.planet.json`, a planet PNG or a GLB made by the kit                      |
-| `spin`    | turns slowly (one turn a minute)                                                    |
-| `living`  | plays the planet's clock: dwellers walk, lamps flicker                              |
-| `lang`    | `tr` or `en`: label, status text and card language                                  |
-| `mood`    | overrides the recipe's mood (`night` is short for `night-lamp`)                     |
-| `detail`  | `low`, `medium` or `high` texture detail; by default chosen from the element's size |
-| `editing` | hand-edit mode: a tap does not poke, and pointer input is offered to the page first |
+| Attribute  | What it does                                                                        |
+| ---------- | ----------------------------------------------------------------------------------- |
+| `code`     | share code or link (wins over `src`)                                                |
+| `src`      | URL of a `.planet.json`, a planet PNG or a GLB made by the kit                      |
+| `spin`     | turns slowly (one turn a minute)                                                    |
+| `living`   | plays the planet's clock: dwellers walk, lamps flicker                              |
+| `lang`     | `tr` or `en`: label, status text and card language                                  |
+| `mood`     | overrides the recipe's mood (`night` is short for `night-lamp`)                     |
+| `detail`   | `low`, `medium` or `high` texture detail; by default chosen from the element's size |
+| `editing`  | hand-edit mode: a tap does not poke, and pointer input is offered to the page first |
+| `zoomable` | the visitor can come closer: mouse wheel, two fingers, + / − keys, 0 goes back      |
 
 ## Events, methods and properties
 
@@ -47,6 +48,7 @@ keyboard, and reports trouble with a `failed` event (not `error`, which the DOM 
 | Methods    | `rayAt(clientX, clientY)` (a three.js ray through that point, or null), `redraw()`                 |
 | Methods    | `groundAt(clientX, clientY)`: the ground's [lon, lat] there, or null; answers during a rebuild too |
 | Properties | `recipe` (the validated recipe), `built` (the three.js planet, once ready)                         |
+| Properties | `zoom`: 1 is the standard view, up to `PLANET_ZOOM.max` (2); settable, kept across planets         |
 | Properties | `overlay`: a group that follows the planet, for edit handles; never in PNG or GLB                  |
 
 With `editing` set, every pointer `down`, `move`, `up` and `cancel` on the planet is sent as a
