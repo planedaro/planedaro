@@ -473,6 +473,7 @@ export class PlanedaroWorkshop extends HTMLElement {
     planet.setAttribute('exportparts', 'canvas: planet-canvas, status: planet-status');
     if (!this.#planet) {
       planet.setAttribute('spin', '');
+      planet.setAttribute('zoomable', '');
       planet.addEventListener('ready', (e) => {
         const d = (e as CustomEvent<{ name: string; triangles: number }>).detail;
         const objects = this.#recipe.nodes.filter((n) => n.at).length;

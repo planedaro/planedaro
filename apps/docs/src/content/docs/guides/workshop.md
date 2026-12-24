@@ -54,6 +54,12 @@ The file is loaded once and cached; load it only on the page that shows the work
 Without `no-hash`, the planet on show is kept in the address (`#p2.…`), so the browser's back
 button and a copied address both work, and a share link opens the same planet.
 
+## Coming closer
+
+Drag turns the planet; the mouse wheel, two fingers or the **+** and **−** keys bring it up to
+twice as close, and **0** goes back to the whole planet. On the Edit tab, with an object
+selected, **+** and **−** size that object instead.
+
 ## Sections, tool bar and undo
 
 The planet has a small tool bar: **undo**, **redo**, then spin, living and poke. Beside it (below
