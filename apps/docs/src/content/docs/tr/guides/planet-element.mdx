@@ -31,16 +31,17 @@ ayırır).
 
 ## Öznitelikler
 
-| Öznitelik | Ne yapar                                                                           |
-| --------- | ---------------------------------------------------------------------------------- |
-| `code`    | paylaşım kodu ya da bağlantısı (`src`'den önce gelir)                              |
-| `src`     | kitin yaptığı bir `.planet.json`, gezegen PNG'si ya da GLB'nin adresi              |
-| `spin`    | yavaşça döner (dakikada bir tur)                                                   |
-| `living`  | gezegenin saatini oynatır: sakinler yürür, lambalar titrer                         |
-| `lang`    | `tr` ya da `en`: etiket, durum metni ve kart dili                                  |
-| `mood`    | tarifin saat ve havasının yerine geçer (`night`, `night-lamp`'in kısaltmasıdır)    |
-| `detail`  | `low`, `medium` ya da `high` doku ayrıntısı; verilmezse öğenin boyuna göre seçilir |
-| `editing` | elle düzenleme kipi: dokunmak dürtmez, işaretçi önce sayfaya sunulur               |
+| Öznitelik  | Ne yapar                                                                           |
+| ---------- | ---------------------------------------------------------------------------------- |
+| `code`     | paylaşım kodu ya da bağlantısı (`src`'den önce gelir)                              |
+| `src`      | kitin yaptığı bir `.planet.json`, gezegen PNG'si ya da GLB'nin adresi              |
+| `spin`     | yavaşça döner (dakikada bir tur)                                                   |
+| `living`   | gezegenin saatini oynatır: sakinler yürür, lambalar titrer                         |
+| `lang`     | `tr` ya da `en`: etiket, durum metni ve kart dili                                  |
+| `mood`     | tarifin saat ve havasının yerine geçer (`night`, `night-lamp`'in kısaltmasıdır)    |
+| `detail`   | `low`, `medium` ya da `high` doku ayrıntısı; verilmezse öğenin boyuna göre seçilir |
+| `editing`  | elle düzenleme kipi: dokunmak dürtmez, işaretçi önce sayfaya sunulur               |
+| `zoomable` | ziyaretçi yaklaşabilir: fare tekerleği, iki parmak, + / − tuşları, 0 geri getirir  |
 
 ## Olaylar, yöntemler ve özellikler
 
@@ -53,6 +54,7 @@ ayırır).
 | Yöntemler  | `groundAt(clientX, clientY)`: oradaki zeminin [lon, lat] değeri ya da null; yeniden kurulurken de |
 | Özellikler | `recipe` (doğrulanmış tarif), `built` (hazır olunca three.js gezegeni)                            |
 | Özellikler | `overlay`: gezegeni izleyen, düzenleme tutamaçları için bir grup; PNG ve GLB'ye hiç girmez        |
+| Özellikler | `zoom`: 1 olağan görünüm, en çok `PLANET_ZOOM.max` (2); atanabilir, gezegen değişince korunur     |
 
 `editing` varken gezegendeki her işaretçi `down`, `move`, `up` ve `cancel` adımı önce iptal
 edilebilir bir `edit-pointer` olayı olarak gönderilir. Bir `down` için `preventDefault()` çağırmak

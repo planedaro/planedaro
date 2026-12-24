@@ -17,13 +17,15 @@
  *            A listener that calls `preventDefault()` on a "down" owns that pointer: the planet
  *            does not turn while it moves. Pair it with `rayAt()`, `overlay` and `redraw()`, or
  *            with `createEditGestures()` from `@planedaro/kit/planet`.
+ *   zoomable lets the visitor come closer (0.2.1): mouse wheel, two fingers, + / − keys, 0 back.
+ *            Off by default, so a planet in a page never takes the page's scroll.
  *
  * Events: `ready` {name, triangles, warnings}, `poke` {length}, `secret` {kind}, `failed` {message}
  * (not "error": that name is taken by the DOM's ErrorEvent, which would mistype listeners),
  * `edit-pointer` {phase, pointerId, isPrimary, clientX, clientY} with `editing` only.
  * Methods: poke(), toPng(opts), toGlb(), cardSvg(opts), cardPng(opts), rayAt(x, y), groundAt(x, y),
  * redraw();
- * properties recipe, built, overlay.
+ * properties recipe, built, overlay, zoom.
  *
  * Every element draws with the page's one shared renderer (see view/renderer.ts) and the shared
  * frame loop (view/loop.ts): 40 planets on a page use one GPU context, at most six move at once.
@@ -70,7 +72,25 @@ const TEXT = {
   en: { loading: 'preparing the planet…', failed: 'the planet could not be opened', empty: 'no planet' },
 } as const;
 
-const OBSERVED = ['code', 'src', 'spin', 'living', 'lang', 'mood', 'night', 'detail', 'editing'] as const;
+const OBSERVED = [
+  'code',
+  'src',
+  'spin',
+  'living',
+  'lang',
+  'mood',
+  'night',
+  'detail',
+  'editing',
+  'zoomable',
+] as const;
+
+/**
+ * How close `zoomable` lets the camera come: 1 is the standard view (the whole planet), 2 halves
+ * the distance: the ground fills the view and buildings show their windows. Closer than that the
+ * camera looks straight down onto the roofs and tall objects leave the picture.
+ */
+export const PLANET_ZOOM = { min: 1, max: 2 } as const;
 
 /** Detail of the `edit-pointer` event (`editing` only): one pointer on the planet, in client pixels. */
 export interface EditPointerDetail {
@@ -162,6 +182,11 @@ export class PlanedaroPlanet extends HTMLElement {
   #turn = 0;
   #drag: { x: number; y: number; t: number; turn: number; moved: boolean } | null = null;
   #hover = false;
+  #zoom: number = PLANET_ZOOM.min;
+  /** Pointers on the planet that no editor took, for a two-finger pinch (`zoomable`). */
+  #touches = new Map<number, { x: number; y: number }>();
+  /** Finger distance at the last pinch step, 0 when no pinch is going on. */
+  #pinch = 0;
   #pokedUntil = 0;
   #secretFound = false;
   #view: LoopView;
@@ -195,6 +220,18 @@ export class PlanedaroPlanet extends HTMLElement {
   }
 
   // --- public API -------------------------------------------------------------------------
+
+  /**
+   * How close the camera is: 1 is the standard view, up to `PLANET_ZOOM.max`. The visitor
+   * changes it with `zoomable`; a page can set it either way (it is clamped, and kept when
+   * another planet is shown).
+   */
+  get zoom(): number {
+    return this.#zoom;
+  }
+  set zoom(value: number) {
+    this.#setZoom(value);
+  }
 
   /** The planet's recipe once loaded (validated), else null. */
   get recipe(): PlanetRecipe | null {
@@ -387,9 +424,9 @@ export class PlanedaroPlanet extends HTMLElement {
       if (this.#recipe) void this.#use(this.#recipe, [], ++this.#loadId);
     } else if (name === 'mood' || name === 'night') {
       if (this.#built && this.#stage) this.#stage.showPlanet(this.#built, this.#mood());
-      this.#view.dirty = true;
-      wake();
+      this.#reframe();
     } else if (name === 'lang') this.#label();
+    else if (name === 'zoomable' && value === null) this.#setZoom(PLANET_ZOOM.min);
     else wake();
   }
 
@@ -567,9 +604,24 @@ export class PlanedaroPlanet extends HTMLElement {
       this.#canvas.width = w;
       this.#canvas.height = h;
     }
-    this.#stage?.frame(w / h);
+    this.#reframe();
+  }
+
+  /** Points the camera again (size, zoom or planet changed) and asks for a frame. */
+  #reframe(): void {
+    const c = this.#canvas;
+    this.#stage?.frame(c.width / c.height, this.#zoom);
     this.#view.dirty = true;
     wake();
+  }
+
+  #setZoom(value: number): void {
+    const z = Number.isFinite(value)
+      ? Math.max(PLANET_ZOOM.min, Math.min(PLANET_ZOOM.max, value))
+      : this.#zoom;
+    if (z === this.#zoom) return;
+    this.#zoom = z;
+    this.#reframe();
   }
 
   #onVisibility = () => {
@@ -594,11 +646,27 @@ export class PlanedaroPlanet extends HTMLElement {
         wake();
         return;
       }
+      this.#touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.#touches.size >= 2) {
+        // A second finger: a pinch zooms (with `zoomable`) and never turns or pokes.
+        this.#drag = null;
+        c.classList.remove('drag');
+        this.#pinch = this.hasAttribute('zoomable') ? this.#fingerGap() : 0;
+        wake();
+        return;
+      }
       this.#drag = { x: e.clientX, y: e.clientY, t: performance.now(), turn: this.#turn, moved: false };
       wake();
     });
     c.addEventListener('pointermove', (e) => {
       this.#editPointer('move', e);
+      if (this.#touches.has(e.pointerId)) this.#touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.#pinch > 0 && this.#touches.size >= 2) {
+        const gap = this.#fingerGap();
+        this.#setZoom((this.#zoom * gap) / this.#pinch);
+        this.#pinch = gap;
+        return;
+      }
       const d = this.#drag;
       if (!d) return;
       const dx = e.clientX - d.x;
@@ -610,6 +678,8 @@ export class PlanedaroPlanet extends HTMLElement {
     });
     const end = (e: PointerEvent, cancelled: boolean) => {
       this.#editPointer(cancelled ? 'cancel' : 'up', e);
+      this.#touches.delete(e.pointerId);
+      if (this.#touches.size < 2) this.#pinch = 0;
       const d = this.#drag;
       this.#drag = null;
       c.classList.remove('drag');
@@ -623,6 +693,18 @@ export class PlanedaroPlanet extends HTMLElement {
     c.addEventListener('pointercancel', (e) => end(e, true));
     this.addEventListener('pointerenter', () => (this.#hover = true));
     this.addEventListener('pointerleave', () => (this.#hover = false));
+    c.addEventListener(
+      'wheel',
+      (e) => {
+        if (!this.#built || !this.hasAttribute('zoomable')) return;
+        const f = Math.exp(Math.max(-1, Math.min(1, -e.deltaY / 400)));
+        const before = this.#zoom;
+        this.#setZoom(before * f);
+        // At the end of the range the wheel scrolls the page again.
+        if (this.#zoom !== before) e.preventDefault();
+      },
+      { passive: false },
+    );
     this.addEventListener('keydown', (e) => {
       // A page listener that handled the key first (e.g. an editor's arrow keys) wins.
       if (!this.#built || e.defaultPrevented) return;
@@ -634,8 +716,18 @@ export class PlanedaroPlanet extends HTMLElement {
         this.#turn += (e.key === 'ArrowLeft' ? -1 : 1) * (Math.PI / 12);
         this.#view.dirty = true;
         wake();
+      } else if (this.hasAttribute('zoomable') && ['+', '=', '-', '_', '0'].includes(e.key)) {
+        e.preventDefault();
+        const z = this.#zoom;
+        this.#setZoom(e.key === '0' ? PLANET_ZOOM.min : e.key === '+' || e.key === '=' ? z * 1.25 : z / 1.25);
       }
     });
+  }
+
+  /** Distance between the first two pointers in `#touches` (at least 1 px). */
+  #fingerGap(): number {
+    const [a, b] = [...this.#touches.values()];
+    return a && b ? Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) : 1;
   }
 
   /** Sends `edit-pointer` (with `editing` only); true when a listener took the pointer. */
