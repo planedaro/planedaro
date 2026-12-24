@@ -1,23 +1,206 @@
-/* Planedaro colours on top of Starlight's defaults (lilac star of the logo). */
+/*
+ * Planedaro look on top of Starlight: the brand palette (brand/README.md), Bricolage Grotesque
+ * for headings, Geist for text, Geist Mono for code, and a glass pill header.
+ */
 :root {
+  --pd-paper: #0d0c1a;
+  --pd-paper-2: #15142a;
+  --pd-ink: #f3f1ff;
+  --pd-soft: #b9b6d6;
+  --pd-line: rgb(243 241 255 / 0.13);
+  --pd-line-strong: rgb(243 241 255 / 0.24);
+  --pd-glass: rgb(13 12 26 / 0.62);
+  --pd-chip: rgb(243 241 255 / 0.07);
+  --pd-code: #100f22;
+  --pd-star: #a9b0f5;
+  --pd-halo: rgb(169 176 245 / 0.2);
+  --pd-font-display: 'Bricolage Grotesque Variable', var(--__sl-font);
+
+  --sl-font: 'Geist Variable';
+  --sl-font-mono: 'Geist Mono Variable';
+  --sl-color-white: #f3f1ff;
+  --sl-color-gray-1: #e7e5f7;
+  --sl-color-gray-2: #c4c1dd;
+  --sl-color-gray-3: #9693b5;
+  --sl-color-gray-4: #5c5a7a;
+  --sl-color-gray-5: #2e2b4a;
+  --sl-color-gray-6: #15142a;
+  --sl-color-black: #0d0c1a;
   --sl-color-accent-low: #23264d;
   --sl-color-accent: #6870d8;
   --sl-color-accent-high: #c9cdfa;
+  --sl-color-bg-nav: transparent;
+  --sl-color-bg-sidebar: #0d0c1a;
+  --sl-color-hairline-shade: rgb(243 241 255 / 0.08);
+  --sl-nav-height: 4.75rem;
 }
 :root[data-theme='light'] {
+  --pd-paper: #fbfaff;
+  --pd-paper-2: #ffffff;
+  --pd-ink: #1c1b2e;
+  --pd-soft: #55536f;
+  --pd-line: rgb(28 27 46 / 0.12);
+  --pd-line-strong: rgb(28 27 46 / 0.22);
+  --pd-glass: rgb(251 250 255 / 0.74);
+  --pd-chip: rgb(28 27 46 / 0.05);
+  --pd-code: #f3f2fb;
+  --pd-star: #5a62cc;
+  --pd-halo: rgb(104 112 216 / 0.18);
+
+  --sl-color-white: #1c1b2e;
+  --sl-color-gray-1: #1c1b2e;
+  --sl-color-gray-2: #34324d;
+  --sl-color-gray-3: #55536f;
+  --sl-color-gray-4: #8f8cab;
+  --sl-color-gray-5: #d8d5ee;
+  --sl-color-gray-6: #ebe9f8;
+  --sl-color-gray-7: #f3f2fb;
+  --sl-color-black: #fbfaff;
   --sl-color-accent-low: #dcdffb;
   --sl-color-accent: #5159c4;
   --sl-color-accent-high: #262a6b;
+  --sl-color-bg-nav: transparent;
+  --sl-color-bg-sidebar: #fbfaff;
+  --sl-color-hairline-shade: rgb(28 27 46 / 0.08);
+}
+
+/* Headings and titles */
+.sl-markdown-content :is(h1, h2, h3, h4),
+h1#_top,
+.site-title,
+.pagination-links .link-title {
+  font-family: var(--pd-font-display);
+  letter-spacing: -0.02em;
+}
+h1#_top {
+  font-weight: 600;
+  font-size: clamp(2.2rem, 4vw, 3.4rem);
+  line-height: 1.02;
+}
+.sl-markdown-content :is(h2, h3) {
+  font-weight: 600;
+}
+.site-title {
+  font-weight: 600;
+  font-size: 1.3rem;
+  gap: 0.6rem;
+}
+.site-title img {
+  height: 1.9rem;
+}
+
+/* Glass pill header (header markup: components/Header.astro) */
+.header {
+  border-bottom: 0 !important;
+  padding: 0.75rem max(1.5vw, 0.6rem) 0 !important;
+}
+.pd-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  height: 100%;
+  padding: 0 0.6rem 0 1.1rem;
+  border: 1px solid var(--pd-line);
+  border-radius: 999px;
+  background: var(--pd-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+:root[data-has-sidebar] .pd-header {
+  margin-inline-end: calc(var(--sl-nav-gap) + var(--sl-menu-button-size) - 0.25rem);
+}
+@media (min-width: 50rem) {
+  :root[data-has-sidebar] .pd-header {
+    margin-inline-end: 0;
+  }
+}
+.pd-nav {
+  display: none;
+  gap: 1.1rem;
+  font-size: 0.95rem;
+}
+.pd-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  color: var(--pd-soft);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+.pd-nav a:hover,
+.pd-nav a[aria-current='page'] {
+  color: var(--pd-ink);
+}
+.pd-header .pd-search {
+  flex: 1 1 auto;
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.pd-header .right-group {
+  gap: 0.75rem;
+  align-items: center;
+}
+@media (min-width: 64rem) {
+  .pd-nav {
+    display: flex;
+  }
+}
+/* Search button as a soft pill */
+site-search > button[data-open-modal] {
+  border-radius: 999px !important;
+  border: 0 !important;
+  background: var(--pd-chip) !important;
+  min-height: 2.6rem;
+}
+
+/* Sidebar: the current page carries a star line */
+.sidebar-content a[aria-current='page'] {
+  background: var(--pd-chip);
+  color: var(--pd-ink);
+  box-shadow: inset 2px 0 0 var(--pd-star);
+  font-weight: 600;
+}
+.sidebar-content a {
+  border-radius: 0.6rem;
+}
+
+/* Code blocks and inline code */
+.expressive-code .frame {
+  border-radius: 1rem !important;
+  overflow: hidden;
+}
+.sl-markdown-content :not(pre) > code {
+  border-radius: 0.35rem;
+}
+
+/* Pagination cards lift on hover */
+.pagination-links a {
+  border-radius: 1.1rem !important;
+  transition:
+    transform 0.4s cubic-bezier(0.2, 0.8, 0.1, 1),
+    border-color 0.3s;
+}
+.pagination-links a:hover {
+  transform: translateY(-4px);
+}
+
+/* Home: no page title, no header line, content under the glass header */
+:root:has(.pd-home) .content-panel:has(h1#_top) {
+  display: none;
+}
+:root:has(.pd-home) main {
+  padding-bottom: 0;
 }
 
 /* Live examples: a planet or galaxy needs a box with a height. */
 .live {
   display: block;
   margin-block: 1.5rem;
-  border: 1px solid var(--sl-color-gray-5);
-  border-radius: 0.75rem;
+  border: 1px solid var(--pd-line);
+  border-radius: 1.25rem;
   overflow: hidden;
-  background: #10152a;
+  background: radial-gradient(circle at 50% 45%, var(--pd-halo), transparent 60%), #10152a;
 }
 .live planedaro-planet {
   display: block;
@@ -40,4 +223,281 @@
 .workshop-wrap {
   max-width: 76rem;
   margin-inline: auto;
+}
+
+/* Site footer (components/Footer.astro) */
+.pd-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1.5rem 2.5rem;
+  margin-top: 3rem;
+  padding: 2.25rem 0 2.75rem;
+  border-top: 1px solid var(--pd-line);
+  font-size: 0.875rem;
+  color: var(--pd-soft);
+}
+.pd-footer-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-width: 24rem;
+}
+.pd-footer-brand strong {
+  font-family: var(--pd-font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--pd-ink);
+}
+.pd-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 0.5rem 1.5rem;
+}
+.pd-footer nav a {
+  color: var(--pd-soft);
+  text-decoration: none;
+  min-height: 2.5rem;
+  display: inline-flex;
+  align-items: center;
+}
+.pd-footer nav a:hover {
+  color: var(--pd-ink);
+}
+.pd-footer-tools {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+:root:has(.pd-home) .pd-footer {
+  width: min(100%, 80rem);
+  margin-inline: auto;
+}
+
+/* The 404 page */
+.pd-lost {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 1.2rem;
+  padding-block: 2rem 4rem;
+}
+.pd-lost-digits {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2vw;
+  font-family: var(--pd-font-display);
+  font-weight: 700;
+  font-size: clamp(7rem, 22vw, 18rem);
+  line-height: 1;
+  color: var(--pd-ink);
+}
+.pd-lost-digits img {
+  width: 0.9em;
+  height: 0.9em;
+  object-fit: contain;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pd-lost-digits img {
+    animation: pd-lost-float 7s ease-in-out infinite;
+  }
+}
+@keyframes pd-lost-float {
+  50% {
+    transform: translateY(-12px) rotate(4deg);
+  }
+}
+
+/* Theme switch (components/ThemeSelect.astro): three icons, a pill slides under the chosen one */
+.pd-theme {
+  --pd-seg: 2rem;
+  position: relative;
+  display: inline-flex;
+  padding: 0.2rem;
+  border: 1px solid var(--pd-line);
+  border-radius: 999px;
+  background: var(--pd-chip);
+}
+.pd-theme button {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--pd-seg);
+  height: var(--pd-seg);
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--pd-soft);
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: color 0.25s;
+}
+.pd-theme button:hover,
+.pd-theme button[aria-checked='true'] {
+  color: var(--pd-ink);
+}
+.pd-theme button:focus-visible {
+  outline: 2px solid var(--pd-star);
+  outline-offset: 1px;
+}
+.pd-theme-pill {
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+  width: var(--pd-seg);
+  height: var(--pd-seg);
+  border-radius: 999px;
+  background: var(--pd-paper-2);
+  box-shadow:
+    0 0 0 1px var(--pd-line-strong),
+    0 4px 14px -4px rgb(0 0 0 / 0.35),
+    0 0 18px -2px var(--pd-halo);
+  transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.15, 1.15);
+}
+.pd-theme[data-value='light'] .pd-theme-pill {
+  transform: translateX(var(--pd-seg));
+}
+.pd-theme[data-value='dark'] .pd-theme-pill {
+  transform: translateX(calc(var(--pd-seg) * 2));
+}
+
+/* Language menu (components/LanguageSelect.astro) */
+.pd-lang {
+  position: relative;
+}
+.pd-lang summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2.4rem;
+  padding: 0 0.7rem 0 0.8rem;
+  border: 1px solid var(--pd-line);
+  border-radius: 999px;
+  background: var(--pd-chip);
+  color: var(--pd-ink);
+  font: 600 0.8rem/1 var(--sl-font-mono);
+  letter-spacing: 0.06em;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    border-color 0.25s,
+    background 0.25s;
+}
+.pd-lang summary::-webkit-details-marker {
+  display: none;
+}
+.pd-lang summary:hover,
+.pd-lang[open] summary {
+  border-color: var(--pd-line-strong);
+  background: var(--pd-halo);
+}
+.pd-lang summary:focus-visible {
+  outline: 2px solid var(--pd-star);
+  outline-offset: 2px;
+}
+.pd-lang-icon {
+  font-size: 0.95rem;
+  color: var(--pd-star);
+}
+.pd-lang-caret {
+  font-size: 1.1rem;
+  color: var(--pd-soft);
+  transition: transform 0.3s;
+}
+.pd-lang[open] .pd-lang-caret {
+  transform: rotate(180deg);
+}
+.pd-lang-list {
+  position: absolute;
+  z-index: 30;
+  inset-inline-end: 0;
+  top: calc(100% + 0.5rem);
+  min-width: 11rem;
+  margin: 0;
+  padding: 0.35rem;
+  list-style: none;
+  border: 1px solid var(--pd-line-strong);
+  border-radius: 1.1rem;
+  /* solid: text under the menu (the phone menu's links) must not show through */
+  background: var(--pd-paper-2);
+  box-shadow:
+    0 18px 40px -12px rgb(0 0 0 / 0.45),
+    0 0 30px -10px var(--pd-halo);
+  transform-origin: top right;
+}
+.pd-lang[open] .pd-lang-list {
+  animation: pd-pop 0.28s cubic-bezier(0.2, 0.9, 0.2, 1.1);
+}
+.pd-lang-list li {
+  margin: 0;
+}
+.pd-lang-list a {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 2.6rem;
+  padding: 0 0.75rem;
+  border-radius: 0.75rem;
+  color: var(--pd-soft);
+  font-size: 0.92rem;
+  text-decoration: none;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.pd-lang-list a:hover,
+.pd-lang-list a:focus-visible {
+  background: var(--pd-chip);
+  color: var(--pd-ink);
+  outline: none;
+}
+.pd-lang-list a[aria-current] {
+  color: var(--pd-ink);
+}
+.pd-lang-code {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 1.5rem;
+  border-radius: 0.45rem;
+  background: var(--pd-chip);
+  font: 600 0.7rem/1 var(--sl-font-mono);
+  letter-spacing: 0.06em;
+}
+.pd-lang-list a[aria-current] .pd-lang-code {
+  background: var(--pd-star);
+  color: var(--pd-paper);
+}
+.pd-lang-check {
+  margin-inline-start: auto;
+  color: var(--pd-star);
+}
+/* In the site footer and the phone menu the list opens upwards. */
+.pd-footer .pd-lang-list,
+mobile-starlight-menu .pd-lang-list,
+.mobile-preferences .pd-lang-list {
+  top: auto;
+  bottom: calc(100% + 0.5rem);
+  transform-origin: bottom right;
+}
+@keyframes pd-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-theme-pill,
+  .pd-lang-caret {
+    transition: none;
+  }
+  .pd-lang[open] .pd-lang-list {
+    animation: none;
+  }
 }

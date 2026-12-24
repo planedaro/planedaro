@@ -26,7 +26,20 @@ export default defineConfig({
         root: { label: 'English', lang: 'en' },
         tr: { label: 'Türkçe', lang: 'tr' },
       },
-      customCss: ['./src/styles/docs.css'],
+      customCss: [
+        '@fontsource-variable/bricolage-grotesque',
+        '@fontsource-variable/geist',
+        '@fontsource-variable/geist-mono',
+        './src/styles/docs.css',
+      ],
+      // A glass pill header with the main links, a site footer (theme and language live there
+      // on phones), and our own theme and language controls (also used in Starlight's phone menu).
+      components: {
+        Header: './src/components/Header.astro',
+        Footer: './src/components/Footer.astro',
+        ThemeSelect: './src/components/ThemeSelect.astro',
+        LanguageSelect: './src/components/LanguageSelect.astro',
+      },
       lastUpdated: false,
       pagination: true,
       sidebar: [

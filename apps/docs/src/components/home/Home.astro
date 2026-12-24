@@ -1,0 +1,624 @@
+---
+/**
+ * The home page: one screen per section, a carousel of sample planets and two scroll scenes.
+ * Everything reads well with no script and with reduced motion; the script only adds motion.
+ * Pictures are real renders from the kit (transparent planets, two galaxy views).
+ */
+import { Image } from 'astro:assets';
+import '../../styles/home.css';
+import { strings, type Lang } from './strings';
+
+import heroCrystal from '../../assets/home/hero-crystal.webp';
+import heroDusk from '../../assets/home/hero-dusk-bands.webp';
+import heroSugar from '../../assets/home/hero-sugar-stripes.webp';
+import heroLagoon from '../../assets/home/hero-lagoon.webp';
+import heroIndigo from '../../assets/home/hero-indigo-glass.webp';
+import heroRoads from '../../assets/home/hero-roads-rivers.webp';
+import stSteam from '../../assets/home/style-steam-copper.webp';
+import stInk from '../../assets/home/style-ink.webp';
+import stOrigami from '../../assets/home/style-origami.webp';
+import stDeco from '../../assets/home/style-art-deco.webp';
+import stCrystal from '../../assets/home/style-crystal.webp';
+import stStone from '../../assets/home/style-stone-clay.webp';
+import stNeon from '../../assets/home/style-neon-night.webp';
+import stKnit from '../../assets/home/style-knit.webp';
+import galWide from '../../assets/home/galaxy-wide.webp';
+import galNear from '../../assets/home/galaxy-near.webp';
+import shTea from '../../assets/home/shelf-tea-house.webp';
+import shLight from '../../assets/home/shelf-lighthouse.webp';
+import shCode from '../../assets/home/shelf-code.webp';
+import shPost from '../../assets/home/shelf-post.webp';
+import shSmithy from '../../assets/home/shelf-smithy.webp';
+import shStation from '../../assets/home/shelf-station.webp';
+import shRadio from '../../assets/home/shelf-radio.webp';
+import shTheatre from '../../assets/home/shelf-theatre.webp';
+import shClock from '../../assets/home/shelf-clockwork.webp';
+import shSchool from '../../assets/home/shelf-school.webp';
+import shHarbor from '../../assets/home/shelf-harbor.webp';
+import shGarden from '../../assets/home/shelf-garden.webp';
+import shSeed02 from '../../assets/home/shelf-seed-02.webp';
+import shSeed04 from '../../assets/home/shelf-seed-04.webp';
+import shSeed08 from '../../assets/home/shelf-seed-08.webp';
+import shSeed12 from '../../assets/home/shelf-seed-12.webp';
+import shTrails from '../../assets/home/shelf-trails.webp';
+import shRivers from '../../assets/home/shelf-rivers.webp';
+
+interface Props {
+  lang?: Lang;
+}
+const { lang = 'en' } = Astro.props;
+const t = strings[lang];
+const tr = lang === 'tr';
+const root = import.meta.env.BASE_URL.replace(/\/?$/, '/') + (tr ? 'tr/' : '');
+const href = (path: string) => root + path;
+
+const hero = [
+  { src: heroCrystal, no: 'PL-0005', name: tr ? 'Kristal' : 'Crystal' },
+  { src: heroDusk, no: 'PL-0106', name: tr ? 'Alacakaranlık şeritleri' : 'Dusk bands' },
+  { src: heroSugar, no: 'PL-0114', name: tr ? 'Şeker şeritleri' : 'Sugar stripes' },
+  { src: heroLagoon, no: 'PL-0120', name: tr ? 'Lagün' : 'Lagoon' },
+  { src: heroIndigo, no: 'PL-0116', name: tr ? 'Çivit cam' : 'Indigo glass' },
+  { src: heroRoads, no: 'PL-0124', name: tr ? 'Yollar ve nehirler' : 'Roads and rivers' },
+];
+const styleImages = [stSteam, stInk, stOrigami, stDeco, stCrystal, stStone, stNeon, stKnit];
+const shelf = [
+  [shTea, 'Tea house', 'Çay evi'],
+  [shLight, 'Lighthouse', 'Deniz feneri'],
+  [shCode, 'Code', 'Kod'],
+  [shPost, 'Post office', 'Postane'],
+  [shSmithy, 'Smithy', 'Demirci'],
+  [shStation, 'Station', 'İstasyon'],
+  [shRadio, 'Radio', 'Radyo'],
+  [shTheatre, 'Theatre', 'Tiyatro'],
+  [shClock, 'Clockwork', 'Saat işi'],
+  [shSchool, 'School', 'Okul'],
+  [shHarbor, 'Harbour', 'Liman'],
+  [shGarden, 'Garden', 'Bahçe'],
+  [shSeed02, 'Seed 02', 'Tohum 02'],
+  [shSeed04, 'Seed 04', 'Tohum 04'],
+  [shSeed08, 'Seed 08', 'Tohum 08'],
+  [shSeed12, 'Seed 12', 'Tohum 12'],
+  [shTrails, 'Trails', 'Patikalar'],
+  [shRivers, 'Rivers', 'Nehirler'],
+] as const;
+const rowA = shelf.slice(0, 9);
+const rowB = shelf.slice(9);
+
+const ways = [
+  {
+    file: 'index.html',
+    img: heroCrystal,
+    guide: 'guides/planet-element/',
+    icon: 'M10 18h22l14 10-14 10H10zM18 28h.01',
+    code: `<script type="module">
+  import '@planedaro/kit/element';
+</script>
+
+<planedaro-planet code="p2.…" spin
+  style="width: 320px; height: 320px">
+</planedaro-planet>`,
+  },
+  {
+    file: 'scene.ts',
+    img: heroIndigo,
+    guide: 'guides/three/',
+    icon: 'M28 8l18 10v20L28 48 10 38V18zM10 18l18 10 18-10M28 28v20',
+    code: `import { mixPlanet } from '@planedaro/kit/mixer';
+import { buildPlanet } from '@planedaro/kit/planet';
+import { elementMaterials } from '@planedaro/kit/element';
+
+const { recipe } = mixPlanet({ seed: 42 });
+const planet = await buildPlanet(recipe, {
+  materials: elementMaterials(),
+});
+scene.add(planet.object);`,
+  },
+  {
+    file: 'workshop.html',
+    img: heroLagoon,
+    guide: 'guides/workshop/',
+    icon: 'M8 40h40M14 40V22h28v18M20 22v-8h16v8M24 31h8',
+    code: `<script type="module"
+  src="planedaro-workshop.js"></script>
+
+<planedaro-workshop lang="${lang}">
+</planedaro-workshop>`,
+  },
+];
+const shareCode = 'p2.rZnLkqM2FIZfJaVsGUpXJLFM5Q2ynJqFDHKbMkYE';
+const orbit = styleImages.map((_, k) => {
+  const a = (k / styleImages.length) * Math.PI * 2 - Math.PI / 2;
+  return { left: (50 + 50 * Math.cos(a)).toFixed(2), top: (50 + 50 * Math.sin(a)).toFixed(2) };
+});
+---
+
+<div class="pd-home not-content" data-copied={t.copied} data-copy={t.copy}>
+  <!-- 1 · hero -->
+  <section class="pd-screen pd-hero" aria-labelledby="pd-hero-title">
+    <svg class="pd-sky" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <g class="pd-slow" fill="none" stroke="currentColor" stroke-width="1">
+        <circle cx="1010" cy="470" r="560" stroke-dasharray="2 10"></circle>
+        <circle cx="1010" cy="470" r="780"></circle>
+      </g>
+      <g fill="currentColor">
+        <circle class="pd-tw" cx="120" cy="160" r="1.6"></circle><circle cx="300" cy="760" r="1.2"></circle>
+        <circle class="pd-tw" cx="640" cy="120" r="1.4" style="animation-delay:1.2s"></circle><circle
+          cx="1340"
+          cy="170"
+          r="1.3"></circle>
+        <circle class="pd-tw" cx="1260" cy="820" r="1.8" style="animation-delay:2s"></circle><circle
+          cx="80"
+          cy="560"
+          r="1"></circle>
+        <circle class="pd-tw" cx="560" cy="830" r="1.2" style="animation-delay:.6s"></circle><circle
+          cx="860"
+          cy="70"
+          r="1.1"></circle>
+      </g>
+    </svg>
+    <div class="pd-wrap pd-hero-grid">
+      <div class="pd-hero-text">
+        <a class="pd-badge pd-late" href={href('guides/planet-element/')}><span>0.2</span>{t.badge}</a>
+        <h1 id="pd-hero-title" class="pd-disp pd-h1">
+          {
+            t.title.map((w, k) => (
+              <>
+                <span
+                  class:list={['pd-word', k < t.titleSoft ? 'soft' : k === t.title.length - 1 ? 'star' : '']}
+                  style={`animation-delay:${(0.95 + k * 0.07).toFixed(2)}s`}
+                >
+                  {w}
+                </span>{' '}
+              </>
+            ))
+          }
+        </h1>
+        <p class="pd-lead pd-late">{t.lead}</p>
+        <div class="pd-actions pd-late">
+          <a class="pd-pill solid" href={href('playground/')}>{t.ctaPlay} <span aria-hidden="true">→</span></a>
+          <a class="pd-pill ghost" href={href('getting-started/')}>{t.ctaGuide}</a>
+        </div>
+        <a class="pd-mono pd-oss pd-late" href="https://github.com/planedaro/planedaro">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"
+            ><path
+              d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.6-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"
+            ></path></svg
+          >
+          {t.openSource}
+        </a>
+      </div>
+
+      <figure class="pd-hero-figure" data-exit aria-label={t.planets}>
+        <div class="pd-float pd-stage" data-carousel>
+          <svg class="pd-ring" viewBox="-500 -500 1000 1000" aria-hidden="true">
+            <g transform="rotate(-22)"><path class="pd-draw" d="M -470 0 A 470 130 0 0 1 470 0"></path></g>
+          </svg>
+          <div class="pd-halo"></div>
+          <div class="pd-open">
+            {
+              hero.map((h, k) => (
+                <Image
+                  class="pd-hpl"
+                  src={h.src}
+                  alt={h.name}
+                  widths={[480, 800, 1120, 1440]}
+                  sizes="(max-width: 900px) 90vw, 640px"
+                  loading={k === 0 ? 'eager' : 'lazy'}
+                  fetchpriority={k === 0 ? 'high' : undefined}
+                  data-d={k === 0 ? '0' : k === hero.length - 1 ? 'prev' : 'next'}
+                />
+              ))
+            }
+          </div>
+          <svg class="pd-ring front" viewBox="-500 -500 1000 1000" aria-hidden="true">
+            <g transform="rotate(-22)">
+              <path class="pd-draw" d="M 470 0 A 470 130 0 0 1 -470 0"></path>
+              <g class="pd-travel"
+                ><path class="pd-spark" d="M0 -22Q4 -4 22 0Q4 4 0 22Q-4 4 -22 0Q-4 -4 0 -22Z"></path></g
+              >
+            </g>
+          </svg>
+        </div>
+        <figcaption class="pd-caption pd-late">
+          <span class="pd-mono pd-no" data-no>{hero[0].no}</span>
+          <span class="pd-cap-main">
+            <span class="pd-disp pd-cap-name" data-name aria-live="polite">{hero[0].name}</span>
+            <span class="pd-bar"><span data-bar></span></span>
+          </span>
+          <span class="pd-dots">
+            {
+              hero.map((h, k) => (
+                <button
+                  type="button"
+                  data-pick={k}
+                  data-no={h.no}
+                  data-name={h.name}
+                  aria-label={`${t.showPlanet}: ${h.name}`}
+                  aria-pressed={k === 0 ? 'true' : 'false'}
+                >
+                  <span></span>
+                </button>
+              ))
+            }
+          </span>
+        </figcaption>
+      </figure>
+    </div>
+    <div class="pd-cue pd-late" aria-hidden="true">
+      <span class="pd-mono">{t.scroll}</span>
+      <span class="pd-cue-line"><span></span></span>
+    </div>
+  </section>
+
+  <!-- 2 · how it works (scroll scene) -->
+  <section class="pd-scene pd-mix" data-scene aria-labelledby="pd-mix-kicker">
+    <div class="pd-stick">
+      <div class="pd-wrap pd-mix-grid">
+        <div class="pd-mix-text">
+          <p id="pd-mix-kicker" class="pd-mono pd-kicker">{t.mixKicker}</p>
+          <ol class="pd-steps">
+            {
+              t.mix.map(([h, p], k) => (
+                <li class={`pd-step s${k + 1}`}>
+                  <h2 class="pd-disp pd-h2">{h}</h2>
+                  <p>{p}</p>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+        <div class="pd-mix-stage">
+          <div class="pd-halo"></div>
+          <Image class="pd-mix-planet" src={shLight} alt={t.mixAlt} widths={[480, 768, 1024]} sizes="(max-width: 900px) 80vw, 480px" />
+          <div class="pd-cards" aria-hidden="true">
+            <div class="pd-card c1">
+              <span class="pd-mono">{t.cardStyle}</span>
+              <Image src={stOrigami} alt="" widths={[240, 360]} sizes="160px" />
+              <span class="pd-disp">{t.styleOrigami}</span>
+            </div>
+            <div class="pd-card c2">
+              <span class="pd-mono">{t.cardTopic}</span>
+              <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                ><path d="M26 56h12M28 56l2-30h4l2 30M27 26h10l-2-8h-6zM32 18v-4M22 12l-8-3M42 12l8-3M22 20l-9 2M42 20l9 2"
+                ></path></svg
+              >
+              <span class="pd-disp">{t.topicLighthouse}</span>
+            </div>
+            <div class="pd-card c3">
+              <span class="pd-mono">{t.cardSeed}</span>
+              <span class="pd-seed pd-mono">0x2A</span>
+              <span class="pd-disp">42</span>
+            </div>
+          </div>
+          <div class="pd-code-chip">
+            <span class="pd-mono">{shareCode.slice(0, 20)}…</span>
+            <button type="button" class="pd-pill small" data-copy-text={shareCode}>{t.copy}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 · styles orbit -->
+  <section class="pd-screen pd-styles" data-rise aria-labelledby="pd-st-title">
+    <div class="pd-wrap pd-center">
+      <p class="pd-mono pd-kicker">{t.stKicker}</p>
+      <h2 id="pd-st-title" class="pd-disp pd-h2">{t.stTitle}</h2>
+      <p class="pd-sub">{t.stLead}</p>
+      <div class="pd-orbit-box" data-styles>
+        <div class="pd-orbit-line"></div>
+        <div class="pd-halo"></div>
+        {
+          styleImages.map((src, k) => (
+            <Image
+              class="pd-big"
+              src={src}
+              alt={t.styles[k]}
+              widths={[420, 720, 1080]}
+              sizes="(max-width: 900px) 60vw, 420px"
+              data-on={k === 0 ? 'true' : 'false'}
+            />
+          ))
+        }
+        <div class="pd-orbit">
+          {
+            styleImages.map((src, k) => (
+              <div class="pd-slot" style={`left:${orbit[k].left}%;top:${orbit[k].top}%`}>
+                <div class="pd-counter">
+                  <button
+                    type="button"
+                    class="pd-chip"
+                    data-style={k}
+                    data-label={t.styles[k]}
+                    aria-label={`${t.stylePick}: ${t.styles[k]}`}
+                    aria-pressed={k === 0 ? 'true' : 'false'}
+                  >
+                    <Image src={src} alt="" widths={[180, 270]} sizes="88px" />
+                  </button>
+                </div>
+              </div>
+            ))
+          }
+        </div>
+      </div>
+      <p class="pd-disp pd-style-name" data-style-name aria-live="polite">{t.styles[0]}</p>
+    </div>
+  </section>
+
+  <!-- 4 · shelf -->
+  <section class="pd-screen pd-shelf" data-rise aria-labelledby="pd-sh-title">
+    <div class="pd-wrap pd-shelf-head">
+      <div>
+        <p class="pd-mono pd-kicker">{t.shKicker}</p>
+        <h2 id="pd-sh-title" class="pd-disp pd-h2">{t.shTitle}</h2>
+      </div>
+      <p class="pd-sub">{t.shLead}</p>
+    </div>
+    <div class="pd-marquee">
+      {
+        [rowA, rowB].map((row, r) => (
+          <ul class:list={['pd-marq', r === 1 && 'rev']} aria-hidden={r === 1 ? 'true' : undefined}>
+            {[...row, ...row].map(([src, en, trn], k) => (
+              <li aria-hidden={k >= row.length ? 'true' : undefined}>
+                <a href={href('playground/')} tabindex={k >= row.length || r === 1 ? -1 : undefined}>
+                  <Image src={src} alt="" widths={[240, 360, 512]} sizes="170px" loading="lazy" />
+                  <span class="pd-mono">{tr ? trn : en}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        ))
+      }
+    </div>
+    <dl class="pd-wrap pd-facts">
+      {
+        t.facts.map(([n, l]) => (
+          <div>
+            <dt class="pd-disp">{n}</dt>
+            <dd>{l}</dd>
+          </div>
+        ))
+      }
+    </dl>
+  </section>
+
+  <!-- 5 · galaxy (scroll scene) -->
+  <section class="pd-scene pd-gal" data-scene aria-labelledby="pd-gal-kicker">
+    <div class="pd-stick">
+      <Image class="pd-gal-wide" src={galWide} alt={t.galAltWide} widths={[960, 1600, 2560]} sizes="100vw" loading="lazy" />
+      <Image class="pd-gal-near" src={galNear} alt={t.galAltNear} widths={[960, 1600, 2560]} sizes="100vw" loading="lazy" />
+      <div class="pd-gal-dim"></div>
+      <div class="pd-wrap pd-gal-inner">
+        <div class="pd-gal-text">
+          <p id="pd-gal-kicker" class="pd-mono pd-kicker">{t.galKicker}</p>
+          <ol class="pd-steps">
+            {
+              t.gal.map(([h, p], k) => (
+                <li class={`pd-step s${k + 1}`}>
+                  <h2 class="pd-disp pd-h2">{h}</h2>
+                  <p>{p}</p>
+                </li>
+              ))
+            }
+          </ol>
+          <a class="pd-pill light" href={href('guides/galaxy/')}>{t.galCta} <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 · three ways in -->
+  <section class="pd-screen pd-ways" data-rise aria-labelledby="pd-way-title">
+    <div class="pd-wrap">
+      <p class="pd-mono pd-kicker">{t.wayKicker}</p>
+      <h2 id="pd-way-title" class="pd-disp pd-h2">{t.wayTitle}</h2>
+      <div class="pd-ways-grid" data-tabs>
+        <div class="pd-tablist" role="tablist" aria-label={t.wayTitle}>
+          {
+            ways.map((w, k) => (
+              <button
+                type="button"
+                role="tab"
+                id={`pd-tab-${k}`}
+                aria-controls={`pd-panel-${k}`}
+                aria-selected={k === 0 ? 'true' : 'false'}
+                tabindex={k === 0 ? 0 : -1}
+                class="pd-tab"
+              >
+                <span class="pd-tab-head">
+                  <svg width="40" height="40" viewBox="0 0 56 56" fill="none" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                    <path d={w.icon} />
+                  </svg>
+                  <span class="pd-disp">{t.ways[k][0]}</span>
+                </span>
+                <span class="pd-tab-text">{t.ways[k][1]}</span>
+              </button>
+            ))
+          }
+        </div>
+        {
+          ways.map((w, k) => (
+            <div class="pd-window" role="tabpanel" id={`pd-panel-${k}`} aria-labelledby={`pd-tab-${k}`} hidden={k !== 0}>
+              <div class="pd-window-bar">
+                <span class="pd-lights" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span class="pd-mono">{w.file}</span>
+                <button type="button" class="pd-copy pd-mono" data-copy-text={w.code}>
+                  {t.copy}
+                </button>
+              </div>
+              <div class="pd-window-body">
+                <pre class="pd-mono" tabindex="0"><code>{w.code}</code></pre>
+                <div class="pd-window-art">
+                  <Image class="pd-float" src={w.img} alt="" widths={[360, 540]} sizes="240px" loading="lazy" />
+                  <a href={href(w.guide)}>{t.wayRead} →</a>
+                </div>
+              </div>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- 7 · finale -->
+  <section class="pd-screen pd-fin" aria-labelledby="pd-fin-title">
+    <div class="pd-wrap pd-center">
+      <h2 id="pd-fin-title" class="pd-disp pd-h1 small" data-rise>{t.finTitle}</h2>
+      <div class="pd-actions center" data-rise>
+        <a class="pd-pill solid" href={href('playground/')}>{t.ctaPlay} <span aria-hidden="true">→</span></a>
+        <a class="pd-pill ghost" href="https://github.com/planedaro/planedaro">GitHub</a>
+      </div>
+      <Image class="pd-fin-planet" src={heroLagoon} alt={t.finAlt} widths={[480, 800, 1120]} sizes="(max-width: 900px) 78vw, 480px" loading="lazy" data-rise />
+    </div>
+  </section>
+</div>
+
+<script>
+  /**
+   * Motion for the home page. Without this script every section is already in its finished
+   * state; with reduced motion the script does nothing except the controls (dots, styles, tabs, copy).
+   */
+  const clamp = (v: number) => Math.min(1, Math.max(0, v));
+  const home = document.querySelector<HTMLElement>('.pd-home');
+  if (home) {
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const calm = () => reduced.matches;
+
+    // Copy buttons.
+    home.querySelectorAll<HTMLButtonElement>('[data-copy-text]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(button.dataset.copyText ?? '');
+        } catch {
+          return;
+        }
+        const label = button.textContent;
+        button.textContent = `${home.dataset.copied} ✓`;
+        setTimeout(() => (button.textContent = label), 1800);
+      });
+    });
+
+    // Hero carousel: one planet in front; the next one waits big and blurred, the last flies away.
+    const stage = home.querySelector<HTMLElement>('[data-carousel]');
+    const pics = [...home.querySelectorAll<HTMLElement>('.pd-hpl')];
+    const dots = [...home.querySelectorAll<HTMLButtonElement>('[data-pick]')];
+    const no = home.querySelector<HTMLElement>('[data-no]');
+    const name = home.querySelector<HTMLElement>('[data-name]');
+    const bar = home.querySelector<HTMLElement>('[data-bar]');
+    let current = 0;
+    let timer = 0;
+    const show = (i: number) => {
+      current = (i + pics.length) % pics.length;
+      pics.forEach((pic, k) => {
+        const d = (k - current + pics.length) % pics.length;
+        pic.dataset.d = d === 0 ? '0' : d === pics.length - 1 ? 'prev' : 'next';
+      });
+      dots.forEach((dot, k) => dot.setAttribute('aria-pressed', String(k === current)));
+      if (no) no.textContent = dots[current]?.dataset.no ?? '';
+      if (name) name.textContent = dots[current]?.dataset.name ?? '';
+      if (bar) {
+        bar.classList.remove('run');
+        void bar.offsetWidth;
+        if (!calm()) bar.classList.add('run');
+      }
+    };
+    const visible = { hero: true };
+    const tick = () => {
+      if (!calm() && visible.hero && !document.hidden) show(current + 1);
+    };
+    const start = () => {
+      clearInterval(timer);
+      timer = window.setInterval(tick, 5200);
+    };
+    dots.forEach((dot, k) =>
+      dot.addEventListener('click', () => {
+        show(k);
+        start();
+      }),
+    );
+    if (stage) {
+      new IntersectionObserver(([entry]) => (visible.hero = !!entry?.isIntersecting)).observe(stage);
+      show(0);
+      start();
+    }
+
+    // Styles orbit.
+    const bigs = [...home.querySelectorAll<HTMLElement>('.pd-big')];
+    const chips = [...home.querySelectorAll<HTMLButtonElement>('[data-style]')];
+    const styleName = home.querySelector<HTMLElement>('[data-style-name]');
+    chips.forEach((chip, k) =>
+      chip.addEventListener('click', () => {
+        bigs.forEach((big, j) => (big.dataset.on = String(j === k)));
+        chips.forEach((c, j) => c.setAttribute('aria-pressed', String(j === k)));
+        if (styleName) styleName.textContent = chip.dataset.label ?? '';
+      }),
+    );
+
+    // Tabs (arrow keys move between them).
+    const tabs = [...home.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const select = (k: number, focus = false) => {
+      tabs.forEach((tab, j) => {
+        const on = j === k;
+        tab.setAttribute('aria-selected', String(on));
+        tab.tabIndex = on ? 0 : -1;
+        const panel = document.getElementById(tab.getAttribute('aria-controls') ?? '');
+        if (panel) panel.hidden = !on;
+      });
+      if (focus) tabs[k]?.focus();
+    };
+    tabs.forEach((tab, k) => {
+      tab.addEventListener('click', () => select(k));
+      tab.addEventListener('keydown', (event) => {
+        const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+        if (step) {
+          event.preventDefault();
+          select((k + step + tabs.length) % tabs.length, true);
+        } else if (event.key === 'Home' || event.key === 'End') {
+          event.preventDefault();
+          select(event.key === 'Home' ? 0 : tabs.length - 1, true);
+        }
+      });
+    });
+
+    // Scroll scenes: the scroll position becomes CSS variables (0…1) that the styles read.
+    const scenes = [...home.querySelectorAll<HTMLElement>('[data-scene]')];
+    const exits = [...home.querySelectorAll<HTMLElement>('[data-exit]')];
+    const rises = [...home.querySelectorAll<HTMLElement>('[data-rise]')];
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const vh = window.innerHeight || 800;
+      for (const el of scenes) {
+        const r = el.getBoundingClientRect();
+        el.style.setProperty('--p', clamp(-r.top / Math.max(1, r.height - vh)).toFixed(4));
+      }
+      for (const el of exits) {
+        const r = (el.closest('section') ?? el).getBoundingClientRect();
+        el.style.setProperty('--e', clamp(-r.top / Math.max(1, r.height)).toFixed(4));
+      }
+      for (const el of rises) {
+        const r = el.getBoundingClientRect();
+        el.style.setProperty('--r', clamp((vh - r.top) / (vh * 0.5)).toFixed(4));
+      }
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    const setMode = () => {
+      home.classList.toggle('pd-moving', !calm());
+      if (calm()) {
+        clearInterval(timer);
+        bar?.classList.remove('run');
+      } else start();
+      measure();
+    };
+    reduced.addEventListener('change', setMode);
+    addEventListener('scroll', onScroll, { passive: true });
+    addEventListener('resize', onScroll);
+    setMode();
+  }
+</script>

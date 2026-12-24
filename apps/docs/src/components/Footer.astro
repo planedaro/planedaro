@@ -1,0 +1,41 @@
+---
+/**
+ * Starlight's page footer (edit link, pagination), then the site footer with links, theme and
+ * language: on phones this is where theme and language live.
+ */
+import Default from '@astrojs/starlight/components/Footer.astro';
+import ThemeSelect from './ThemeSelect.astro';
+import LanguageSelect from './LanguageSelect.astro';
+
+const { locale } = Astro.locals.starlightRoute;
+const tr = locale === 'tr';
+const root = import.meta.env.BASE_URL.replace(/\/?$/, '/') + (locale ? `${locale}/` : '');
+---
+
+<Default />
+<footer class="pd-footer not-content">
+  <div class="pd-footer-brand">
+    <strong>Planedaro</strong>
+    <span>
+      {
+        tr
+          ? 'Birkaç karttan küçük dünyalar. three.js için bir TypeScript kütüphanesi.'
+          : 'Little worlds from a few cards. A TypeScript library for three.js.'
+      }
+    </span>
+    <span>
+      MIT · © The Planedaro Authors · {tr ? 'ad ve logo lisansa dahil değil' : 'name and logo are not covered by the licence'}
+    </span>
+  </div>
+  <nav aria-label={tr ? 'Alt bağlantılar' : 'Footer'}>
+    <a href={root + 'getting-started/'}>{tr ? 'Rehber' : 'Guide'}</a>
+    <a href={root + 'playground/'}>{tr ? 'Oyun alanı' : 'Playground'}</a>
+    <a href={root + 'reference/core/'}>API</a>
+    <a href="https://github.com/planedaro/planedaro">GitHub</a>
+    <a href="https://github.com/planedaro/planedaro/blob/main/packages/kit/CHANGELOG.md">{tr ? 'Değişiklikler' : 'Changelog'}</a>
+  </nav>
+  <div class="pd-footer-tools print:hidden">
+    <ThemeSelect />
+    <LanguageSelect />
+  </div>
+</footer>
