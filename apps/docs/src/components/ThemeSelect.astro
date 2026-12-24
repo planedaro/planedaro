@@ -1,0 +1,87 @@
+---
+/**
+ * Theme switch: three small buttons (system, light, dark) with a sliding pill, in place of
+ * Starlight's native select (its open list is drawn by the browser and cannot be styled).
+ * Same storage key and `data-theme` as Starlight, so its inline script still avoids a flash.
+ */
+import { Icon } from '@astrojs/starlight/components';
+
+const t = Astro.locals.t;
+const options = [
+  { value: 'auto', icon: 'laptop', label: t('themeSelect.auto') },
+  { value: 'light', icon: 'sun', label: t('themeSelect.light') },
+  { value: 'dark', icon: 'moon', label: t('themeSelect.dark') },
+] as const;
+---
+
+<pd-theme class="pd-theme" role="radiogroup" aria-label={t('themeSelect.accessibleLabel')} data-value="auto">
+  <span class="pd-theme-pill" aria-hidden="true"></span>
+  {
+    options.map((o, i) => (
+      <button
+        type="button"
+        role="radio"
+        data-value={o.value}
+        aria-checked={i === 0 ? 'true' : 'false'}
+        tabindex={i === 0 ? 0 : -1}
+        aria-label={o.label}
+        title={o.label}
+      >
+        <Icon name={o.icon} />
+      </button>
+    ))
+  }
+</pd-theme>
+
+{/* Inlined so the right button is lit before the page shows. */}
+<script
+  is:inline
+  set:html={`(() => {
+    const v = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme')) || 'auto';
+    document.querySelectorAll('pd-theme').forEach((el) => { el.dataset.value = v; });
+  })();`}
+/>
+
+<script>
+  type Theme = 'auto' | 'dark' | 'light';
+  const KEY = 'starlight-theme';
+  const parse = (v: unknown): Theme => (v === 'dark' || v === 'light' ? v : 'auto');
+  const load = (): Theme => parse(typeof localStorage !== 'undefined' && localStorage.getItem(KEY));
+  const system = (): 'dark' | 'light' => (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+
+  function apply(theme: Theme): void {
+    document.documentElement.dataset.theme = theme === 'auto' ? system() : theme;
+    if (typeof localStorage !== 'undefined') localStorage.setItem(KEY, theme === 'auto' ? '' : theme);
+    document.querySelectorAll<HTMLElement>('pd-theme').forEach((el) => {
+      el.dataset.value = theme;
+      el.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
+        const on = b.dataset.value === theme;
+        b.setAttribute('aria-checked', String(on));
+        b.tabIndex = on ? 0 : -1;
+      });
+    });
+  }
+
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+    if (load() === 'auto') apply('auto');
+  });
+
+  class PdTheme extends HTMLElement {
+    connectedCallback(): void {
+      apply(load());
+      const buttons = [...this.querySelectorAll<HTMLButtonElement>('button')];
+      buttons.forEach((b, i) => {
+        b.addEventListener('click', () => apply(parse(b.dataset.value)));
+        b.addEventListener('keydown', (e) => {
+          const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+          if (!step) return;
+          e.preventDefault();
+          const next = buttons[(i + step + buttons.length) % buttons.length]!;
+          apply(parse(next.dataset.value));
+          next.focus();
+        });
+      });
+    }
+  }
+  if (!customElements.get('pd-theme')) customElements.define('pd-theme', PdTheme);
+</script>

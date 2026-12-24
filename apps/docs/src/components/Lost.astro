@@ -1,0 +1,23 @@
+---
+/** The 404 page: a planet stands in for the zero. One page for both languages. */
+import { Image } from 'astro:assets';
+import planet from '../assets/home/hero-dusk-bands.webp';
+
+const root = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+
+<div class="pd-lost not-content">
+  <p class="pd-lost-digits" aria-hidden="true">
+    <span>4</span><Image src={planet} alt="" widths={[320, 640]} sizes="18rem" /><span>4</span>
+  </p>
+  <h2>This orbit is empty. <span lang="tr">Bu yörünge boş.</span></h2>
+  <p>
+    The page drifted away, or it was never here.{" "}
+    <span lang="tr">Aradığın sayfa uzaklara sürüklenmiş ya da hiç burada olmamış.</span>
+  </p>
+  <p>
+    <a href={root}>Home</a> · <a href={root + 'tr/'} lang="tr">Ana sayfa</a> · <a href={root + 'getting-started/'}
+      >Getting started</a
+    >
+  </p>
+</div>

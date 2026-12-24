@@ -1,0 +1,39 @@
+---
+/**
+ * Starlight's header inside a glass pill, with the four main links. Search, theme and
+ * language are Starlight's own components.
+ */
+import Search from '@astrojs/starlight/components/Search.astro';
+import SiteTitle from '@astrojs/starlight/components/SiteTitle.astro';
+import ThemeSelect from './ThemeSelect.astro';
+import LanguageSelect from './LanguageSelect.astro';
+
+const { locale } = Astro.locals.starlightRoute;
+const tr = locale === 'tr';
+const root = import.meta.env.BASE_URL.replace(/\/?$/, '/') + (locale ? `${locale}/` : '');
+const links = [
+  { label: tr ? 'Rehber' : 'Guide', path: 'getting-started/', match: ['getting-started', 'concepts', 'guides/p', 'guides/w', 'guides/c', 'guides/e', 'guides/t'] },
+  { label: tr ? 'Oyun alanı' : 'Playground', path: 'playground/', match: ['playground'] },
+  { label: tr ? 'Galaksiler' : 'Galaxies', path: 'guides/galaxy/', match: ['guides/galaxy'] },
+  { label: 'API', path: 'reference/core/', match: ['reference/'] },
+];
+const here = Astro.url.pathname.slice(root.length);
+---
+
+<div class="pd-header">
+  <div class="title-wrapper sl-flex"><SiteTitle /></div>
+  <nav class="pd-nav" aria-label={tr ? 'Ana bağlantılar' : 'Main'}>
+    {
+      links.map((link) => (
+        <a href={root + link.path} aria-current={link.match.some((m) => here.startsWith(m)) ? 'page' : undefined}>
+          {link.label}
+        </a>
+      ))
+    }
+  </nav>
+  <div class="pd-search print:hidden"><Search /></div>
+  <div class="sl-hidden md:sl-flex print:hidden right-group">
+    <ThemeSelect />
+    <LanguageSelect />
+  </div>
+</div>
