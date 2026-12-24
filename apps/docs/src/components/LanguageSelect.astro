@@ -1,0 +1,58 @@
+---
+/**
+ * Language menu: a pill button that opens a small glass list of links, in place of Starlight's
+ * native select. It is a <details> element, so it opens and its links work without script;
+ * the script only closes it on Escape or a click outside.
+ */
+import { Icon } from '@astrojs/starlight/components';
+
+const route = Astro.locals.starlightRoute;
+const current = route.locale ?? 'root';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const langs = [
+  { code: 'root', short: 'EN', label: 'English', lang: 'en' },
+  { code: 'tr', short: 'TR', label: 'Türkçe', lang: 'tr' },
+];
+// The same page in the other language: drop this page's locale folder, add the other one.
+const rest = Astro.url.pathname.slice(base.length).replace(/^tr(\/|$)/, '');
+const hrefOf = (code: string) => base + (code === 'root' ? '' : `${code}/`) + rest;
+const now = langs.find((l) => l.code === current) ?? langs[0]!;
+---
+
+<details class="pd-lang">
+  <summary aria-label={Astro.locals.t('languageSelect.accessibleLabel')}>
+    <Icon name="translate" class="pd-lang-icon" />
+    <span>{now.short}</span>
+    <Icon name="down-caret" class="pd-lang-caret" />
+  </summary>
+  <ul class="pd-lang-list">
+    {
+      langs.map((l) => (
+        <li>
+          <a href={hrefOf(l.code)} hreflang={l.lang} lang={l.lang} aria-current={l.code === current ? 'true' : undefined}>
+            <span class="pd-lang-code">{l.short}</span>
+            <span>{l.label}</span>
+            {l.code === current && <Icon name="approve-check" class="pd-lang-check" />}
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</details>
+
+<script>
+  const menus = () => [...document.querySelectorAll<HTMLDetailsElement>('details.pd-lang')];
+  document.addEventListener('click', (e) => {
+    for (const d of menus()) if (d.open && !d.contains(e.target as Node)) d.open = false;
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    for (const d of menus()) {
+      if (!d.open) continue;
+      d.open = false;
+      d.querySelector('summary')?.focus();
+    }
+  });
+  // Coming back with the browser's back button must not show a menu left open.
+  window.addEventListener('pageshow', () => menus().forEach((d) => (d.open = false)));
+</script>
