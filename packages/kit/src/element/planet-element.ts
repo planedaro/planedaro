@@ -165,6 +165,12 @@ export class PlanedaroPlanet extends HTMLElement {
   #status: HTMLElement;
   #recipe: PlanetRecipe | null = null;
   #built: BuiltPlanet | null = null;
+  /**
+   * The planet drawn last, off the stage but not disposed until its successor is drawn. The
+   * renderer drops a shader program with its last user, so disposing first made every small edit
+   * compile and link the same programs again.
+   */
+  #previous: BuiltPlanet | null = null;
   /** True once the planet of the current recipe is compiled and `ready` was sent; `built` is null until then. */
   #ready = false;
   #stage: Stage | null = null;
@@ -527,9 +533,11 @@ export class PlanedaroPlanet extends HTMLElement {
         built.dispose();
         return;
       }
-      this.#teardown(false);
-      const stage = createStage({ shadowSize: d.shadow });
-      this.#stage = stage;
+      this.#setAside();
+      // The stage stays for the next planet: its studio light (an environment map the renderer
+      // filters in many passes) and its shadow map cost more than a small planet's own frame.
+      if (this.#stage && this.#stage.key.shadow.mapSize.x !== d.shadow) this.#dropStage();
+      const stage = (this.#stage ??= createStage({ shadowSize: d.shadow }));
       this.#built = built;
       built.object.rotation.y = this.#turn;
       stage.showPlanet(built, this.#mood());
@@ -552,18 +560,32 @@ export class PlanedaroPlanet extends HTMLElement {
     }
   }
 
-  #teardown(clearRecipe = true): void {
+  /** Takes the planet off the stage; the one drawn last waits in `#previous` for its successor. */
+  #setAside(): void {
     this.#ready = false;
     this.#pokeLeft = 0;
     this.#overlay.removeFromParent();
-    if (this.#built) {
-      this.#stage?.showPlanet(null);
-      this.#built.dispose();
-      this.#built = null;
-    }
+    this.#stage?.showPlanet(null);
+    if (this.#previous) this.#built?.dispose();
+    else this.#previous = this.#built;
+    this.#built = null;
+  }
+
+  #dropPrevious(): void {
+    this.#previous?.dispose();
+    this.#previous = null;
+  }
+
+  #dropStage(): void {
     this.#stage?.dispose();
     this.#stage = null;
-    if (clearRecipe) this.#recipe = null;
+  }
+
+  #teardown(): void {
+    this.#setAside();
+    this.#dropPrevious();
+    this.#dropStage();
+    this.#recipe = null;
   }
 
   #fail(err: unknown): void {
@@ -601,6 +623,8 @@ export class PlanedaroPlanet extends HTMLElement {
       this.#overlay.matrixWorldNeedsUpdate = true;
     }
     drawInto(r, stage.scene, stage.camera, this.#ctx, this.#canvas.width, this.#canvas.height);
+    // The new planet now holds every program it needs: the old one can go.
+    this.#dropPrevious();
   }
 
   #fit(): void {

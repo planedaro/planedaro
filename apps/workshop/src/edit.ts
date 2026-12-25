@@ -32,6 +32,7 @@ import type { Locale } from '@planedaro/kit/locales';
 import { HULL_RADIUS, availableFamilies, familySpec, showActions, tidyStroke } from '@planedaro/kit/mixer';
 import { ACCESSORY_COLORS, createEditGestures, eventSeconds, type EditGestures } from '@planedaro/kit/planet';
 import { icon, type IconName } from './icons';
+import { placeNear } from './spots';
 import type { WorkshopText } from './text';
 
 /** What the Edit tab needs from the workshop. */
@@ -977,7 +978,6 @@ export class EditTab {
     }
   }
 
-  /** Adds an object in the middle of the view, or at the nearest free spot to it. */
   /** K13: what would fit on the selected object now, one button each; hidden when nothing would. */
   #syncOnIt(recipe: PlanetRecipe, id: string): void {
     const box = this.#panel?.querySelector<HTMLElement>('.on-it');
@@ -1013,6 +1013,7 @@ export class EditTab {
     this.#gestures.refresh();
   }
 
+  /** Adds an object in the middle of the view, or at the nearest free spot to it. */
   #add(family: string): void {
     const t = this.#host.text().edit;
     const p = this.#host.planet();
@@ -1021,14 +1022,7 @@ export class EditTab {
       (rect && this.#gestures.groundAt(rect.left + rect.width * 0.5, rect.top + rect.height * 0.45)) ??
       ([0.5, 0.5] as [number, number]);
     const seed = freshSeed();
-    let r = this.#host.apply({ op: 'add', family, at, seed });
-    // Try a little further out before giving up (as in the lab).
-    for (let k = 1; k <= 24 && !r.ok && (r.reason === 'overlap' || r.reason === 'cell-full'); k++) {
-      const ang = k * 2.399963;
-      const d = 0.012 * Math.sqrt(k);
-      const lat = Math.min(0.98, Math.max(0.02, at[1] + d * Math.sin(ang)));
-      r = this.#host.apply({ op: 'add', family, at: [(at[0] + d * Math.cos(ang) + 1) % 1, lat], seed });
-    }
+    const r = placeNear(at, (spot) => this.#host.apply({ op: 'add', family, at: spot, seed }));
     if (!r.ok) {
       this.#host.say(t.reasons[r.reason ?? ''] ?? t.refused);
       return;
