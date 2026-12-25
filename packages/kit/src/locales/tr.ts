@@ -338,6 +338,7 @@ export const tr: Locale = {
     temperament: 'Mizaç',
     motto: 'Söz',
     maker: 'Yapan',
+    parents: 'Ebeveynler',
     derivedFrom: 'Türetildiği gezegen',
     none: 'yok',
     notBorn: 'henüz doğmadı',

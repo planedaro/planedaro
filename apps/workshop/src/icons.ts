@@ -87,6 +87,11 @@ const ICONS = {
     p('M7.6 15.6c3-1 3.4-4.6 6.3-6.3 1-.6 1.6-.9 2.5-1.2'),
   ],
   add: [p('M12 5v14'), p('M5 12h14')],
+  // K16: two planets overlapping (cross two planets from the shelf).
+  cross: [
+    ['circle', { cx: '9', cy: '12', r: '5.5' }],
+    ['circle', { cx: '15', cy: '12', r: '5.5' }],
+  ],
   play: [p('M8 5.5v13l10.5-6.5z')],
   // K12c: a winding road between two dots, and an eraser
   road: [

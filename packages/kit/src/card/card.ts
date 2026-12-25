@@ -571,9 +571,16 @@ export function birthCardSvg(r: PlanetRecipe, opts: BirthCardOptions): string {
   // --- footer: maker left, signature right
   const f = lay.footer;
   const halfF = (f.right - f.left) / 2 - 12;
-  if (r.by)
+  // K16: a crossed planet names its parents after its maker.
+  const footLeft = [
+    r.by ? `${lab.maker}: ${r.by}` : '',
+    r.parents ? `${lab.parents}: ${r.parents[0]} × ${r.parents[1]}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  if (footLeft)
     out.push(
-      text(ellipsize(`${lab.maker}: ${r.by}`, '400', f.size, halfF), {
+      text(ellipsize(footLeft, '400', f.size, halfF), {
         x: f.left,
         y: f.y,
         size: f.size,

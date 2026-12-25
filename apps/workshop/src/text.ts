@@ -53,6 +53,12 @@ export interface WorkshopText {
   shelfOpen: string;
   shelfRemove: (name: string) => string;
   shelfNote: string;
+  /** K16: crossing two shelf planets. */
+  cross: string;
+  crossHint: string;
+  crossNew: string;
+  crossPick: (name: string) => string;
+  crossed: (a: string, b: string) => string;
   galaxy: string;
   galaxyClose: string;
   galaxyNeeds: string;
@@ -209,6 +215,12 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
     shelfOpen: 'Aç',
     shelfRemove: (name) => `${name} gezegenini raftan kaldır`,
     shelfNote: 'Raf yalnızca bu tarayıcıda durur; hiçbir yere gönderilmez.',
+    cross: 'Birleştir',
+    crossHint:
+      'Raftan iki gezegeni ebeveyn seç, Birleştir: ikisinden de bir şeyler taşıyan yeni bir gezegen doğar. Her basışta başka bir çocuk.',
+    crossNew: 'Yenilik',
+    crossPick: (name) => `${name} gezegenini ebeveyn seç`,
+    crossed: (a, b) => `${a} × ${b}: yeni bir gezegen doğdu.`,
     galaxy: 'Galaksi olarak gör',
     galaxyClose: 'Kapat',
     galaxyNeeds: 'Galaksi için rafta en az iki gezegen olmalı.',
@@ -384,6 +396,12 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
     shelfOpen: 'Open',
     shelfRemove: (name) => `Remove ${name} from the shelf`,
     shelfNote: 'The shelf stays in this browser only; nothing is sent anywhere.',
+    cross: 'Cross',
+    crossHint:
+      'Pick two planets on the shelf as parents and press Cross: a new planet is born with something of both. Each press gives another child.',
+    crossNew: 'Newness',
+    crossPick: (name) => `Pick ${name} as a parent`,
+    crossed: (a, b) => `${a} × ${b}: a new planet is born.`,
     galaxy: 'See as a galaxy',
     galaxyClose: 'Close',
     galaxyNeeds: 'A galaxy needs at least two planets on the shelf.',

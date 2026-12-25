@@ -335,6 +335,7 @@ export const en: Locale = {
     temperament: 'Temperament',
     motto: 'Motto',
     maker: 'Made by',
+    parents: 'Parents',
     derivedFrom: 'Derived from',
     none: 'none',
     notBorn: 'not born yet',

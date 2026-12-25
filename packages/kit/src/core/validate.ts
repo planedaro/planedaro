@@ -68,6 +68,7 @@ const KNOWN_TOP = new Set([
   'show',
   'paths',
   'event',
+  'parents',
   'extra',
 ]);
 
@@ -344,6 +345,14 @@ function validateInner(input: unknown, warn: (w: string) => void): PlanetRecipe 
     else warn(`unknown event "${brief(raw.event)}" dropped`);
   }
 
+  // --- parents (K16). Absent unless the planet was crossed from two others.
+  let parents: [string, string] | undefined;
+  if (raw.parents !== undefined && raw.parents !== null) {
+    const p = Array.isArray(raw.parents) ? raw.parents.map((x) => cleanName(x)) : [];
+    if (p.length === 2 && p[0] && p[1]) parents = [p[0], p[1]];
+    else warn('parents dropped: two names expected');
+  }
+
   // --- extra: explicit extra + unknown top-level fields (forward compatibility)
   const extraIn: Obj = isObj(raw.extra) ? { ...raw.extra } : {};
   for (const k of Object.keys(raw)) if (!KNOWN_TOP.has(k) && !FORBIDDEN_KEYS.has(k)) extraIn[k] = raw[k];
@@ -369,6 +378,7 @@ function validateInner(input: unknown, warn: (w: string) => void): PlanetRecipe 
     show,
     ...(paths.length ? { paths } : {}),
     ...(event ? { event } : {}),
+    ...(parents ? { parents } : {}),
     extra,
   };
 }

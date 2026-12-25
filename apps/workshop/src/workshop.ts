@@ -72,7 +72,15 @@ import {
 import { toGlb } from '@planedaro/kit/export';
 import type { GalaxyView, GalaxyViewStats } from '@planedaro/kit/galaxy';
 import { en, tr, type Locale } from '@planedaro/kit/locales';
-import { CARDS, PALETTES, WAYS, cardChoices, type CardName, type Ways } from '@planedaro/kit/mixer';
+import {
+  CARDS,
+  PALETTES,
+  WAYS,
+  cardChoices,
+  crossPlanets,
+  type CardName,
+  type Ways,
+} from '@planedaro/kit/mixer';
 import { createEditor, type EditOp, type EditResult, type Editor } from '@planedaro/kit/edit';
 import { EditTab } from './edit';
 import { cardPng, downloadBytes, galaxyCardPng, planetPng, pngDataUrl } from '@planedaro/kit/view';
@@ -193,6 +201,8 @@ export class PlanedaroWorkshop extends HTMLElement {
     { value: HTMLSelectElement | HTMLInputElement[] | HTMLInputElement; lock: HTMLButtonElement }
   >();
   #shelf: ShelfItem[] = [];
+  /** K16: shelf places picked as parents (at most two). */
+  #parents: number[] = [];
   #shelfList: HTMLUListElement | null = null;
   #timer: ReturnType<typeof setTimeout> | null = null;
   #hashTimer: ReturnType<typeof setTimeout> | null = null;
@@ -334,6 +344,8 @@ export class PlanedaroWorkshop extends HTMLElement {
     );
     // K15: the event is the user's choice, not a card: mixing again keeps it (Sample does not).
     if (keepEdits && this.#recipe.event) this.#made.recipe.event = this.#recipe.event;
+    // K16: so are a crossed planet's parents (a new sample has none).
+    if (keepEdits && this.#recipe.parents) this.#made.recipe.parents = [...this.#recipe.parents];
     this.#recipe = this.#made.recipe;
     this.#record(before, group);
     this.#sync();
@@ -1005,12 +1017,33 @@ export class PlanedaroWorkshop extends HTMLElement {
     const galaxy = iconButton('galaxy', t.galaxy);
     galaxy.addEventListener('click', () => void this.#openGalaxy());
     this.#shelfList = el('ul', { class: 'list' });
+    // K16: cross two planets from the shelf.
+    const cross = el(
+      'button',
+      { type: 'button', part: 'button', 'data-act': 'cross', disabled: '' },
+      icon('cross'),
+      el('span', { class: 'lbl' }, t.cross),
+    );
+    const mutation = el('input', {
+      type: 'range',
+      id: 'cross-new',
+      min: '0',
+      max: '1',
+      step: '0.05',
+      value: '0.2',
+      part: 'field',
+      'aria-label': t.crossNew,
+    });
+    cross.addEventListener('click', () => void this.#cross(Number(mutation.value)));
     return el(
       'div',
       { class: 'box' },
       el('h3', {}, t.shelf),
       el('div', { class: 'row' }, add, galaxy),
       this.#shelfList,
+      el('p', { class: 'note' }, t.crossHint),
+      el('div', { class: 'field' }, el('label', { for: 'cross-new' }, t.crossNew), mutation),
+      el('div', { class: 'row' }, cross),
       el('p', { class: 'note' }, t.shelfNote),
     );
   }
@@ -1102,12 +1135,35 @@ export class PlanedaroWorkshop extends HTMLElement {
     this.#drawShelf();
   }
 
+  /** K16: "Cross" works with exactly two parents picked. */
+  #syncCross(): void {
+    const b = this.#root.querySelector('[data-act=cross]') as HTMLButtonElement | null;
+    if (b) b.disabled = this.#parents.length !== 2;
+  }
+
+  /** K16: a child of the two picked shelf planets becomes the planet on show (one undo step). */
+  async #cross(mutation: number): Promise<void> {
+    const t = this.#t;
+    if (this.#parents.length !== 2) return;
+    const [a, b] = await Promise.all(this.#parents.map((i) => decodePlanet(this.#shelf[i]!.code)));
+    if (!a || !b) {
+      this.#say(t.openFailed);
+      return;
+    }
+    const child = crossPlanets(a.recipe, b.recipe, { seed: freshSeed(), mutation });
+    this.#adopt(child.recipe);
+    const [pa, pb] = child.recipe.parents!;
+    this.#say(t.crossed(pa, pb));
+  }
+
   #drawShelf(): void {
     const list = this.#shelfList;
     if (!list) return;
     const t = this.#t;
+    this.#parents = this.#parents.filter((i) => i < this.#shelf.length);
     if (!this.#shelf.length) {
       list.replaceChildren(el('li', {}, el('span', {}, t.shelfEmpty)));
+      this.#syncCross();
       return;
     }
     list.replaceChildren(
@@ -1130,14 +1186,39 @@ export class PlanedaroWorkshop extends HTMLElement {
           },
           icon('close'),
         );
+        const pick = el(
+          'button',
+          {
+            type: 'button',
+            class: 'icon',
+            part: 'button',
+            'data-parent': String(i),
+            'aria-pressed': String(this.#parents.includes(i)),
+            'aria-label': t.crossPick(name),
+            title: t.crossPick(name),
+          },
+          icon('cross'),
+        );
+        pick.addEventListener('click', () => {
+          const at = this.#parents.indexOf(i);
+          if (at >= 0) this.#parents.splice(at, 1);
+          else {
+            this.#parents.push(i);
+            // Two parents at most: a third pick lets go of the first.
+            if (this.#parents.length > 2) this.#parents.shift();
+          }
+          this.#drawShelf();
+        });
         rm.addEventListener('click', () => {
+          this.#parents = [];
           this.#shelf = removeFromShelf(this.#shelf, i);
           writeShelf(this.#store(), this.#shelfKey(), this.#shelf);
           this.#drawShelf();
         });
-        return el('li', {}, el('span', {}, name), open, rm);
+        return el('li', {}, el('span', {}, name), pick, open, rm);
       }),
     );
+    this.#syncCross();
   }
 
   // --- actions -------------------------------------------------------------------------------
