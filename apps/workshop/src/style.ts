@@ -61,13 +61,19 @@ planedaro-planet {
 .actions { padding: 2px 0; }
 .note.first { margin: 0 0 8px; }
 h3 { margin: 0 0 8px; font-size: 1em; font-weight: 600; }
+h4 { margin: 0 0 6px; font-size: .95em; font-weight: 600; }
+.on-it { margin-top: 10px; }
+.on-it[hidden] { display: none; }
 .box + .box { margin-top: 10px; }
 /* tabs */
 .sheet { display: grid; gap: 10px; align-content: start; min-width: 0; }
 .sheet > button.handle { display: none; }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--pw-line); overflow-x: auto; scrollbar-width: none; }
+/* A narrow panel (a window about 1000 px wide) has no room for every tab on one line: a long name
+   wraps onto a second line instead of being cut off at the end of the row. */
 [role=tab] {
-  display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; border: 0;
+  display: inline-flex; gap: 6px; align-items: center; white-space: normal; text-wrap: balance;
+  flex: 0 1 auto; min-width: 0; line-height: 1.2; text-align: left; border: 0;
   border-bottom: 2px solid transparent; border-radius: 8px 8px 0 0; color: var(--pw-muted); padding: 6px 10px;
 }
 [role=tab]:hover { color: var(--pw-ink); border-color: transparent; border-bottom-color: var(--pw-line); }
@@ -170,6 +176,8 @@ details[open] > summary { margin-bottom: 8px; }
 .list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .list li { display: flex; gap: 6px; align-items: center; }
 .list li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.worn li span { flex: 0 1 auto; min-width: 5.5em; }
+.worn li input[type=range] { flex: 1; min-width: 4em; }
 .downloads { display: grid; grid-template-columns: repeat(auto-fill, minmax(11em, 1fr)); gap: 6px; }
 .note { margin: 6px 0 0; color: var(--pw-muted); font-size: 0.85em; }
 .notes { margin: 0; padding-left: 1.2em; color: var(--pw-muted); font-size: 0.9em; }
@@ -200,11 +208,11 @@ dialog planedaro-galaxy { display: block; width: 100%; flex: 1; min-height: 0; }
   border: 1px solid var(--pw-line); border-radius: 8px; padding: 4px 8px; margin-bottom: 8px; }
 .edit input[type=number] { width: 5.5em; min-height: 36px; font: inherit; color: var(--pw-ink); background: var(--pw-bg);
   border: 1px solid var(--pw-line); border-radius: 8px; padding: 4px 6px; }
-.families { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr)); gap: 6px;
+.families, .fits { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr)); gap: 6px;
   max-height: 16em; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
-.families button { justify-content: flex-start; text-align: left; }
+.families button, .fits button { justify-content: flex-start; text-align: left; }
 .families button[hidden] { display: none; }
-.families .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.families .lbl, .fits .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cues li span { white-space: normal; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

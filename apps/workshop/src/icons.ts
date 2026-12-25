@@ -92,6 +92,20 @@ const ICONS = {
     ['circle', { cx: '9', cy: '12', r: '5.5' }],
     ['circle', { cx: '15', cy: '12', r: '5.5' }],
   ],
+  // K14: a hat over a planet (the accessories).
+  wear: [
+    p('M7 10V6.5a1.5 1.5 0 0 1 1.5-1.5h7A1.5 1.5 0 0 1 17 6.5V10'),
+    p('M4 10.5h16'),
+    p('M6.5 13.5a6 6 0 0 0 11 0'),
+  ],
+  // K17: a face (the planet's own), and a pack that is loaded.
+  face: [
+    ['circle', { cx: '12', cy: '12', r: '8.5' }],
+    p('M9 9.2v1.6'),
+    p('M15 9.2v1.6'),
+    p('M8.6 14.2a4.2 4.2 0 0 0 6.8 0'),
+  ],
+  check: [p('M5 12.5l4.5 4.5L19 7.5')],
   play: [p('M8 5.5v13l10.5-6.5z')],
   // K12c: a winding road between two dots, and an eraser
   road: [

@@ -9,7 +9,9 @@
  *
  * A recipe is untrusted input. Always run it through `validatePlanet()` before use.
  */
+import type { PackRef } from './packs';
 
+/** The version of the recipe format this kit writes; older recipes are upgraded when read. */
 export const RECIPE_VERSION = 2;
 
 /** A colour as "#rrggbb". */
@@ -52,6 +54,11 @@ export interface Atmosphere {
   clouds: number;
   /** Optional tint; null follows the palette. */
   tint: Hex | null;
+  /**
+   * K14b: polar lights (an aurora) over both poles, strength 0..1. Left out when there are none,
+   * so every older atmosphere is written exactly as before.
+   */
+  aurora?: number;
 }
 
 /** One ring around the planet: inner and outer radius, tilt, style and colour. */
@@ -74,6 +81,16 @@ export interface Moon {
   dist: number;
   /** Orbits per minute, -4..4 (negative = retrograde). */
   speed: number;
+}
+
+/** K14: one accessory the planet wears (see `ACCESSORIES`). */
+export interface Accessory {
+  /** Which accessory, e.g. "top-hat". A planet wears each kind at most once. */
+  kind: string;
+  /** Its main colour; null follows the palette's accent. */
+  color: Hex | null;
+  /** A jaunty tilt to the side, in turns, -0.08..0.08. */
+  tilt: number;
 }
 
 /** A primitive parameter value. Families validate their own parameters later. */
@@ -201,6 +218,18 @@ export interface PlanetRecipe {
    * not change the catalogue number.
    */
   parents?: [string, string];
+  /**
+   * K14: what the whole planet wears (headphones, a hat, a scarf, …), at most
+   * `LIMITS.accessories`, no two in the same place (`ACCESSORY_PLACES`). Left out when there are
+   * none, so every planet without accessories keeps the recipe (and share code) it had before.
+   */
+  accessories?: Accessory[];
+  /**
+   * K13: the content packs this planet takes something from, with the version it was made with
+   * (see `loadPacks()`). Left out for a planet of built-in things. Like `name`, it does not change
+   * the catalogue number.
+   */
+  packs?: PackRef[];
   /** Unknown fields from newer versions or extensions, kept as-is (size-limited). */
   extra: Record<string, unknown>;
 }
@@ -244,6 +273,10 @@ export const LIMITS = {
   /** Width range of a path, in planet units. */
   pathWidthMin: 0.006,
   pathWidthMax: 0.04,
+  /** K14: accessories one planet wears. */
+  accessories: 4,
+  /** Largest tilt of an accessory, in turns. */
+  accessoryTilt: 0.08,
 } as const;
 
 /** The recipe a brand-new, unmixed planet starts from. */

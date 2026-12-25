@@ -26,6 +26,7 @@ The same recipe always gives the same planet, on every device. Planets are built
 | `@planedaro/kit/export`       | GLB model (byte-identical everywhere) and PNG encoder; also runs in Node                                    | core only                 |
 | `@planedaro/kit/view`         | Standard stage, the page's shared renderer and frame loop, planet PNG, PNG cards                            | yes                       |
 | `@planedaro/kit/galaxy`       | Galaxy view with four levels of detail                                                                      | yes                       |
+| `@planedaro/kit/packs/cute`   | The cute and toy pack: sweets, toys, small friends, faces, four styles, three topics                        | yes                       |
 | `@planedaro/kit/element`      | `<planedaro-planet>` and `<planedaro-galaxy>` web components                                                | yes                       |
 
 A single-file build of the elements for a plain `<script type="module">` tag is in `dist/planedaro-element.js`.
@@ -47,7 +48,7 @@ const back = await decodePlanet(code); // null if it is not a planet code
 const facts = derive(recipe, en);
 ```
 
-Custom ids (your own families, motions, materials) can be added at runtime with `register()`; the validator then accepts them.
+Custom ids (your own families, motions, materials) can be added at runtime with `register()`; the validator then accepts them. A whole theme (families with their builders, styles, topics, names) goes in as one content pack with `registerPack()` or `offerPack()`; see the packs guide in the docs.
 
 ## Materials in short
 

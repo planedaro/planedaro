@@ -165,6 +165,12 @@ export class PlanedaroPlanet extends HTMLElement {
   #status: HTMLElement;
   #recipe: PlanetRecipe | null = null;
   #built: BuiltPlanet | null = null;
+  /**
+   * The planet drawn last, off the stage but not disposed until its successor is drawn. The
+   * renderer drops a shader program with its last user, so disposing first made every small edit
+   * compile and link the same programs again.
+   */
+  #previous: BuiltPlanet | null = null;
   /** True once the planet of the current recipe is compiled and `ready` was sent; `built` is null until then. */
   #ready = false;
   #stage: Stage | null = null;
@@ -187,7 +193,12 @@ export class PlanedaroPlanet extends HTMLElement {
   #touches = new Map<number, { x: number; y: number }>();
   /** Finger distance at the last pinch step, 0 when no pinch is going on. */
   #pinch = 0;
-  #pokedUntil = 0;
+  /**
+   * Seconds of the poke show (or a creature's hop) still to play. Counted in played time, not on
+   * the clock: on a slow device, or after a hidden tab, the show goes on to its end instead of
+   * stopping in the middle of an event.
+   */
+  #pokeLeft = 0;
   #secretFound = false;
   #view: LoopView;
   /** Drawn over the planet and turned with it; never part of a picture or a model. */
@@ -213,7 +224,7 @@ export class PlanedaroPlanet extends HTMLElement {
       visible: () =>
         this.#onScreen && this.#built !== null && (typeof document === 'undefined' || !document.hidden),
       wantsMotion: () => this.#wantsMotion(),
-      priority: () => (performance.now() < this.#pokedUntil ? 2 : this.#hover || this.#drag ? 1 : 0),
+      priority: () => (this.#pokeLeft > 0 ? 2 : this.#hover || this.#drag ? 1 : 0),
       frame: (dt, live) => this.#frame(dt, live),
     };
     this.#bindInput();
@@ -318,7 +329,7 @@ export class PlanedaroPlanet extends HTMLElement {
   poke(): number {
     if (!this.#built) return 0;
     const length = this.#built.poke();
-    this.#pokedUntil = performance.now() + length * 1000 + 300;
+    this.#pokeLeft = length + 0.3;
     this.#emit('poke', { length });
     this.#view.dirty = true;
     wake();
@@ -522,9 +533,11 @@ export class PlanedaroPlanet extends HTMLElement {
         built.dispose();
         return;
       }
-      this.#teardown(false);
-      const stage = createStage({ shadowSize: d.shadow });
-      this.#stage = stage;
+      this.#setAside();
+      // The stage stays for the next planet: its studio light (an environment map the renderer
+      // filters in many passes) and its shadow map cost more than a small planet's own frame.
+      if (this.#stage && this.#stage.key.shadow.mapSize.x !== d.shadow) this.#dropStage();
+      const stage = (this.#stage ??= createStage({ shadowSize: d.shadow }));
       this.#built = built;
       built.object.rotation.y = this.#turn;
       stage.showPlanet(built, this.#mood());
@@ -547,17 +560,32 @@ export class PlanedaroPlanet extends HTMLElement {
     }
   }
 
-  #teardown(clearRecipe = true): void {
+  /** Takes the planet off the stage; the one drawn last waits in `#previous` for its successor. */
+  #setAside(): void {
     this.#ready = false;
+    this.#pokeLeft = 0;
     this.#overlay.removeFromParent();
-    if (this.#built) {
-      this.#stage?.showPlanet(null);
-      this.#built.dispose();
-      this.#built = null;
-    }
+    this.#stage?.showPlanet(null);
+    if (this.#previous) this.#built?.dispose();
+    else this.#previous = this.#built;
+    this.#built = null;
+  }
+
+  #dropPrevious(): void {
+    this.#previous?.dispose();
+    this.#previous = null;
+  }
+
+  #dropStage(): void {
     this.#stage?.dispose();
     this.#stage = null;
-    if (clearRecipe) this.#recipe = null;
+  }
+
+  #teardown(): void {
+    this.#setAside();
+    this.#dropPrevious();
+    this.#dropStage();
+    this.#recipe = null;
   }
 
   #fail(err: unknown): void {
@@ -570,7 +598,7 @@ export class PlanedaroPlanet extends HTMLElement {
 
   #wantsMotion(): boolean {
     if (!this.#built) return false;
-    if (performance.now() < this.#pokedUntil || this.#drag) return true;
+    if (this.#pokeLeft > 0 || this.#drag) return true;
     if (reducedMotion()) return false;
     return this.hasAttribute('spin') || this.hasAttribute('living');
   }
@@ -581,18 +609,22 @@ export class PlanedaroPlanet extends HTMLElement {
     const r = this.#renderer;
     if (!built || !stage || !r || !this.#ctx) return;
     if (live) {
+      this.#pokeLeft = Math.max(0, this.#pokeLeft - dt);
       const motionOk = !reducedMotion();
       if (motionOk && this.hasAttribute('spin') && !this.#drag) this.#turn += (dt * Math.PI * 2) / 60;
       built.object.rotation.y = this.#turn;
       const living = motionOk && this.hasAttribute('living');
       built.update(dt, stage.camera, living, dt);
     } else built.update(0, stage.camera, false, 0);
+    stage.relight();
     if (this.#overlay.children.length) {
       built.object.updateMatrixWorld(true);
       this.#overlay.matrix.copy(built.object.matrixWorld);
       this.#overlay.matrixWorldNeedsUpdate = true;
     }
     drawInto(r, stage.scene, stage.camera, this.#ctx, this.#canvas.width, this.#canvas.height);
+    // The new planet now holds every program it needs: the old one can go.
+    this.#dropPrevious();
   }
 
   #fit(): void {
@@ -767,7 +799,7 @@ export class PlanedaroPlanet extends HTMLElement {
     // A tap on a creature makes it hop, on the keeper opens the secret; anywhere else: poke.
     if (!what) this.poke();
     else {
-      this.#pokedUntil = performance.now() + 1500;
+      this.#pokeLeft = Math.max(this.#pokeLeft, 1.5);
       wake();
     }
   }

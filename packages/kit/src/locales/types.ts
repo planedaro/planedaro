@@ -25,6 +25,10 @@ export interface Locale {
     pathKinds: Record<string, string>;
     /** K15: events (see `EVENTS`). */
     events: Record<string, string>;
+    /** K14: accessory names (see `ACCESSORIES`). */
+    accessories: Record<string, string>;
+    /** K14b: ring style names (see `RING_STYLES`). */
+    ringStyles: Record<string, string>;
   };
   traits: Record<Trait, string>;
   /** Index 0 = Aries … 11 = Pisces. */
@@ -54,6 +58,8 @@ export interface Locale {
     maker: string;
     /** K16: label before a crossed planet's parents. */
     parents: string;
+    /** K14: label before what the planet wears. */
+    wears: string;
     derivedFrom: string;
     none: string;
     /** Shown instead of the catalogue number before birth (K8). */

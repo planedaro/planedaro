@@ -38,6 +38,7 @@ renderer.setAnimationLoop(() => {
   last = now;
   planet.object.rotation.y += dt * 0.1;
   planet.update(dt, stage.camera, true);
+  stage.relight(); // an eclipse or a night event darkens the scene too
   renderer.render(stage.scene, stage.camera);
 });
 ```
@@ -55,6 +56,9 @@ renderer.setAnimationLoop(() => {
 - **Poke and tap.** `planet.poke()` starts the poke show; `planet.tap(id)` makes a creature hop
   or opens the secret. The picking helpers in `@planedaro/kit/planet` find the object under a
   pointer.
+- **Night.** `planet.night` says how dark the planet is right now (0 day, 1 night); an eclipse, a
+  day in seconds or fireworks change it for a moment. `stage.relight()` follows it. With your own
+  lights, dim them by the same number.
 - **Budget.** A planet is at most 150,000 triangles, so a scene with a few planets stays light.
   A galaxy of many planets should use the [galaxy view](../galaxy/), which draws distant planets
   with less detail.

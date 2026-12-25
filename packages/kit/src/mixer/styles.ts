@@ -104,6 +104,8 @@ export interface StyleSpec {
   motion: { gear: number; steam: number };
   form: FormSpec;
   hull: HullForm;
+  /** Painter of creatures' coats (default: cloth; the kit's own styles have theirs). */
+  figurine?: string;
 }
 
 /** The shape language of steam-copper: what every family built before styles had a form. */

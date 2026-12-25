@@ -22,6 +22,7 @@ export const FIGURINE: Record<string, string> = {
   knit: 'felt',
 };
 
+/** The colours of one coat: fur (or feathers, shell), belly and a small accent. */
 export interface SkinColors {
   fur: string;
   belly: string;
@@ -57,6 +58,14 @@ const COATS: Record<string, Record<string, SkinColors>> = {
   },
   bowl: { '': { fur: '#ee8a2c', belly: '#f6e8d0', accent: '#ee7a24' } },
 };
+
+/**
+ * Gives a creature family its coats: colours per value of its `coat` parameter ('' for a family
+ * with one coat). `registerPack()` does this for the families of a pack.
+ */
+export function registerCoats(family: string, coats: Record<string, SkinColors>): void {
+  COATS[family] = coats;
+}
 
 /** The coat parameter of a family ('' for one-coat families). */
 export function coatKey(family: string, params: Record<string, unknown>): string {

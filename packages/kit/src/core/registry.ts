@@ -10,6 +10,7 @@ import {
   CONVERSIONS,
   DWELLERS,
   EVENTS,
+  ACCESSORIES,
   FAMILIES,
   MOODS,
   MOON_KINDS,
@@ -41,7 +42,8 @@ export type IdListName =
   | 'moonKinds'
   | 'symmetry'
   | 'pathKinds'
-  | 'events';
+  | 'events'
+  | 'accessories';
 
 const BUILT_IN: Record<IdListName, readonly string[]> = {
   topics: TOPICS,
@@ -61,6 +63,7 @@ const BUILT_IN: Record<IdListName, readonly string[]> = {
   symmetry: SYMMETRY,
   pathKinds: PATH_KINDS,
   events: EVENTS,
+  accessories: ACCESSORIES,
 };
 
 /** Ids must be short kebab-case words. */
@@ -69,6 +72,14 @@ export const ID_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
 const lists = new Map<IdListName, string[]>(
   (Object.keys(BUILT_IN) as IdListName[]).map((k) => [k, [...BUILT_IN[k]]]),
 );
+
+/** Which pack an added id belongs to, by "list:id" (built-in ids and plain `register()` have none). */
+const owners = new Map<string, string>();
+
+/** The pack an id came with, or undefined for a built-in id. */
+export function ownerOf(list: IdListName, id: string): string | undefined {
+  return owners.get(`${list}:${id}`);
+}
 
 /** All ids currently known for a list, built-ins first. */
 export function ids(list: IdListName): readonly string[] {
@@ -87,12 +98,13 @@ export interface Registration {
 
 /**
  * Adds ids to one or more lists. Invalid or duplicate ids are ignored.
- * Returns the ids that were actually added, per list.
+ * Returns the ids that were actually added, per list. `owner` is the pack they belong to.
  *
  * @example register({ families: ['submarine'], motions: ['dive'] })
  */
 export function register(
   add: Partial<Record<IdListName, readonly string[]>>,
+  owner?: string,
 ): Partial<Record<IdListName, string[]>> {
   const added: Partial<Record<IdListName, string[]>> = {};
   for (const key of Object.keys(add) as IdListName[]) {
@@ -101,6 +113,7 @@ export function register(
     for (const id of add[key] ?? []) {
       if (typeof id === 'string' && ID_PATTERN.test(id) && !list.includes(id)) {
         list.push(id);
+        if (owner) owners.set(`${key}:${id}`, owner);
         (added[key] ??= []).push(id);
       }
     }
@@ -110,5 +123,6 @@ export function register(
 
 /** Restores the built-in lists. Meant for tests. */
 export function resetRegistry(): void {
+  owners.clear();
   for (const k of Object.keys(BUILT_IN) as IdListName[]) lists.set(k, [...BUILT_IN[k]]);
 }

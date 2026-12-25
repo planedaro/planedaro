@@ -24,6 +24,16 @@ export const LIVE_LIMIT = 6;
  */
 export const FRAME_BUDGET_MS = 12;
 
+/**
+ * The longest step (seconds) a moving view takes in one frame. After a hidden tab or one long task
+ * motion goes on where it was instead of jumping. A device whose own frames are slower than that
+ * gets steps up to its usual pace (never above `SLOW_STEP`), so a five-second show stays a show of
+ * about five seconds there, with fewer pictures, and does not turn into a minute of slow motion.
+ */
+export const MAX_STEP = 0.25;
+/** The longest step on a device that draws slowly all the time. */
+export const SLOW_STEP = 1;
+
 /** Something the page's shared frame loop draws: whether it is visible, wants motion, its priority and its frame. */
 export interface LoopView {
   /** On screen (IntersectionObserver) and the tab is visible. */
@@ -50,6 +60,9 @@ let raf = 0;
 /** The rest timer after a slow frame (0 when not resting). */
 let rest: ReturnType<typeof setTimeout> | 0 = 0;
 let liveNow: LoopView[] = [];
+/** When the last frame began, and how many seconds after the one before: the device's usual pace. */
+let lastTick = 0;
+let pace = 0;
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
@@ -70,6 +83,11 @@ function tick(): void {
     ...[...live].sort((a, b) => (lastDrawn.get(a) ?? -1) - (lastDrawn.get(b) ?? -1)),
     ...visible.filter((v) => !live.has(v) && v.dirty),
   ];
+  // Measured from frame to frame, not by the time spent here: a browser may draw later, on its own.
+  // One long gap (a hidden tab) is not a pace yet; a second one in a row is.
+  const longest = Math.min(SLOW_STEP, Math.max(MAX_STEP, pace));
+  pace = (t - lastTick) / 1000;
+  lastTick = t;
   let left = false;
   for (const [i, v] of todo.entries()) {
     if (i > 0 && now() - t >= FRAME_BUDGET_MS) {
@@ -78,8 +96,7 @@ function tick(): void {
     }
     if (live.has(v)) {
       const last = lastTime.get(v) ?? t;
-      // Cap the step: after a hidden tab or a long task, motion resumes instead of jumping.
-      v.frame(Math.min(0.25, Math.max(0, (t - last) / 1000)), true);
+      v.frame(Math.min(longest, Math.max(0, (t - last) / 1000)), true);
       lastTime.set(v, t);
     } else v.frame(0, false);
     v.dirty = false;

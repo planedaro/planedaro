@@ -48,6 +48,7 @@ Dosya bir kez yüklenir ve önbelleğe alınır; yalnızca atölyeyi gösteren s
 | `shelf-key`  | rafın `localStorage` anahtarı (varsayılan `planedaro-shelf`)                         |
 | `webgl`      | WebGPU olsa bile WebGL 2 ile çiz                                                     |
 | `perf`       | canlı kare sayılarıyla 100 gezegenlik galaksi testi ekler (adreste `?perf` de olur)  |
+| `packs`      | baştan yüklenecek paketler (`cute`); `none` paketler kutusunu göstermez              |
 | `hide-title` | öğenin kendi başlığını göstermez (sayfanın kendi başlığı varsa)                      |
 | `tab`        | gösterilen bölüm: `mix` (varsayılan), `edit`, `share` ya da `shelf`; açıkken değişir |
 
@@ -86,11 +87,15 @@ halka gösterir (sığıyorsa yeşil, sığmıyorsa kırmızı). Sonra:
   telefonda iki parmakla **çevir ve sıkıştır**;
 - sekmedeki düğmeler: yalnız bunu yeniden karıştır, döndür, küçült, büyüt, çoğalt, sil,
   boru ya da köprüyle bağla, renk, malzeme ve hareket;
+- **Üstüne ne konur?**: seçili eşyada boş yer varsa (masa, raf, sandalye, pencere pervazı) oraya
+  sığan küçük eşyaların listesi; her basış üstüne bir tane koyar;
 - **Eşya ekle**: aileler arasında ara, birini görünümün ortasına ekle;
 - **Canlandır gösterisi**: gösteriyi oynat, zaman çizgisinde bir an seç ve oraya bir eylem ekle
   (zıpla, dön, parla…); her adımın zamanı değiştirilebilir ya da adım silinebilir. **Olay**,
   dürtülünce gezegenin bütün olarak önce ne yapacağını seçer: parçalara ayrılıp birleşmek,
-  atomlarına ayrılıp yeniden toplanmak, tohumdan doğmak ya da deprem. Gösterinin adımları ondan
+  atomlarına ayrılıp yeniden toplanmak, tohumdan doğmak, deprem, kara deliğe çekilip geri
+  fırlatılmak, güneş tutulması, meteor yağmuru, havai fişek, saniyeler içinde bir gün ya da karttan
+  çıkmak. Gösterinin adımları ondan
   sonra gelir. Yeniden karıştırınca olay kalır, Örnek gezegen olaysız başlar; hareketin azaltılmasını
   isteyen ziyaretçide olay kısa, sakin bir nefese döner;
 - **Yollar ve nehirler**: bir tür (yol, patika, nehir) ve genişlik seç, **Çiz**'e bas ve gezegenin
@@ -109,12 +114,46 @@ eklediğin ya da değiştirdiğin her eşyayı yerinde tutar, kalanını onları
 **Örnek gezegen** sıfırdan başlar. Düzenlemeler tarifin geri kalanı gibi paylaşım bağlantısıyla,
 dosyayla ve rafla taşınır.
 
+## Paketler
+
+Karıştır sekmesindeki **Paketler** kitin sevimli ve oyuncak paketini ekler: kartlara yeni konu ve üsluplar,
+Düzenle sekmesine yeni eşya ve canlılar, süslere dört yüz. Biri düğmeye basana kadar kapalıdır ve
+ekrandaki gezegen olduğu gibi kalır. Sonrasında, sayfa kapanana kadar, Karıştır da paketten seçebilir.
+Paketi kullanan bir gezegen bağlantısından ya da dosyasından düğmeye basmadan açılır.
+
+`packs="cute"` paketi baştan yükler, `packs="none"` kutuyu göstermez. Ayrıntısı
+[İçerik paketleri](../packs/) sayfasında.
+
+## Süsler
+
+Düzenle sekmesinin sonundaki **Süsler** gezegenin bütününe bir şey giydirir: kulaklık, kulak
+ısıtıcı, silindir şapka, bere, taç, parti şapkası, büyücü şapkası, çiçek tacı, antenler, atkı,
+papyon ya da gözlük. Her biri bir yer tutar (baş, kulaklar, boyun ya da yüz); aynı yere ikincisini
+takınca ilki çıkar. Süs gezegenin üstüne oturur ve altında kalanı gizler (şapkanın altındaki ev
+çizilmez ama tarifte durur: şapkayı çıkarınca geri gelir). Takılı her süsün bir rengi ve küçük bir
+eğimi var. Süsler gezegenin üslubuyla çizilir, ışığı olanlar gece yanar (tacın taşları, antenlerin
+uçları), 3B modele girer ve doğum kartında adı yazar. Kodda: tarifteki `accessories` ya da
+düzenleyicinin `accessory-add`, `accessory-set` ve `accessory-remove` adımları.
+
+## Işık ve halkalar
+
+Düzenle sekmesinin son kutusu **Işık ve halkalar** gezegenin çevresindeki parıltıyı ayarlar: rengini
+(paletin rengine dönmek için **Paletten al**) ve gücünü. **Kutup ışığı** iki kutbun üstüne yavaşça
+dalgalanan, gece daha parlak yanan ışık perdeleri koyar; yalnızca görüntüdür, 3B modele girmez. Her
+halkanın kendi stili ve rengi olur. Karıştırıcının seçtiği dört stilin (düz, çizgili, taneli, toz)
+yanında elle seçilen sekiz stil var: gece yanan ampul zinciri, halkanın çevresinde sallanan notalar,
+gezegenin adını (Türkçe harfler de) yazıp kayan kayan yazı, kâğıt şerit, örgü ip, buz, kristal ve
+çiçek zinciri. Karıştırıcı elle seçilen stilleri hiç seçmez, yani bir tohum eskisi gibi aynı gezegeni
+yapar; yeniden karıştırınca parıltı rengin, kutup ışığın ve halka stillerin kalır. Kodda: tarifteki
+`atmosphere.tint`, `atmosphere.aurora` ve her halkanın `style` alanı ya da düzenleyicinin `air` ve
+`ring` adımları.
+
 ## İki gezegeni birleştirmek
 
 **Raf ve galaksi**'de iki gezegeni ebeveyn seç (her birinin yanındaki iki halkalı düğme) ve
 **Birleştir**'e bas: ikisinden de bir şeyler taşıyan yeni bir gezegen doğar. Her kart (konu,
 üslup, sakin, eylem, hava, iklim, sır) ebeveynlerden birinden gelir, renkler ikisinin karışımıdır,
-halkalar, aylar ve olay ikisinden birinden gelir, kasaba çocuğun kendi kartlarından yeniden kurulur.
+halkalar, aylar, olay ve süsler ikisinden birinden gelir, kasaba çocuğun kendi kartlarından yeniden kurulur.
 **Yenilik** (0–1) bazı kartların iki ebeveynde de olmayan bir şey seçmesine izin verir. Her basış
 başka bir çocuk verir; tek geri alma adımı geri döner. Çocuğun doğum kartında ebeveynleri yazar
 ("Ebeveynler: A × B"). Kodda: `@planedaro/kit/mixer` içinden `crossPlanets(a, b, { seed, locks, mutation })`.

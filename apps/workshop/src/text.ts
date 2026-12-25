@@ -18,6 +18,12 @@ export interface WorkshopText {
   seed: string;
   mix: string;
   mixHint: string;
+  packs: string;
+  packsHint: string;
+  packNames: Record<string, string>;
+  packLoading(name: string): string;
+  packReady(name: string): string;
+  packFailed(name: string): string;
   example: string;
   roll: (card: string) => string;
   lock: (card: string) => string;
@@ -115,6 +121,7 @@ export interface EditText {
   still: string;
   motionReduced: string;
   align: string;
+  onIt: string;
   add: string;
   addFilter: string;
   addNone: string;
@@ -129,6 +136,23 @@ export interface EditText {
   /** K15: the event the whole planet plays first. */
   event: string;
   eventNone: string;
+  /** K14: what the whole planet wears. */
+  wear: string;
+  wearHint: string;
+  wearEmpty: string;
+  wearColor: (what: string) => string;
+  wearTilt: (what: string) => string;
+  wearRemove: (what: string) => string;
+  /** K14b: the glow round the planet, polar lights and ring styles. */
+  light: string;
+  lightHint: string;
+  glowColor: string;
+  glowAuto: string;
+  glowStrength: string;
+  aurora: string;
+  ringStyle: (n: number) => string;
+  ringColor: (n: number) => string;
+  noRings: string;
   cueTime: (n: number) => string;
   cueRemove: (n: number) => string;
   /** Show actions (jump, spin, …); the kit has no names for them. */
@@ -180,6 +204,12 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
     seed: 'Tohum',
     mix: 'Karıştır',
     mixHint: 'Kilitli kartlar yerinde kalır.',
+    packs: 'Paketler',
+    packsHint: 'Yeni konular, üsluplar, eşyalar ve canlılar ekler. Karıştır da artık onlardan seçebilir.',
+    packNames: { cute: 'Sevimli ve oyuncak' },
+    packLoading: (name) => `“${name}” paketi yükleniyor…`,
+    packReady: (name) => `“${name}” paketi hazır: kartlara ve eşya listesine eklendi.`,
+    packFailed: (name) => `“${name}” paketi yüklenemedi. Bağlantını denetleyip yeniden dene.`,
     example: 'Örnek gezegen',
     roll: (card) => `${card} kartını yeniden at`,
     lock: (card) => `${card} kartını kilitle`,
@@ -273,6 +303,7 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
       still: 'Durgun',
       motionReduced: 'Hareket kaydedildi; "hareketi azalt" açık olduğu için oynamıyor.',
       align: 'Hizala',
+      onIt: 'Üstüne ne konur?',
       add: 'Eşya ekle',
       addFilter: 'Eşya ara',
       addNone: 'Bu adla eşya yok.',
@@ -286,6 +317,22 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
       showEmpty: 'Gösteride henüz bir şey yok.',
       event: 'Olay',
       eventNone: 'Yok',
+      wear: 'Süsler',
+      wearHint:
+        'Gezegenin bütününe bir şey giydir. Aynı yere ikinci bir süs gelince eskisi çıkar; altında kalan eşyalar görünmez.',
+      wearEmpty: 'Gezegen henüz bir şey giymiyor.',
+      wearColor: (what) => `${what} rengi`,
+      wearTilt: (what) => `${what} eğimi`,
+      wearRemove: (what) => `${what} çıkar`,
+      light: 'Işık ve halkalar',
+      lightHint: 'Gezegenin çevresindeki parıltının rengi ve gücü, kutup ışıkları ve her halkanın stili.',
+      glowColor: 'Parıltı rengi',
+      glowAuto: 'Paletten al',
+      glowStrength: 'Parıltı gücü',
+      aurora: 'Kutup ışığı',
+      ringStyle: (n) => `${n}. halkanın stili`,
+      ringColor: (n) => `${n}. halkanın rengi`,
+      noRings: 'Halka yok. Karıştır sekmesinden halka sayısını artırabilirsin.',
       cueTime: (n) => `${n}. adımın zamanı (saniye)`,
       cueRemove: (n) => `${n}. adımı sil`,
       actions: {
@@ -361,6 +408,12 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
     seed: 'Seed',
     mix: 'Mix',
     mixHint: 'Locked cards stay as they are.',
+    packs: 'Packs',
+    packsHint: 'Adds new topics, styles, objects and friends. Mix can pick from them too.',
+    packNames: { cute: 'Cute and toys' },
+    packLoading: (name) => `Loading the “${name}” pack…`,
+    packReady: (name) => `The “${name}” pack is ready: its cards and objects are in the lists.`,
+    packFailed: (name) => `The “${name}” pack could not be loaded. Check the connection and try again.`,
     example: 'Sample planet',
     roll: (card) => `Roll the ${card.toLowerCase()} card again`,
     lock: (card) => `Lock the ${card.toLowerCase()} card`,
@@ -458,6 +511,7 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
       still: 'Still',
       motionReduced: 'Motion saved; it does not play because reduced motion is on.',
       align: 'Align',
+      onIt: 'What fits on it?',
       add: 'Add an object',
       addFilter: 'Find an object',
       addNone: 'No object by that name.',
@@ -472,6 +526,22 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
       showEmpty: 'Nothing in the show yet.',
       event: 'Event',
       eventNone: 'None',
+      wear: 'Accessories',
+      wearHint:
+        'Dress the whole planet. A second accessory for the same place replaces the first; what stands under one is hidden.',
+      wearEmpty: 'The planet wears nothing yet.',
+      wearColor: (what) => `${what} colour`,
+      wearTilt: (what) => `${what} tilt`,
+      wearRemove: (what) => `Take off ${what}`,
+      light: 'Light and rings',
+      lightHint: "The colour and strength of the glow round the planet, polar lights, and each ring's style.",
+      glowColor: 'Glow colour',
+      glowAuto: 'From the palette',
+      glowStrength: 'Glow strength',
+      aurora: 'Polar lights',
+      ringStyle: (n) => `Style of ring ${n}`,
+      ringColor: (n) => `Colour of ring ${n}`,
+      noRings: 'No rings. Raise the number of rings on the Mix tab.',
       cueTime: (n) => `Time of step ${n} (seconds)`,
       cueRemove: (n) => `Remove step ${n}`,
       actions: {

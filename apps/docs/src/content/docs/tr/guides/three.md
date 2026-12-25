@@ -38,6 +38,7 @@ renderer.setAnimationLoop(() => {
   last = now;
   planet.object.rotation.y += dt * 0.1;
   planet.update(dt, stage.camera, true);
+  stage.relight(); // tutulma gibi olaylar sahneyi de karartır
   renderer.render(stage.scene, stage.camera);
 });
 ```
@@ -55,6 +56,9 @@ renderer.setAnimationLoop(() => {
 - **Dürtme ve dokunma.** `planet.poke()` dürtme gösterisini başlatır; `planet.tap(id)` bir canlıyı
   zıplatır ya da sırrı açar. `@planedaro/kit/planet` içindeki seçme yardımcıları imlecin
   altındaki nesneyi bulur.
+- **Gece.** `planet.night` gezegenin o anda ne kadar karanlık olduğunu söyler (0 gündüz, 1 gece);
+  tutulma, saniyeler içinde bir gün ve havai fişek onu bir anlığına değiştirir. `stage.relight()`
+  onu izler. Kendi ışıkların varsa onları aynı sayıyla kıs.
 - **Bütçe.** Bir gezegen en çok 150.000 üçgendir; birkaç gezegenli bir sahne hafif kalır. Çok
   gezegenli bir galaksi için uzak gezegenleri daha az ayrıntıyla çizen
   [galaksi görünümünü](../galaxy/) kullan.

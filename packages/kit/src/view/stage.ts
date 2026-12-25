@@ -47,6 +47,11 @@ export interface Stage {
    * whoever built it) and lights it for `mood`. Shadows are switched on for its meshes.
    */
   showPlanet(planet: BuiltPlanet | null, mood?: string): void;
+  /**
+   * Lights the scene for the planet's night of this moment (an eclipse darkens it, see
+   * `BuiltPlanet.night`). Call it after `planet.update()`; it does nothing while nothing changed.
+   */
+  relight(): void;
   /** Camera for a width / height ratio, looking at the planet from the standard angle. */
   frame(aspect: number, zoom?: number): void;
   /** Transparent background (for a PNG with alpha) or the mood's colour. */
@@ -56,6 +61,9 @@ export interface Stage {
 
 /** The standard view (same numbers as the lab's golden pictures). */
 export const STAGE_CAMERA = { fov: 32, position: [0.4, 1.55, 4.2] as const, target: [0, 0.22, 0] as const };
+
+const BLACK = new Color('#000000');
+const DAY = new Color();
 
 /** Tone mapping and shadows as the stage was tuned for. */
 export function setupRenderer(renderer: StageRenderer): void {
@@ -94,6 +102,7 @@ export function createStage(opts: StageOptions = {}): Stage {
   let planet: BuiltPlanet | null = null;
   let light: MoodLight | null = null;
   let transparent = false;
+  let shownNight = 0;
   const target = new Vector3(...STAGE_CAMERA.target);
 
   const stage: Stage = {
@@ -133,6 +142,23 @@ export function createStage(opts: StageOptions = {}): Stage {
       scene.environmentIntensity = m.env;
       if (!transparent) (scene.background as Color).set(m.background);
       p.setNight(m.night);
+      shownNight = p.night;
+    },
+    relight() {
+      if (!planet || !light || planet.night === shownNight) return;
+      shownNight = planet.night;
+      const d = planet.night - light.night;
+      // Darker: the lights go down to a fifth. Lighter (day comes to a night planet): up to a day's.
+      const day = moodLight('busy-noon');
+      const to = (own: number, noon: number) => (d >= 0 ? own * (1 - 0.8 * d) : own + (noon - own) * -d);
+      key.intensity = to(light.keyIntensity, Math.max(light.keyIntensity, day.keyIntensity));
+      hemi.intensity = to(light.hemiIntensity, Math.max(light.hemiIntensity, day.hemiIntensity));
+      rim.intensity = to(light.rimIntensity, light.rimIntensity);
+      scene.environmentIntensity = to(light.env, Math.max(light.env, day.env));
+      if (!transparent && scene.background instanceof Color)
+        scene.background
+          .set(light.background)
+          .lerp(d >= 0 ? BLACK : DAY.set(day.background), 0.7 * Math.abs(d));
     },
     frame(aspect, zoom = 1) {
       camera.aspect = aspect > 0 && Number.isFinite(aspect) ? aspect : 1;

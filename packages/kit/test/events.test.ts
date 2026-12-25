@@ -39,7 +39,18 @@ function staticVertices(p: BuiltPlanet): number[] {
 
 describe('event in the recipe', () => {
   it('lists the four first events', () => {
-    expect([...EVENTS]).toEqual(['shatter', 'atomize', 'sprout', 'quake']);
+    expect([...EVENTS]).toEqual([
+      'shatter',
+      'atomize',
+      'sprout',
+      'quake',
+      'black-hole',
+      'eclipse',
+      'meteors',
+      'day-night',
+      'fireworks',
+      'card-out',
+    ]);
     for (const e of EVENTS) expect(EVENT_SECONDS[e]).toBeGreaterThan(1);
   });
 

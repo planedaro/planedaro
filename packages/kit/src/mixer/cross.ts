@@ -3,7 +3,7 @@
  *
  * The child is made at the level of cards and rules, never by melting two meshes together
  * (that always shows a seam): every mixer card comes from one parent or the other, the colours
- * are a blend of both palettes, rings, moons and the event come from one of them, and the child's
+ * are a blend of both palettes, rings, moons, the event and the accessories come from one of them, and the child's
  * town grows from its own topic rule. A seed decides which parent gives what, so the same parents
  * and seed always give the same child. Locked cards come from the parent the lock names;
  * `mutation` lets a few cards pick something new that neither parent had.
@@ -144,6 +144,10 @@ export function crossPlanets(aIn: PlanetRecipe, bIn: PlanetRecipe, opts: CrossOp
   const recipe = made.recipe;
   const event = eventFrom.event ?? (eventFrom === a ? b : a).event;
   if (event) recipe.event = event;
+  // K14: the child dresses like one parent (drawn last, so the cards above stay as they were).
+  const wearFrom = rng.chance(0.5) ? a : b;
+  const wear = wearFrom.accessories?.length ? wearFrom.accessories : (wearFrom === a ? b : a).accessories;
+  if (wear?.length) recipe.accessories = wear.map((x) => ({ ...x }));
   const label = (r: PlanetRecipe) => cleanName(r.name) || '?';
   recipe.parents = [label(a), label(b)];
   return { ...made, recipe, from };

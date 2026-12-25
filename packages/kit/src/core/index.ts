@@ -11,6 +11,7 @@ export const VERSION = '0.2.1';
 
 export * from './catalog';
 export * from './registry';
+export * from './packs';
 export * from './rng';
 export * from './noise';
 export * from './dmath';

@@ -86,6 +86,10 @@
       "types": "./dist/element/index.d.ts",
       "import": "./dist/element.js"
     },
+    "./packs/cute": {
+      "types": "./dist/packs/cute/index.d.ts",
+      "import": "./dist/packs-cute.js"
+    },
     "./paint-worker": {
       "types": "./dist/materials/paint-worker.d.ts",
       "import": "./dist/paint-worker.js"

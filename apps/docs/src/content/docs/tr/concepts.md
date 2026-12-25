@@ -14,13 +14,14 @@ Bir gezegenle ilgili her şey tek bir küçük JSON nesnesidir: `PlanetRecipe` (
 | `born`               | yerel doğum zamanı; gezegen doğana kadar `null` (aşağıya bak)                       |
 | `mix`                | kartlar: konu, üslup, iklim, saat ve hava, tempo, sakin, eylem, sır                 |
 | `palette`            | ana renk, vurgu ve en çok dört ek renk                                              |
-| `body`, `atmosphere` | gezegenin boyu ve biçimi, havası                                                    |
+| `body`, `atmosphere` | gezegenin boyu ve biçimi, havası (parıltı rengi, kutup ışığı)                       |
 | `rings`, `moons`     | en çok üç halka ve dört ay                                                          |
 | `nodes`              | yüzeydeki her nesne (aile, yer, dönüş, boy, parametreler, yuvadaki çocuklar)        |
 | `sketches`, `show`   | nesneye dönüşen çizimler, dürtme gösterisi                                          |
 | `paths`              | yerdeki yollar, patikalar ve nehirler (hiç yoksa alan yazılmaz)                     |
 | `parents`            | bu gezegenin birleştirildiği iki gezegenin adı (yoksa alan yazılmaz)                |
 | `event`              | dürtülünce gezegenin önce oynadığı olay, ör. `shatter` (yoksa alan yazılmaz)        |
+| `accessories`        | gezegenin bütününün giydikleri, ör. `top-hat` ve `scarf` (yoksa alan yazılmaz)      |
 | `extra`              | yeni sürümlerden ya da eklentilerden gelen bilinmeyen alanlar, olduğu gibi saklanır |
 
 Tarif kuralları değil sonuçları saklar: konu kuralını değil, karıştırıcının yerleştirdiği

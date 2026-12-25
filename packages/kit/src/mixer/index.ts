@@ -6,6 +6,7 @@
 export * from './geo';
 export * from './styles';
 export * from './families';
+export * from './slot-table';
 export * from './topics';
 export * from './mix';
 export * from './fingerprint';

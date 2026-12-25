@@ -11,6 +11,8 @@
  *   webgl      draw with WebGL 2 even where WebGPU exists
  *   perf       adds a "100 planets" galaxy test with live frame numbers (also `?perf` in the address)
  *   hide-title leaves out the element's own "Planet workshop" heading (for a page that has its own)
+ *   packs      content packs to load at the start (`cute`); `none` leaves the packs box out (a
+ *              planet that uses a pack still opens)
  *   tab        the section to show: `mix` (default), `edit`, `share` or `shelf`
  *
  * Layout: the planet with a small tool bar (undo, redo, spin, living, poke), and the sections
@@ -47,12 +49,17 @@
  * `ready`, `poke` and `failed` bubble up from the planet (and from the galaxy dialog while it is open).
  */
 import {
+  availablePacks,
   decodePlanet,
   encodePlanet,
   freshSeed,
+  MIXED_RING_STYLES,
   mixGalaxy,
   encodeGalaxy,
   galaxyFileNames,
+  loadedPacks,
+  loadPacks,
+  packsIn,
   planetFileNames,
   pngWithText,
   readGalaxy,
@@ -133,6 +140,12 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return e;
 }
 
+/** The loaded packs as one text, to see that one was added. */
+const packsKey = () =>
+  loadedPacks()
+    .map((p) => `${p.id}@${p.version}`)
+    .join(' ');
+
 /** The sections, in tab order. */
 const TABS = ['mix', 'edit', 'share', 'shelf'] as const;
 type TabName = (typeof TABS)[number];
@@ -206,6 +219,8 @@ export class PlanedaroWorkshop extends HTMLElement {
   #shelfList: HTMLUListElement | null = null;
   #timer: ReturnType<typeof setTimeout> | null = null;
   #hashTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The packs the controls were made with: a new one brings new cards, objects and names. */
+  #packs = '';
   #built = false;
   #busy = false;
   #onHash = () => void this.#fromHash();
@@ -292,14 +307,21 @@ export class PlanedaroWorkshop extends HTMLElement {
     this.#t = pickText(this.getAttribute('lang') || document.documentElement.lang);
     this.#shelf = readShelf(this.#store(), this.#shelfKey());
     this.#render();
-    if (!this.hasAttribute('no-hash')) {
-      addEventListener('hashchange', this.#onHash);
-      if (location.hash.length > 4) {
-        void this.#fromHash();
-        return;
-      }
-    }
-    this.#show();
+    if (!this.hasAttribute('no-hash')) addEventListener('hashchange', this.#onHash);
+    const wanted = (this.getAttribute('packs') ?? '').split(/\s+/).filter((id) => id && id !== 'none');
+    if (wanted.length === 0) this.#open();
+    else
+      void loadPacks(wanted).then(() => {
+        if (!this.isConnected) return;
+        this.#sync();
+        this.#open();
+      });
+  }
+
+  /** The planet the element opens with: the one in the address, or the sample. */
+  #open(): void {
+    if (!this.hasAttribute('no-hash') && location.hash.length > 4) void this.#fromHash();
+    else this.#show();
   }
 
   disconnectedCallback(): void {
@@ -321,10 +343,15 @@ export class PlanedaroWorkshop extends HTMLElement {
     }
     if (name !== 'lang') return;
     this.#t = pickText(value || document.documentElement.lang);
+    this.#redraw();
+    this.#show();
+  }
+
+  /** Makes the whole element again (another language, a new pack); `#show()` must follow. */
+  #redraw(): void {
     this.#render();
     this.#planet?.setAttribute('lang', this.#t.code);
     this.#shownKey = '';
-    this.#show();
   }
 
   // --- state changes -----------------------------------------------------------------------
@@ -346,6 +373,23 @@ export class PlanedaroWorkshop extends HTMLElement {
     if (keepEdits && this.#recipe.event) this.#made.recipe.event = this.#recipe.event;
     // K16: so are a crossed planet's parents (a new sample has none).
     if (keepEdits && this.#recipe.parents) this.#made.recipe.parents = [...this.#recipe.parents];
+    // K14b: and the glow colour, polar lights and hand-picked ring styles (the mixer has none of these).
+    if (keepEdits) {
+      const air = this.#made.recipe.atmosphere;
+      if (this.#recipe.atmosphere.tint) air.tint = this.#recipe.atmosphere.tint;
+      if (this.#recipe.atmosphere.aurora) air.aurora = this.#recipe.atmosphere.aurora;
+      this.#made.recipe.rings.forEach((ring, i) => {
+        const old = this.#recipe.rings[i];
+        if (old && !(MIXED_RING_STYLES as readonly string[]).includes(old.style)) ring.style = old.style;
+      });
+    }
+    // K14: and what the planet wears.
+    if (keepEdits && this.#recipe.accessories?.length)
+      this.#made.recipe.accessories = this.#recipe.accessories.map((x) => ({ ...x }));
+    // A face from a pack came along, or the last thing from a pack went: name the packs in use.
+    const packs = packsIn(this.#made.recipe);
+    if (packs.length) this.#made.recipe.packs = packs;
+    else delete this.#made.recipe.packs;
     this.#recipe = this.#made.recipe;
     this.#record(before, group);
     this.#sync();
@@ -626,6 +670,7 @@ export class PlanedaroWorkshop extends HTMLElement {
       this.#galaxyDialog(),
     );
     this.#root.replaceChildren(style, wrap);
+    this.#packs = packsKey();
     this.#built = true;
     this.#select(this.#tab, false);
     this.#historyChanged();
@@ -678,8 +723,55 @@ export class PlanedaroWorkshop extends HTMLElement {
 
     return [
       el('div', { class: 'box' }, el('p', { class: 'note first' }, t.mixHint), cards, rings, moons, waysRow),
+      ...this.#packsBox(),
       this.#notesBox(),
     ];
+  }
+
+  /** K17: one button per content pack this page offers; a loaded pack stays until the page closes. */
+  #packsBox(): HTMLElement[] {
+    const t = this.#t;
+    const offered = availablePacks();
+    if (this.getAttribute('packs') === 'none' || offered.length === 0) return [];
+    const loaded = new Set(loadedPacks().map((p) => p.id));
+    const buttons = offered.map((id) => {
+      const on = loaded.has(id);
+      const b = el(
+        'button',
+        { type: 'button', part: 'button', 'data-pack': id, 'aria-pressed': String(on) },
+        icon(on ? 'check' : 'add'),
+        el('span', { class: 'lbl' }, t.packNames[id] ?? id),
+      );
+      b.addEventListener('click', () => void this.#loadPack(id));
+      return b;
+    });
+    return [
+      el(
+        'div',
+        { class: 'box', 'data-packs': '' },
+        el('h3', {}, t.packs),
+        el('p', { class: 'note first' }, t.packsHint),
+        el('div', { class: 'row' }, ...buttons),
+      ),
+    ];
+  }
+
+  async #loadPack(id: string): Promise<void> {
+    const name = this.#t.packNames[id] ?? id;
+    if (loadedPacks().some((p) => p.id === id)) {
+      this.#say(this.#t.packReady(name));
+      return;
+    }
+    this.#say(this.#t.packLoading(name));
+    const failed = (await loadPacks([id])).length > 0;
+    if (failed) {
+      this.#say(this.#t.packFailed(name));
+      return;
+    }
+    this.#sync();
+    this.#afterBuild = this.#t.packReady(name);
+    this.#show();
+    this.#root.querySelector<HTMLButtonElement>(`[data-pack="${id}"]`)?.focus();
   }
 
   /** Mix and Sample stay in reach whichever section is open (on a phone, even with the panel closed). */
@@ -1096,6 +1188,10 @@ export class PlanedaroWorkshop extends HTMLElement {
   /** Puts the state on the controls (after a change from code, a mix or a language switch). */
   #sync(): void {
     if (!this.#built) return;
+    if (this.#packs !== packsKey()) {
+      this.#redraw(); // comes back here once the new controls stand
+      return;
+    }
     const s = this.#made.state;
     for (const [card, row] of this.#rows) {
       row.lock.setAttribute('aria-pressed', String(s.locks.has(card)));

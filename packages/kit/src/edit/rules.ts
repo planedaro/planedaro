@@ -7,7 +7,15 @@ import { LIMITS, type PlanetNode, type PlanetPath } from '../core/recipe';
 import { pathTriangles } from '../mixer/paths';
 import { ORBIT_MOTION } from '../core/catalog';
 import { angle, toVec, type Vec3 } from '../core/sphere';
-import { familySpec, fitsSlot, readParams, type FamilySpec, type SlotSpec } from '../mixer/families';
+import {
+  availableFamilies,
+  familySpec,
+  fitsSlot,
+  readParams,
+  type FamilySpec,
+  type SlotSpec,
+} from '../mixer/families';
+import { familiesForSlot } from '../mixer/slot-table';
 import { GAP, HULL_COST, HULL_RADIUS, TRIANGLE_BUDGET, connectorEnds, pipeBlockedBy } from '../mixer/mix';
 
 /** Footprint radius of a node at its scale (planet units); 0 for connectors and unknown families. */
@@ -50,6 +58,19 @@ export const withinBudget = (nodes: readonly PlanetNode[], paths: readonly Plane
 export function slotsOf(n: PlanetNode): SlotSpec[] {
   const spec = n.family ? familySpec(n.family) : undefined;
   return spec?.slots ? spec.slots(readParams(spec, n.params)) : [];
+}
+
+/**
+ * K13: families that would fit on this object now: small ones that go into a slot with room left.
+ * Empty for an object without slots, a full one, or one that already stands at the top of a stack.
+ */
+export function familiesOn(nodes: readonly PlanetNode[], id: string): string[] {
+  const n = nodes.find((x) => x.id === id);
+  if (!n || depthOf(nodes, id) + 1 > LIMITS.stackDepth) return [];
+  const out = new Set<string>();
+  for (const s of slotsOf(n))
+    if ((n.slots[s.name] ?? []).length < s.capacity) for (const f of familiesForSlot(s)) out.add(f);
+  return availableFamilies().filter((f) => out.has(f));
 }
 
 /** Family spec of a node, or undefined for a sketch or an unknown family. */

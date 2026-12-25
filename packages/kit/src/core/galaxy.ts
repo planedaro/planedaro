@@ -20,6 +20,7 @@ import { hash32, makeRng, mix32, subSeed } from './rng';
 import { defaultPlanet, type Hex, type PlanetRecipe } from './recipe';
 import { cleanHex, cleanName, clampNumber, validatePlanet } from './validate';
 import { CATALOG_ALPHABET } from './derive';
+import { loadPacksOf } from './packs';
 import { compactJson, deflate, fillDefaults, fromBase64Url, inflate, MAX_CODE, toBase64Url } from './codec';
 
 /** Centre modules (lists only grow at the end, like every catalogue list). */
@@ -231,6 +232,12 @@ export async function encodeGalaxy(g: GalaxyRecipe): Promise<string> {
   return GALAXY_CODE_PREFIX + toBase64Url(bytes);
 }
 
+/** Loads the packs that the planets of an untrusted, parsed galaxy name (see `loadPacks()`). */
+export async function loadPacksOfGalaxy(raw: unknown): Promise<void> {
+  const orbits = isObj(raw) && Array.isArray(raw.orbits) ? raw.orbits : [];
+  await loadPacksOf(orbits.slice(0, GALAXY_LIMITS.orbits).map((o) => (isObj(o) ? o.planet : null)));
+}
+
 /** Share code → validated galaxy, or null if it is not a galaxy code. Never throws. */
 export async function decodeGalaxy(code: unknown): Promise<GalaxyValidation | null> {
   try {
@@ -243,6 +250,7 @@ export async function decodeGalaxy(code: unknown): Promise<GalaxyValidation | nu
     if (!json) return null;
     const parsed: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(json));
     if (!isObj(parsed) || parsed.kind !== 'galaxy') return null;
+    await loadPacksOfGalaxy(parsed);
     // Planets were written without their defaults: fill them back before validating.
     if (Array.isArray(parsed.orbits))
       parsed.orbits = parsed.orbits.map((o) => {

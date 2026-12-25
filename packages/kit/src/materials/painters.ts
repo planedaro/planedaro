@@ -1155,6 +1155,32 @@ const frostedGlass: Painter = (s, t, { wear }) => {
   return { normal: 1.2, bevel: 1 };
 };
 
+/** Hard candy: smooth clear sugar with soft flowing streaks and a few tiny bubbles. */
+const sugarGloss: Painter = (s, t, { wear }) => {
+  const g0 = shift(t.base, 0.01, 1.08);
+  s.rect(0, 0, s.w, s.h, { c: g0, h: 0.5, r: 0.14 });
+  s.pixels((x, y, i, ch) => {
+    const n = s.noiseAt(x, y * 0.35, 4, 3, 6.1);
+    setC(ch, i, n > 0 ? shift(g0, 0.08, 0.96) : shift(g0, -0.05), Math.min(1, Math.abs(n) * 1.2));
+    setH(ch, i, 0.5 + n * 0.05);
+  });
+  for (let k = 0; k < Math.round(70 * s.k + 10); k++) {
+    const r = (0.8 + s.rng.next() * 1.8) * s.k + 0.3;
+    s.circle(s.rng.next() * s.w, s.rng.next() * s.h, r, { c: shift(g0, 0.16, 0.9), a: 0.4, h: 0.53 });
+  }
+  if (wear > 0) s.mottle(6, -0.03 * wear, 0, 0.25 * wear, 4.4);
+  return { normal: 0.5, bevel: 0.6 };
+};
+
+/** Toy plastic: one clear colour, moulded smooth, with the fine scuffs of being played with. */
+const toyPlastic: Painter = (s, t, { wear }) => {
+  s.rect(0, 0, s.w, s.h, { c: t.base, h: 0.5, r: 0.22 });
+  s.mottle(3, 0.025, 0.012, 0.04);
+  s.grain(0.01, 0.03);
+  scratches(s, Math.round(60 * s.k * (0.2 + wear)), shift(t.base, 0.12), 0.18, 14 * s.k);
+  return { normal: 0.6, bevel: 0.6 };
+};
+
 /** Terracotta: fired clay, hand-pressed, with kiln flashing and chipped edges. */
 const terracotta: Painter = (s, t, { wear }) => {
   const clay = mix(t.base, [0.72, 0.4, 0.27], 0.3);
@@ -1394,4 +1420,13 @@ const BUILT_IN: [string, Painter, number, number][] = [
   ['wet-asphalt', wetAsphalt, 0.85, 0],
   ['neon-tube', neonTube, 0.5, 0.6],
 ];
-for (const [id, paint, rough, metal] of BUILT_IN) registerPainter(id, { paint, rough, metal });
+/**
+ * Painters of the content packs. They ship with the kit, because painting happens in a worker that
+ * does not load packs, but their ids join `bodyMaterials` only when a pack brings them.
+ */
+const FOR_PACKS: readonly (typeof BUILT_IN)[number][] = [
+  ['sugar-gloss', sugarGloss, 0.14, 0],
+  ['toy-plastic', toyPlastic, 0.22, 0],
+];
+for (const [id, paint, rough, metal] of [...BUILT_IN, ...FOR_PACKS])
+  registerPainter(id, { paint, rough, metal });

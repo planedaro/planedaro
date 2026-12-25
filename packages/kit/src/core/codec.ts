@@ -8,6 +8,7 @@
  * against decompression bombs and always runs the result through `validatePlanet()`.
  */
 import { defaultPlanet, type PlanetRecipe } from './recipe';
+import { loadPacksOf } from './packs';
 import { validatePlanet, type ValidationResult } from './validate';
 
 /** Every planet share code starts with this ("p2.", recipe version 2). */
@@ -165,6 +166,7 @@ export async function decodePlanet(code: unknown): Promise<ValidationResult | nu
       return null;
     }
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+    await loadPacksOf([parsed]);
     const seed = (parsed as { seed?: unknown }).seed;
     const def = defaultPlanet(typeof seed === 'number' ? seed : 1);
     return validatePlanet(fillDefaults(parsed, def));
