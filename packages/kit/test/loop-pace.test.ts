@@ -6,11 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_STEP, SLOW_STEP, addView, removeView, type LoopView } from '../src/view/loop';
 
 let clock = 0;
+/** How much later than asked the browser gives a frame (it is still busy drawing the last one). */
+let late = 0;
 let next: { cb: () => void; ms: number }[] = [];
 let shown: LoopView | null = null;
 
 beforeEach(() => {
   clock = 0;
+  late = 0;
   next = [];
   vi.spyOn(performance, 'now').mockImplementation(() => clock);
   vi.stubGlobal('requestAnimationFrame', (cb: () => void) => next.push({ cb, ms: 16 }));
@@ -28,7 +31,7 @@ afterEach(() => {
 /** Runs the next frame or rest of the loop; the clock moves on by the wait. */
 function step(): void {
   const n = next.shift()!;
-  clock += n.ms;
+  clock += n.ms + late;
   n.cb();
 }
 
@@ -50,12 +53,22 @@ function moving(cost: number): number[] {
 }
 
 describe('the step of a moving view', () => {
+  /** Runs `frames` frames; the played part of the clock, from the second step on. */
+  const playedPart = (cost: number, frames: number) => {
+    const dts = moving(cost);
+    while (dts.length < 2) step();
+    const from = clock;
+    while (dts.length < frames) step();
+    return (dts.slice(2).reduce((a, b) => a + b, 0) * 1000) / (clock - from);
+  };
+
   it('follows the clock on a device whose frames are always slow', () => {
-    const dts = moving(400);
-    while (dts.length < 8) step();
-    const played = dts.reduce((a, b) => a + b, 0);
-    const passed = (clock - 400) / 1000;
-    expect(played / passed).toBeGreaterThan(0.95);
+    expect(playedPart(400, 8)).toBeCloseTo(1, 6);
+  });
+
+  it('follows the clock when the browser draws later and gives frames seldom', () => {
+    late = 900;
+    expect(playedPart(1, 8)).toBeCloseTo(1, 6);
   });
 
   it('is never longer than SLOW_STEP, however slow the device', () => {
