@@ -4,7 +4,7 @@
 
 <p><a href="https://planedaro.github.io/planedaro/"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/buttons/docs-light.svg"><img src="docs/readme/buttons/docs-dark.svg" alt="Documentation" height="44"></picture></a> <a href="https://planedaro.github.io/planedaro/playground/"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/buttons/workshop-light.svg"><img src="docs/readme/buttons/workshop-dark.svg" alt="Workshop" height="44"></picture></a> <a href="https://planedaro.github.io/planedaro/guides/galaxy/"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/buttons/galaxy-light.svg"><img src="docs/readme/buttons/galaxy-dark.svg" alt="Galaxies" height="44"></picture></a> <a href="CONTRIBUTING.md"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/buttons/contribute-light.svg"><img src="docs/readme/buttons/contribute-dark.svg" alt="Contribute" height="44"></picture></a></p>
 
-<p><img alt="version" src="https://img.shields.io/badge/version-0.1.0_pre--release-0b0e17?style=for-the-badge&labelColor=0b0e17&color=1f2a4a"> <img alt="license" src="https://img.shields.io/badge/license-MIT-0b0e17?style=for-the-badge&labelColor=0b0e17&color=1f2a4a"> <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-0b0e17?style=for-the-badge&logo=typescript&logoColor=eef0f5"> <img alt="three.js" src="https://img.shields.io/badge/three.js-0b0e17?style=for-the-badge&logo=threedotjs&logoColor=eef0f5"> <img alt="WebGPU" src="https://img.shields.io/badge/WebGPU_+_WebGL_2-0b0e17?style=for-the-badge"></p>
+<p><img alt="version" src="https://img.shields.io/badge/version-0.3.0_pre--release-0b0e17?style=for-the-badge&labelColor=0b0e17&color=1f2a4a"> <img alt="license" src="https://img.shields.io/badge/license-MIT-0b0e17?style=for-the-badge&labelColor=0b0e17&color=1f2a4a"> <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-0b0e17?style=for-the-badge&logo=typescript&logoColor=eef0f5"> <img alt="three.js" src="https://img.shields.io/badge/three.js-0b0e17?style=for-the-badge&logo=threedotjs&logoColor=eef0f5"> <img alt="WebGPU" src="https://img.shields.io/badge/WebGPU_+_WebGL_2-0b0e17?style=for-the-badge"></p>
 
 </div>
 
@@ -20,7 +20,7 @@ Everything is also a drop-in element: `<planedaro-planet>`, `<planedaro-galaxy>`
 
 <h2><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/titles/try-light.svg"><img src="docs/readme/titles/try-dark.svg" alt="Try it" height="58"></picture></h2>
 
-> **Status:** 0.1.0 is a pre-release. The package is **not on npm yet** and the API may still change. Until then, build it from this repository (see below).
+> **Status:** 0.3.0 is a pre-release. The package is **not on npm yet** and the API may still change. Until then, build it from this repository (see below).
 
 **No install needed to look around:** the [playground](https://planedaro.github.io/planedaro/playground/) is the whole workshop on one page.
 

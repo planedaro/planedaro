@@ -2,7 +2,7 @@
 
 Seeded, framework-free planet and galaxy builder for [three.js](https://threejs.org).
 
-> Status: 0.1.0, an internal release. Nothing is published yet and the API may still change.
+> Status: 0.3.0, a pre-release. Nothing is published yet and the API may still change.
 >
 > Full documentation, guides, the API reference and a live playground: <https://planedaro.github.io/planedaro/> (English and Turkish).
 
