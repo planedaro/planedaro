@@ -195,6 +195,12 @@ export interface PlanetRecipe {
    * recipe (and share code) it had before events existed.
    */
   event?: string;
+  /**
+   * K16: the names of the two planets this one was crossed from (the shelf's "Cross"); "?" for a
+   * parent without a name. Left out for every planet that was not crossed. Like `name`, it does
+   * not change the catalogue number.
+   */
+  parents?: [string, string];
   /** Unknown fields from newer versions or extensions, kept as-is (size-limited). */
   extra: Record<string, unknown>;
 }

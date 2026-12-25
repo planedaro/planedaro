@@ -52,6 +52,8 @@ export interface Locale {
     temperament: string;
     motto: string;
     maker: string;
+    /** K16: label before a crossed planet's parents. */
+    parents: string;
     derivedFrom: string;
     none: string;
     /** Shown instead of the catalogue number before birth (K8). */

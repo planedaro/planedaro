@@ -108,6 +108,17 @@ Hand edits are kept: changing a card, a colour or pressing **Mix** keeps every o
 added or changed, and mixes the rest around them. **Sample planet** starts afresh. Edits travel in
 share links, files and the shelf like the rest of the recipe.
 
+## Crossing two planets
+
+On **Shelf and galaxy**, pick two planets as parents (the button with two circles beside each)
+and press **Cross**: a new planet is born that carries something of both. Every card (topic,
+style, dweller, action, mood, climate, secret) comes from one parent or the other, the colours are
+a blend of both, rings, moons and the event come from one of them, and the town grows anew from
+the child's own cards. **Newness** (0 to 1) lets a few cards pick something neither parent had.
+Each press gives another child; one undo step goes back. The child's birth card names its
+parents ("Parents: A × B"). In code: `crossPlanets(a, b, { seed, locks, mutation })` from
+`@planedaro/kit/mixer`.
+
 On the **Mix** tab, **Roads and water** (None, Rivers, Roads, Roads and rivers) lets the mixer lay
 paths by itself. Paths you drew are kept like hand edits; the mixer's own are laid afresh.
 

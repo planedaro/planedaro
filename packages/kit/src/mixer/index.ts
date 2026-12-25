@@ -13,3 +13,4 @@ export * from './show';
 export * from './route';
 export * from './paths';
 export * from './ways';
+export * from './cross';

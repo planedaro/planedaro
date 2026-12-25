@@ -109,6 +109,16 @@ eklediğin ya da değiştirdiğin her eşyayı yerinde tutar, kalanını onları
 **Örnek gezegen** sıfırdan başlar. Düzenlemeler tarifin geri kalanı gibi paylaşım bağlantısıyla,
 dosyayla ve rafla taşınır.
 
+## İki gezegeni birleştirmek
+
+**Raf ve galaksi**'de iki gezegeni ebeveyn seç (her birinin yanındaki iki halkalı düğme) ve
+**Birleştir**'e bas: ikisinden de bir şeyler taşıyan yeni bir gezegen doğar. Her kart (konu,
+üslup, sakin, eylem, hava, iklim, sır) ebeveynlerden birinden gelir, renkler ikisinin karışımıdır,
+halkalar, aylar ve olay ikisinden birinden gelir, kasaba çocuğun kendi kartlarından yeniden kurulur.
+**Yenilik** (0–1) bazı kartların iki ebeveynde de olmayan bir şey seçmesine izin verir. Her basış
+başka bir çocuk verir; tek geri alma adımı geri döner. Çocuğun doğum kartında ebeveynleri yazar
+("Ebeveynler: A × B"). Kodda: `@planedaro/kit/mixer` içinden `crossPlanets(a, b, { seed, locks, mutation })`.
+
 **Karıştır** sekmesindeki **Yollar ve su** (Yok, Nehirler, Yollar, Yollar ve nehirler) yolları
 karıştırıcıya döşetir. Senin çizdiğin yollar elle yapılanlar gibi korunur; karıştırıcınınkiler
 her seferinde yeniden döşenir.
