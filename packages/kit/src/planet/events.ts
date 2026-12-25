@@ -5,6 +5,12 @@
  *  - `atomize`  the planet turns to a cloud of sparkling dust that swirls and gathers again,
  *  - `sprout`   the planet grows from a seed and its objects sprout one after another,
  *  - `quake`    the ground shakes, objects hop, dust puffs up, everything settles.
+ *  - `black-hole` everything spirals into a hole above the planet and is thrown back (K15b),
+ *  - `eclipse`  the moon covers the sun and the town goes dark for a moment,
+ *  - `meteors`  shooting stars land all over, objects hop where they strike,
+ *  - `day-night` a whole day in seconds: the sun sets, the lamps come on, the sun is back,
+ *  - `fireworks` rockets burst above a darkened town that hops to every bang,
+ *  - `card-out` the planet slips away and pops out of a shaking card.
  *
  * Like the show, an event is a pure function of time: `pieceMove` and `bodyMove` give where
  * everything is at a moment, so a time slider, a still planet and a recording agree, and at the
@@ -25,6 +31,7 @@ import {
   type Object3D,
 } from 'three';
 import { hash32 } from '../core/rng';
+import { BURSTS, HOLE_AT, METEORS, makeEventProps } from './event-props';
 
 /** How long each event lasts, in seconds. */
 export const EVENT_SECONDS: Readonly<Record<string, number>> = {
@@ -32,6 +39,12 @@ export const EVENT_SECONDS: Readonly<Record<string, number>> = {
   atomize: 4.4,
   sprout: 3.6,
   quake: 2.8,
+  'black-hole': 4.8,
+  eclipse: 5.2,
+  meteors: 4.6,
+  'day-night': 6,
+  fireworks: 5,
+  'card-out': 4,
 };
 
 /** How long the calm event (reduced motion) lasts, whatever the event. */
@@ -97,6 +110,24 @@ function tangents(up: Vector3, t1: Vector3, t2: Vector3) {
   if (Math.abs(up.y) > 0.9) t1.set(1, 0, 0);
   t1.cross(up).normalize();
   t2.copy(up).cross(t1).normalize();
+}
+
+/**
+ * How far night has fallen at moment `t` of an event (0 day, 1 night), on a planet whose own mood
+ * sits at `base`. An eclipse and fireworks darken it; a day in seconds goes to the other side and
+ * back (a night planet sees a day). `base` again outside the event, at its ends and when calm.
+ */
+export function eventNight(kind: string | undefined, t: number, base: number, calm: boolean): number {
+  const len = eventSeconds(kind, calm);
+  if (!len || calm || t <= 0 || t >= len) return base;
+  const u = t / len;
+  if (kind === 'eclipse') return base + (1 - base) * smooth(0.26, 0.48, u) * (1 - smooth(0.58, 0.8, u));
+  if (kind === 'fireworks') return base + (1 - base) * 0.85 * smooth(0, 0.12, u) * (1 - smooth(0.88, 1, u));
+  if (kind === 'day-night') {
+    const other = base > 0.5 ? 0 : 1;
+    return base + (other - base) * smooth(0.22, 0.42, u) * (1 - smooth(0.58, 0.78, u));
+  }
+  return base;
 }
 
 const ta = new Vector3();
@@ -189,8 +220,64 @@ export function pieceMove(
     out.angle = Math.sin((u * 11 + ph) * Math.PI * 2) * 0.22 * env;
     return out;
   }
+  if (kind === 'black-hole') {
+    // Drawn in along a tightening spiral, one after another; thrown back the same way, faster.
+    const late = 0.16 * rnd(s, 1);
+    const w = smooth(0.12 + late, 0.46 + late, u) * (1 - smooth(0.7 + late * 0.3, 0.92, u));
+    if (w === 0) return out;
+    const turn = w * Math.PI * 2 * (1 + rnd(s, 2) * 0.5);
+    // Round the planet, never through it: the height grows while the direction turns to the hole.
+    const from = piece.pivot.length();
+    const tilt = Math.acos(Math.max(-1, Math.min(1, piece.pivot.y / (from || 1)))) * (1 - w);
+    const around = Math.atan2(piece.pivot.x, piece.pivot.z) + turn;
+    const far = from + (HOLE_AT.y * R - from) * w + 0.3 * R * Math.sin(w * Math.PI);
+    out.offset
+      .set(Math.sin(tilt) * Math.sin(around), Math.cos(tilt), Math.sin(tilt) * Math.cos(around))
+      .multiplyScalar(far)
+      .sub(piece.pivot);
+    out.scale = Math.max(1e-4, 1 - w);
+    out.axis.set(rnd(s, 3) - 0.5, 0.6, rnd(s, 4) - 0.5).normalize();
+    out.angle = turn;
+    return out;
+  }
+  if (kind === 'eclipse') {
+    // The town holds its breath while the light is gone.
+    out.scale = 1 - 0.05 * smooth(0.3, 0.48, u) * (1 - smooth(0.58, 0.74, u));
+    return out;
+  }
+  if (kind === 'meteors') {
+    // A hop away from every strike close by.
+    let hop = 0;
+    for (const m of METEORS) {
+      const near = 1 - Math.acos(Math.max(-1, Math.min(1, m.to.dot(piece.up)))) / 0.9;
+      const after = (u - m.lands) / 0.11;
+      if (near > 0 && after > 0 && after < 1) hop += near * Math.sin(after * Math.PI);
+    }
+    out.offset.copy(piece.up).multiplyScalar(R * 0.12 * Math.min(1, hop));
+    return out;
+  }
+  if (kind === 'fireworks') {
+    // A little jump of joy at every bang.
+    let hop = 0;
+    for (const b of BURSTS) {
+      const after = (u - b.when - 0.02 * rnd(s, 1)) / 0.08;
+      if (after > 0 && after < 1) hop = Math.max(hop, Math.sin(after * Math.PI));
+    }
+    out.offset.copy(piece.up).multiplyScalar(R * 0.045 * (0.5 + 0.5 * rnd(s, 2)) * hop);
+    return out;
+  }
+  if (kind === 'day-night') {
+    // Asleep in the dark, a small stretch in the morning.
+    out.scale = 1 - 0.06 * smooth(0.26, 0.44, u) * (1 - smooth(0.6, 0.78, u));
+    const wake = (u - 0.78) / 0.14;
+    if (wake > 0 && wake < 1) out.offset.copy(piece.up).multiplyScalar(R * 0.04 * Math.sin(wake * Math.PI));
+    return out;
+  }
   return out;
 }
+
+/** Events with something in the sky: the planet steps back to make room for it in the picture. */
+const SKY_EVENTS = new Set(['black-hole', 'eclipse', 'meteors', 'day-night', 'fireworks']);
 
 /** What the whole planet does at moment `t` of event `kind` (rest outside the event and at its ends). */
 export function bodyMove(kind: string, t: number, R: number, calm: boolean, out: BodyMove): BodyMove {
@@ -225,6 +312,32 @@ export function bodyMove(kind: string, t: number, R: number, calm: boolean, out:
     // From a seed: it rests tiny for a moment, then grows with a soft overshoot.
     const g = (u - 0.06) / 0.3;
     out.scale = g <= 0 ? 0.06 : g >= 1 ? 1 : 0.06 + 0.94 * backOut(g);
+    return out;
+  }
+  if (SKY_EVENTS.has(kind)) out.scale = 1 - 0.28 * smooth(0, 0.12, u) * (1 - smooth(0.88, 1, u));
+  if (kind === 'black-hole') {
+    // The planet strains towards the hole and is let go.
+    const pull = smooth(0.1, 0.5, u) * (1 - smooth(0.72, 0.86, u));
+    out.shake.copy(HOLE_AT).multiplyScalar(R * 0.05 * pull);
+    out.shake.x += Math.sin(u * 150) * R * 0.008 * pull;
+    out.scale *= 1 - 0.06 * pull;
+    out.orbit = 1 - 0.12 * pull;
+    return out;
+  }
+  if (kind === 'meteors') {
+    let jolt = 0;
+    for (const m of METEORS) {
+      const after = (u - m.lands) / 0.04;
+      if (after > 0 && after < 1) jolt = Math.max(jolt, 1 - after);
+    }
+    const w = R * 0.008 * jolt;
+    out.shake.set(Math.sin(u * 190) * w, Math.sin(u * 230 + 1) * w, 0);
+    return out;
+  }
+  if (kind === 'card-out') {
+    // Gone into the card, then out of it with a pop.
+    if (u < 0.5) out.scale = Math.max(1e-3, 1 - smooth(0.02, 0.18, u));
+    else out.scale = Math.max(1e-3, backOut((u - 0.5) / 0.3));
     return out;
   }
   if (kind === 'quake') {
@@ -276,15 +389,17 @@ export interface EventRig {
   readonly kind: string;
   /** Seconds the event lasts. */
   readonly length: number;
-  /** The `atomize` dust cloud (add it to the planet), or null. */
+  /** What the event adds to the planet (dust, a black hole, a sun and moon…), or null. */
   readonly object: Object3D | null;
-  /** Triangles the rig adds (the dust cloud). */
+  /** True when `object` must be turned to the camera (sky bodies, the card). */
+  readonly facing: boolean;
+  /** Triangles the rig adds. */
   readonly triangles: number;
   /**
    * Poses the body, the merged meshes and the markers for event moment `t` (seconds). Outside
-   * the event everything goes back to rest once. Returns true when markers moved.
+   * the event everything goes back to rest once. `night` is the planet's own (0 day, 1 night). Returns true when markers moved.
    */
-  apply(t: number): boolean;
+  apply(t: number, night?: number): boolean;
   /** Adds the event's move at moment `t` to a moving piece's object, posed this frame. */
   movePosed(piece: number, t: number, o: Object3D): void;
   dispose(): void;
@@ -348,6 +463,7 @@ export function makeEventRig(input: EventRigInput): EventRig {
     dust.count = DUST_GRAINS;
     dust.visible = false;
   }
+  const props = calm ? null : makeEventProps(kind, R, input.seed, input.colors);
   const zero = new Matrix4().makeScale(0, 0, 0);
   const gm = new Matrix4();
   const placeDust = (u: number) => {
@@ -417,14 +533,16 @@ export function makeEventRig(input: EventRigInput): EventRig {
     }
     input.marks.forEach((m, j) => m.points.forEach((p, k) => p.copy(marksRest[j]![k]!)));
     placeDust(-1);
+    props?.place(-1);
   };
 
   return {
     kind,
     length,
-    object: dust,
-    triangles: dust ? DUST_GRAINS * 8 : 0,
-    apply(t) {
+    object: dust ?? props?.object ?? null,
+    facing: props?.facing ?? false,
+    triangles: dust ? DUST_GRAINS * 8 : (props?.triangles ?? 0),
+    apply(t, night = 0) {
       if (!length || t < 0 || t >= length) {
         if (!dirty) return false;
         dirty = false;
@@ -442,6 +560,12 @@ export function makeEventRig(input: EventRigInput): EventRig {
         input.orbit.scale.copy(orbitRest.s).multiplyScalar(body.scale * body.orbit);
       }
       placeDust(t / length);
+      if (props) {
+        props.place(t / length, night > 0.5);
+        // What happens over the ground goes with the planet; the sky stays where it is.
+        if (!props.facing) props.object.position.copy(body.shake);
+        if (!props.facing) props.object.scale.setScalar(body.scale);
+      }
       // Pieces: only when they move (the calm event and atomize keep the merged meshes still
       // relative to the body, except atomize's small sink).
       let any = false;
@@ -520,6 +644,7 @@ export function makeEventRig(input: EventRigInput): EventRig {
       o.matrix.decompose(o.position, o.quaternion, o.scale);
     },
     dispose() {
+      props?.dispose();
       if (dust) {
         dust.geometry.dispose();
         (dust.material as MeshBasicMaterial).dispose();

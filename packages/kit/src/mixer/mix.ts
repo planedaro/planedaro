@@ -12,6 +12,7 @@
  *  - action, secret (K7): kept in the recipe; the planet builder plays them (finale, secret).
  */
 
+import { packsIn } from '../core/packs';
 import { dsin, dcos } from '../core/dmath';
 import {
   ACTIONS,
@@ -20,7 +21,7 @@ import {
   MOODS,
   MOON_KINDS,
   ORBIT_MOTION,
-  RING_STYLES,
+  MIXED_RING_STYLES,
   SECRETS,
 } from '../core/catalog';
 import {
@@ -713,10 +714,14 @@ export function mixPlanet(input: MixInput): MixResult {
     nodes,
     show: rule.show ? topicShow(nodes, seed, rule.show) : defaultShow(nodes, seed),
   };
-  if (paths.length) {
-    // Same key order as the validator's (paths before extra), so the recipe passes unchanged.
+  const packs = packsIn(recipe);
+  if (paths.length || packs.length) {
+    // Same key order as the validator's (paths and packs before extra), so it passes unchanged.
     const { extra, ...rest } = recipe;
-    return { recipe: { ...rest, paths, extra }, notes };
+    return {
+      recipe: { ...rest, ...(paths.length ? { paths } : {}), ...(packs.length ? { packs } : {}), extra },
+      notes,
+    };
   }
   return { recipe, notes };
 }
@@ -757,7 +762,7 @@ export function mixOrbiters(
       inner,
       outer,
       tilt: i === 0 ? grid(rr.float(-0.06, 0.06), 0.01) : rings[0]!.tilt,
-      style: rr.pick(RING_STYLES),
+      style: rr.pick(MIXED_RING_STYLES),
       color: rr.chance(0.6) ? null : rr.pick(colors),
     });
     inner = Math.min(3.5, grid(outer + rr.float(0.04, 0.14), 0.01));

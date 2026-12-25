@@ -213,6 +213,18 @@ export const FAMILIES = [
  */
 export const CREATURE_FAMILIES = ['cat', 'dog', 'robot', 'bird', 'fox', 'fish', 'owl', 'snail'] as const;
 
+const creatures = new Set<string>(CREATURE_FAMILIES);
+
+/** Whether a family is a living creature (the validator limits how many a planet has). */
+export function isCreatureFamily(id: string): boolean {
+  return creatures.has(id);
+}
+
+/** Tells the validator that a pack's family is a living creature (`registerPack()` does it). */
+export function registerCreatureFamily(id: string): void {
+  creatures.add(id);
+}
+
 /** How a sketch becomes a 3D object. */
 export const CONVERSIONS = ['extrude', 'lathe', 'inflate', 'paper'] as const;
 
@@ -240,7 +252,23 @@ export const MOTIONS = [
 export const ORBIT_MOTION = { radius: 0.012, seconds: 7 } as const;
 
 /** Looks a planet ring can have. */
-export const RING_STYLES = ['flat', 'lined', 'grainy', 'dust'] as const;
+export const RING_STYLES = [
+  'flat',
+  'lined',
+  'grainy',
+  'dust',
+  // K14b: chosen by hand (the mixer keeps to the first four, so old seeds keep their rings).
+  'bulbs',
+  'notes',
+  'ticker',
+  'paper',
+  'yarn',
+  'ice',
+  'crystal',
+  'flowers',
+] as const;
+/** The ring styles the mixer picks from: the four it has always had (see `RING_STYLES`). */
+export const MIXED_RING_STYLES = RING_STYLES.slice(0, 4);
 /** Kinds of moon: rock, ice, lava and crystal. */
 export const MOON_KINDS = ['rock', 'ice', 'lava', 'crystal'] as const;
 /** Mirror symmetry of a sketch: none, across x or across y. */
@@ -251,9 +279,66 @@ export const PATH_KINDS = ['road', 'trail', 'river'] as const;
 /**
  * K15: events, shows the whole planet plays when it is poked, before the show's cues: break
  * into pieces and come back together, turn to sparkling dust and gather again, grow from a
- * seed, shake in a quake. A recipe has at most one (`PlanetRecipe.event`).
+ * seed, shake in a quake; K15b: be pulled into a black hole and thrown back, stand under an
+ * eclipse, a meteor shower or fireworks, live a day in seconds, pop out of a card. A recipe has at
+ * most one (`PlanetRecipe.event`).
  */
-export const EVENTS = ['shatter', 'atomize', 'sprout', 'quake'] as const;
+export const EVENTS = [
+  'shatter',
+  'atomize',
+  'sprout',
+  'quake',
+  'black-hole',
+  'eclipse',
+  'meteors',
+  'day-night',
+  'fireworks',
+  'card-out',
+] as const;
+
+/**
+ * K14: accessories the whole planet wears (`PlanetRecipe.accessories`), not standing in a
+ * surface cell: headphones over the top, a hat on the north pole, a scarf round the equator.
+ * Append only (a share code stores the id).
+ */
+export const ACCESSORIES = [
+  'headphones',
+  'earmuffs',
+  'top-hat',
+  'beanie',
+  'crown',
+  'party-hat',
+  'wizard-hat',
+  'flower-crown',
+  'antennae',
+  'scarf',
+  'bow-tie',
+  'glasses',
+] as const;
+
+/** Where an accessory sits on the planet. Two that share a place cannot be worn together. */
+export type AccessoryPlace = 'head' | 'ears' | 'neck' | 'face' | 'features';
+
+/** The places each accessory takes (headphones take the ears and, with their band, the head). */
+export const ACCESSORY_PLACES: Record<string, readonly AccessoryPlace[]> = {
+  headphones: ['ears', 'head'],
+  earmuffs: ['ears', 'head'],
+  'top-hat': ['head'],
+  beanie: ['head'],
+  crown: ['head'],
+  'party-hat': ['head'],
+  'wizard-hat': ['head'],
+  'flower-crown': ['head'],
+  antennae: ['head'],
+  scarf: ['neck'],
+  'bow-tie': ['neck'],
+  glasses: ['face'],
+};
+
+/** The places an accessory takes; one added through the registry without a place takes none. */
+export function accessoryPlaces(kind: string): readonly AccessoryPlace[] {
+  return Object.hasOwn(ACCESSORY_PLACES, kind) ? ACCESSORY_PLACES[kind]! : [];
+}
 
 /**
  * How strongly each card points to each trait. Used by `temperament()`.

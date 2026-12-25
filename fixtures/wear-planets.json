@@ -1,0 +1,6378 @@
+{
+  "note": "K14a: frozen planets wearing accessories (all 12 kinds across 9 planets, every style), for the accessory screenshot tests. Never regenerate to make a test pass.",
+  "planets": [
+    {
+      "v": 2,
+      "kind": "planet",
+      "seed": 1209,
+      "name": "wear top-hat scarf",
+      "by": "",
+      "born": null,
+      "from": null,
+      "mix": {
+        "topic": "clockwork",
+        "style": "steam-copper",
+        "dweller": "nobody",
+        "action": "mends",
+        "mood": "golden-dusk",
+        "climate": "stone",
+        "secret": "none",
+        "tempo": 0.5
+      },
+      "palette": {
+        "main": "#b5673a",
+        "accent": "#c9a24e",
+        "extra": []
+      },
+      "body": {
+        "material": "copper-plates",
+        "size": "mid",
+        "wear": 0.44
+      },
+      "atmosphere": {
+        "glow": 0.35,
+        "clouds": 0,
+        "tint": null
+      },
+      "rings": [],
+      "moons": [],
+      "nodes": [
+        {
+          "id": "n1",
+          "params": {
+            "kind": "tower",
+            "size": 1.07,
+            "face": "dots",
+            "gear": true,
+            "wall": "plaster"
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": ["spin"],
+          "slots": {},
+          "family": "clock",
+          "at": [0, 0.78]
+        },
+        {
+          "id": "n2",
+          "params": {
+            "floors": 2,
+            "width": 0.181,
+            "depth": 0.154,
+            "roof": "gable",
+            "chimneys": 2,
+            "wall": "plaster"
+          },
+          "rot": 0.98,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.127, 0.74]
+        },
+        {
+          "id": "n3",
+          "params": {
+            "floors": 3,
+            "width": 0.212,
+            "depth": 0.157,
+            "roof": "dome",
+            "chimneys": 0,
+            "wall": "plaster"
+          },
+          "rot": 0.96,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "house",
+          "at": [0.0595, 0.904]
+        },
+        {
+          "id": "n4",
+          "params": {
+            "floors": 3,
+            "width": 0.21,
+            "depth": 0.158,
+            "roof": "hip",
+            "chimneys": 1,
+            "wall": "plaster"
+          },
+          "rot": 0.03,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.8995, 0.682]
+        },
+        {
+          "id": "n5",
+          "params": {
+            "floors": 2,
+            "width": 0.175,
+            "depth": 0.124,
+            "roof": "dome",
+            "chimneys": 2,
+            "wall": "plaster"
+          },
+          "rot": 0.97,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.8645, 0.897]
+        },
+        {
+          "id": "n6",
+          "params": {
+            "floors": 3,
+            "width": 0.156,
+            "depth": 0.146,
+            "roof": "hip",
+            "chimneys": 2,
+            "wall": "brick"
+          },
+          "rot": 0.98,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.973, 0.6735]
+        },
+        {
+          "id": "n7",
+          "params": {
+            "shape": "octagon",
+            "height": 0.258,
+            "radius": 0.058,
+            "top": "tank",
+            "bands": 2
+          },
+          "rot": 0.98,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.022, 0.6795]
+        },
+        {
+          "id": "n8",
+          "params": {
+            "shape": "octagon",
+            "height": 0.305,
+            "radius": 0.041,
+            "top": "lookout",
+            "bands": 4
+          },
+          "rot": 0.03,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.141, 0.8305]
+        },
+        {
+          "id": "n9",
+          "params": {
+            "floors": 1,
+            "width": 0.155,
+            "depth": 0.133,
+            "roof": "hip",
+            "chimneys": 1,
+            "wall": "brick"
+          },
+          "rot": 0.85,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.44, 0.4585]
+        },
+        {
+          "id": "n10",
+          "params": {
+            "floors": 3,
+            "width": 0.2,
+            "depth": 0.136,
+            "roof": "hip",
+            "chimneys": 2,
+            "wall": "plaster"
+          },
+          "rot": 0.24,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.5375, 0.3805]
+        },
+        {
+          "id": "n11",
+          "params": {
+            "floors": 3,
+            "width": 0.203,
+            "depth": 0.128,
+            "roof": "gable",
+            "chimneys": 0,
+            "wall": "brick"
+          },
+          "rot": 0.91,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "house",
+          "at": [0.559, 0.5915]
+        },
+        {
+          "id": "n12",
+          "params": {
+            "shape": "round",
+            "height": 0.325,
+            "radius": 0.056,
+            "top": "tank",
+            "bands": 4
+          },
+          "rot": 0.85,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.48, 0.5825]
+        },
+        {
+          "id": "n13",
+          "params": {
+            "kind": "post",
+            "size": 0.871,
+            "face": "roman",
+            "gear": true,
+            "wall": "brick"
+          },
+          "rot": 0.66,
+          "scale": 1,
+          "colors": {},
+          "motion": ["spin"],
+          "slots": {},
+          "family": "clock",
+          "at": [0.2915, 0.4305]
+        },
+        {
+          "id": "n14",
+          "params": {
+            "height": 0.12,
+            "cage": "round",
+            "arms": 1
+          },
+          "rot": 0.4,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.455, 0.5745]
+        },
+        {
+          "id": "n15",
+          "params": {
+            "height": 0.119,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.89,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.442, 0.507]
+        },
+        {
+          "id": "n16",
+          "params": {
+            "height": 0.132,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.75,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.165, 0.8555]
+        },
+        {
+          "id": "n17",
+          "params": {
+            "height": 0.115,
+            "cage": "square",
+            "arms": 1
+          },
+          "rot": 0.23,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.0285, 0.6305]
+        },
+        {
+          "id": "n18",
+          "params": {
+            "height": 0.158,
+            "cage": "square",
+            "arms": 1
+          },
+          "rot": 0.86,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.046, 0.651]
+        },
+        {
+          "id": "n19",
+          "params": {
+            "height": 0.126,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.27,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.865, 0.694]
+        },
+        {
+          "id": "n20",
+          "params": {
+            "height": 0.129,
+            "cage": "round",
+            "arms": 1
+          },
+          "rot": 0.2,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.423, 0.4135]
+        },
+        {
+          "id": "n21",
+          "params": {
+            "height": 0.084,
+            "bend": 0.157,
+            "crown": "round",
+            "crownSize": 1.016,
+            "planter": false
+          },
+          "rot": 0.04,
+          "scale": 1.12,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.001, 0.6125]
+        },
+        {
+          "id": "n22",
+          "params": {
+            "height": 0.116,
+            "bend": 0.457,
+            "crown": "cluster",
+            "crownSize": 0.949,
+            "planter": false
+          },
+          "rot": 0.03,
+          "scale": 0.93,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.855, 0.802]
+        },
+        {
+          "id": "n23",
+          "params": {
+            "height": 0.092,
+            "bend": 0.348,
+            "crown": "cluster",
+            "crownSize": 1.172,
+            "planter": false
+          },
+          "rot": 1,
+          "scale": 1.04,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.073, 0.7205]
+        },
+        {
+          "id": "n24",
+          "params": {
+            "height": 0.106,
+            "bend": 0.378,
+            "crown": "round",
+            "crownSize": 0.803,
+            "planter": false
+          },
+          "rot": 0.97,
+          "scale": 1.14,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.9545, 0.7505]
+        },
+        {
+          "id": "n25",
+          "params": {
+            "height": 0.144,
+            "bend": 0.631,
+            "crown": "cluster",
+            "crownSize": 0.918,
+            "planter": false
+          },
+          "rot": 0.99,
+          "scale": 1.05,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.927, 0.7665]
+        },
+        {
+          "id": "n26",
+          "params": {
+            "height": 0.095,
+            "bend": 0.389,
+            "crown": "round",
+            "crownSize": 0.859,
+            "planter": false
+          },
+          "rot": 0.99,
+          "scale": 1.09,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.055, 0.756]
+        },
+        {
+          "id": "n27",
+          "params": {
+            "height": 0.135,
+            "bend": 0.078,
+            "crown": "cone",
+            "crownSize": 1.026,
+            "planter": false
+          },
+          "rot": 0.76,
+          "scale": 1.08,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.3585, 0.3655]
+        },
+        {
+          "id": "n28",
+          "params": {
+            "height": 0.099,
+            "bend": 0.885,
+            "crown": "cluster",
+            "crownSize": 1.196,
+            "planter": false
+          },
+          "rot": 0.73,
+          "scale": 1.01,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.226, 0.1475]
+        },
+        {
+          "id": "n29",
+          "params": {
+            "height": 0.104,
+            "bend": 0.367,
+            "crown": "cluster",
+            "crownSize": 0.888,
+            "planter": true
+          },
+          "rot": 0.8,
+          "scale": 0.94,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.5855, 0.3655]
+        },
+        {
+          "id": "n30",
+          "params": {
+            "height": 0.136,
+            "bend": 0.498,
+            "crown": "round",
+            "crownSize": 1.076,
+            "planter": true
+          },
+          "rot": 0.71,
+          "scale": 0.92,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.2625, 0.287]
+        },
+        {
+          "id": "n31",
+          "params": {
+            "height": 0.131,
+            "bend": 0.531,
+            "crown": "round",
+            "crownSize": 0.838,
+            "planter": false
+          },
+          "rot": 0.31,
+          "scale": 1.07,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.5565, 0.305]
+        },
+        {
+          "id": "n32",
+          "params": {
+            "height": 0.127,
+            "bend": 0.709,
+            "crown": "cluster",
+            "crownSize": 0.97,
+            "planter": false
+          },
+          "rot": 0.95,
+          "scale": 1.09,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.315, 0.1925]
+        },
+        {
+          "id": "n33",
+          "params": {
+            "radius": 0.013,
+            "lift": 0.03,
+            "valve": false,
+            "gauge": false
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n9", "n12"]
+        },
+        {
+          "id": "n34",
+          "params": {
+            "radius": 0.012,
+            "lift": 0.039,
+            "valve": false,
+            "gauge": true
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n6", "n7"]
+        },
+        {
+          "id": "n35",
+          "params": {
+            "radius": 0.009,
+            "lift": 0.047,
+            "valve": true,
+            "gauge": true
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n4", "n6"]
+        }
+      ],
+      "sketches": {},
+      "show": [
+        {
+          "t": 0,
+          "node": "n1",
+          "do": "chime"
+        },
+        {
+          "t": 0.6,
+          "node": "n2",
+          "do": "puff"
+        },
+        {
+          "t": 0.95,
+          "node": "n3",
+          "do": "puff"
+        },
+        {
+          "t": 1.3,
+          "node": "n4",
+          "do": "puff"
+        },
+        {
+          "t": 1.65,
+          "node": "n5",
+          "do": "puff"
+        },
+        {
+          "t": 2.2,
+          "node": "n14",
+          "do": "blink"
+        },
+        {
+          "t": 2.4,
+          "node": "n15",
+          "do": "blink"
+        },
+        {
+          "t": 2.6,
+          "node": "n16",
+          "do": "blink"
+        },
+        {
+          "t": 2.8,
+          "node": "n17",
+          "do": "blink"
+        },
+        {
+          "t": 3.45,
+          "node": "n21",
+          "do": "shake"
+        },
+        {
+          "t": 3.8,
+          "node": "n22",
+          "do": "shake"
+        },
+        {
+          "t": 4.05,
+          "node": "n23",
+          "do": "shake"
+        }
+      ],
+      "accessories": [
+        {
+          "kind": "top-hat",
+          "color": null,
+          "tilt": 0.03
+        },
+        {
+          "kind": "scarf",
+          "color": null,
+          "tilt": 0
+        }
+      ],
+      "extra": {}
+    },
+    {
+      "v": 2,
+      "kind": "planet",
+      "seed": 1209,
+      "name": "wear headphones glasses",
+      "by": "",
+      "born": null,
+      "from": null,
+      "mix": {
+        "topic": "clockwork",
+        "style": "origami",
+        "dweller": "nobody",
+        "action": "mends",
+        "mood": "busy-noon",
+        "climate": "ocean",
+        "secret": "none",
+        "tempo": 0.5
+      },
+      "palette": {
+        "main": "#c0533e",
+        "accent": "#e0b34a",
+        "extra": []
+      },
+      "body": {
+        "material": "folded-paper",
+        "size": "mid",
+        "wear": 0.44
+      },
+      "atmosphere": {
+        "glow": 0.35,
+        "clouds": 0,
+        "tint": null
+      },
+      "rings": [],
+      "moons": [],
+      "nodes": [
+        {
+          "id": "n1",
+          "params": {
+            "kind": "tower",
+            "size": 1.07,
+            "face": "dots",
+            "gear": true,
+            "wall": "plaster"
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": ["spin"],
+          "slots": {},
+          "family": "clock",
+          "at": [0, 0.78]
+        },
+        {
+          "id": "n2",
+          "params": {
+            "floors": 2,
+            "width": 0.181,
+            "depth": 0.154,
+            "roof": "gable",
+            "chimneys": 2,
+            "wall": "plaster"
+          },
+          "rot": 0.98,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.127, 0.74]
+        },
+        {
+          "id": "n3",
+          "params": {
+            "floors": 3,
+            "width": 0.212,
+            "depth": 0.157,
+            "roof": "dome",
+            "chimneys": 0,
+            "wall": "plaster"
+          },
+          "rot": 0.96,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "house",
+          "at": [0.0595, 0.904]
+        },
+        {
+          "id": "n4",
+          "params": {
+            "floors": 3,
+            "width": 0.21,
+            "depth": 0.158,
+            "roof": "hip",
+            "chimneys": 1,
+            "wall": "plaster"
+          },
+          "rot": 0.03,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.8995, 0.682]
+        },
+        {
+          "id": "n5",
+          "params": {
+            "floors": 2,
+            "width": 0.175,
+            "depth": 0.124,
+            "roof": "dome",
+            "chimneys": 2,
+            "wall": "plaster"
+          },
+          "rot": 0.97,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.8645, 0.897]
+        },
+        {
+          "id": "n6",
+          "params": {
+            "floors": 3,
+            "width": 0.156,
+            "depth": 0.146,
+            "roof": "hip",
+            "chimneys": 2,
+            "wall": "brick"
+          },
+          "rot": 0.98,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.973, 0.6735]
+        },
+        {
+          "id": "n7",
+          "params": {
+            "shape": "octagon",
+            "height": 0.258,
+            "radius": 0.058,
+            "top": "tank",
+            "bands": 2
+          },
+          "rot": 0.98,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.022, 0.6795]
+        },
+        {
+          "id": "n8",
+          "params": {
+            "shape": "octagon",
+            "height": 0.305,
+            "radius": 0.041,
+            "top": "lookout",
+            "bands": 4
+          },
+          "rot": 0.03,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.141, 0.8305]
+        },
+        {
+          "id": "n9",
+          "params": {
+            "floors": 1,
+            "width": 0.155,
+            "depth": 0.133,
+            "roof": "hip",
+            "chimneys": 1,
+            "wall": "brick"
+          },
+          "rot": 0.85,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.44, 0.4585]
+        },
+        {
+          "id": "n10",
+          "params": {
+            "floors": 3,
+            "width": 0.2,
+            "depth": 0.136,
+            "roof": "hip",
+            "chimneys": 2,
+            "wall": "plaster"
+          },
+          "rot": 0.24,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.5375, 0.3805]
+        },
+        {
+          "id": "n11",
+          "params": {
+            "floors": 3,
+            "width": 0.203,
+            "depth": 0.128,
+            "roof": "gable",
+            "chimneys": 0,
+            "wall": "brick"
+          },
+          "rot": 0.91,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "house",
+          "at": [0.559, 0.5915]
+        },
+        {
+          "id": "n12",
+          "params": {
+            "shape": "round",
+            "height": 0.325,
+            "radius": 0.056,
+            "top": "tank",
+            "bands": 4
+          },
+          "rot": 0.85,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.48, 0.5825]
+        },
+        {
+          "id": "n13",
+          "params": {
+            "kind": "post",
+            "size": 0.871,
+            "face": "roman",
+            "gear": true,
+            "wall": "brick"
+          },
+          "rot": 0.66,
+          "scale": 1,
+          "colors": {},
+          "motion": ["spin"],
+          "slots": {},
+          "family": "clock",
+          "at": [0.2915, 0.4305]
+        },
+        {
+          "id": "n14",
+          "params": {
+            "height": 0.12,
+            "cage": "round",
+            "arms": 1
+          },
+          "rot": 0.4,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.455, 0.5745]
+        },
+        {
+          "id": "n15",
+          "params": {
+            "height": 0.119,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.89,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.442, 0.507]
+        },
+        {
+          "id": "n16",
+          "params": {
+            "height": 0.132,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.75,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.165, 0.8555]
+        },
+        {
+          "id": "n17",
+          "params": {
+            "height": 0.115,
+            "cage": "square",
+            "arms": 1
+          },
+          "rot": 0.23,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.0285, 0.6305]
+        },
+        {
+          "id": "n18",
+          "params": {
+            "height": 0.158,
+            "cage": "square",
+            "arms": 1
+          },
+          "rot": 0.86,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.046, 0.651]
+        },
+        {
+          "id": "n19",
+          "params": {
+            "height": 0.126,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.27,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.865, 0.694]
+        },
+        {
+          "id": "n20",
+          "params": {
+            "height": 0.129,
+            "cage": "round",
+            "arms": 1
+          },
+          "rot": 0.2,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.423, 0.4135]
+        },
+        {
+          "id": "n21",
+          "params": {
+            "height": 0.084,
+            "bend": 0.157,
+            "crown": "round",
+            "crownSize": 1.016,
+            "planter": false
+          },
+          "rot": 0.04,
+          "scale": 1.12,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.001, 0.6125]
+        },
+        {
+          "id": "n22",
+          "params": {
+            "height": 0.116,
+            "bend": 0.457,
+            "crown": "cluster",
+            "crownSize": 0.949,
+            "planter": false
+          },
+          "rot": 0.03,
+          "scale": 0.93,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.855, 0.802]
+        },
+        {
+          "id": "n23",
+          "params": {
+            "height": 0.092,
+            "bend": 0.348,
+            "crown": "cluster",
+            "crownSize": 1.172,
+            "planter": false
+          },
+          "rot": 1,
+          "scale": 1.04,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.073, 0.7205]
+        },
+        {
+          "id": "n24",
+          "params": {
+            "height": 0.106,
+            "bend": 0.378,
+            "crown": "round",
+            "crownSize": 0.803,
+            "planter": false
+          },
+          "rot": 0.97,
+          "scale": 1.14,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.9545, 0.7505]
+        },
+        {
+          "id": "n25",
+          "params": {
+            "height": 0.144,
+            "bend": 0.631,
+            "crown": "cluster",
+            "crownSize": 0.918,
+            "planter": false
+          },
+          "rot": 0.99,
+          "scale": 1.05,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.927, 0.7665]
+        },
+        {
+          "id": "n26",
+          "params": {
+            "height": 0.095,
+            "bend": 0.389,
+            "crown": "round",
+            "crownSize": 0.859,
+            "planter": false
+          },
+          "rot": 0.99,
+          "scale": 1.09,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.055, 0.756]
+        },
+        {
+          "id": "n27",
+          "params": {
+            "height": 0.135,
+            "bend": 0.078,
+            "crown": "cone",
+            "crownSize": 1.026,
+            "planter": false
+          },
+          "rot": 0.76,
+          "scale": 1.08,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.3585, 0.3655]
+        },
+        {
+          "id": "n28",
+          "params": {
+            "height": 0.099,
+            "bend": 0.885,
+            "crown": "cluster",
+            "crownSize": 1.196,
+            "planter": false
+          },
+          "rot": 0.73,
+          "scale": 1.01,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.226, 0.1475]
+        },
+        {
+          "id": "n29",
+          "params": {
+            "height": 0.104,
+            "bend": 0.367,
+            "crown": "cluster",
+            "crownSize": 0.888,
+            "planter": true
+          },
+          "rot": 0.8,
+          "scale": 0.94,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.5855, 0.3655]
+        },
+        {
+          "id": "n30",
+          "params": {
+            "height": 0.136,
+            "bend": 0.498,
+            "crown": "round",
+            "crownSize": 1.076,
+            "planter": true
+          },
+          "rot": 0.71,
+          "scale": 0.92,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.2625, 0.287]
+        },
+        {
+          "id": "n31",
+          "params": {
+            "height": 0.131,
+            "bend": 0.531,
+            "crown": "round",
+            "crownSize": 0.838,
+            "planter": false
+          },
+          "rot": 0.31,
+          "scale": 1.07,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.5565, 0.305]
+        },
+        {
+          "id": "n32",
+          "params": {
+            "height": 0.127,
+            "bend": 0.709,
+            "crown": "cluster",
+            "crownSize": 0.97,
+            "planter": false
+          },
+          "rot": 0.95,
+          "scale": 1.09,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.315, 0.1925]
+        },
+        {
+          "id": "n33",
+          "params": {
+            "radius": 0.013,
+            "lift": 0.03,
+            "valve": false,
+            "gauge": false
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n9", "n12"]
+        },
+        {
+          "id": "n34",
+          "params": {
+            "radius": 0.012,
+            "lift": 0.039,
+            "valve": false,
+            "gauge": true
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n6", "n7"]
+        },
+        {
+          "id": "n35",
+          "params": {
+            "radius": 0.009,
+            "lift": 0.047,
+            "valve": true,
+            "gauge": true
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n4", "n6"]
+        }
+      ],
+      "sketches": {},
+      "show": [
+        {
+          "t": 0,
+          "node": "n1",
+          "do": "chime"
+        },
+        {
+          "t": 0.6,
+          "node": "n2",
+          "do": "puff"
+        },
+        {
+          "t": 0.95,
+          "node": "n3",
+          "do": "puff"
+        },
+        {
+          "t": 1.3,
+          "node": "n4",
+          "do": "puff"
+        },
+        {
+          "t": 1.65,
+          "node": "n5",
+          "do": "puff"
+        },
+        {
+          "t": 2.2,
+          "node": "n14",
+          "do": "blink"
+        },
+        {
+          "t": 2.4,
+          "node": "n15",
+          "do": "blink"
+        },
+        {
+          "t": 2.6,
+          "node": "n16",
+          "do": "blink"
+        },
+        {
+          "t": 2.8,
+          "node": "n17",
+          "do": "blink"
+        },
+        {
+          "t": 3.45,
+          "node": "n21",
+          "do": "shake"
+        },
+        {
+          "t": 3.8,
+          "node": "n22",
+          "do": "shake"
+        },
+        {
+          "t": 4.05,
+          "node": "n23",
+          "do": "shake"
+        }
+      ],
+      "accessories": [
+        {
+          "kind": "headphones",
+          "color": null,
+          "tilt": 0
+        },
+        {
+          "kind": "glasses",
+          "color": null,
+          "tilt": 0
+        }
+      ],
+      "extra": {}
+    },
+    {
+      "v": 2,
+      "kind": "planet",
+      "seed": 40595,
+      "name": "wear crown bow-tie",
+      "by": "",
+      "born": null,
+      "from": null,
+      "mix": {
+        "topic": "clockwork",
+        "style": "steam-copper",
+        "dweller": "nobody",
+        "action": "mends",
+        "mood": "festive",
+        "climate": "gas",
+        "secret": "none",
+        "tempo": 0.3
+      },
+      "palette": {
+        "main": "#4a3f6b",
+        "accent": "#f4b860",
+        "extra": []
+      },
+      "body": {
+        "material": "gas-bands",
+        "size": "mid",
+        "wear": 0.42
+      },
+      "atmosphere": {
+        "glow": 0.35,
+        "clouds": 0,
+        "tint": null
+      },
+      "rings": [],
+      "moons": [],
+      "nodes": [
+        {
+          "id": "n1",
+          "params": {
+            "kind": "tower",
+            "size": 1.075,
+            "face": "dots",
+            "gear": true,
+            "wall": "brick"
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": ["spin"],
+          "slots": {},
+          "family": "clock",
+          "at": [0, 0.78]
+        },
+        {
+          "id": "n2",
+          "params": {
+            "floors": 2,
+            "width": 0.213,
+            "depth": 0.124,
+            "roof": "hip",
+            "chimneys": 0,
+            "wall": "plaster"
+          },
+          "rot": 0.04,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "house",
+          "at": [0.0725, 0.8435]
+        },
+        {
+          "id": "n3",
+          "params": {
+            "floors": 2,
+            "width": 0.208,
+            "depth": 0.133,
+            "roof": "hip",
+            "chimneys": 0,
+            "wall": "plaster"
+          },
+          "rot": 0.99,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "house",
+          "at": [0.0625, 0.682]
+        },
+        {
+          "id": "n4",
+          "params": {
+            "floors": 3,
+            "width": 0.207,
+            "depth": 0.132,
+            "roof": "hip",
+            "chimneys": 2,
+            "wall": "brick"
+          },
+          "rot": 0.03,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.928, 0.6445]
+        },
+        {
+          "id": "n5",
+          "params": {
+            "floors": 2,
+            "width": 0.18,
+            "depth": 0.132,
+            "roof": "gable",
+            "chimneys": 2,
+            "wall": "plaster"
+          },
+          "rot": 0.04,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.998, 0.6675]
+        },
+        {
+          "id": "n6",
+          "params": {
+            "floors": 1,
+            "width": 0.156,
+            "depth": 0.17,
+            "roof": "dome",
+            "chimneys": 1,
+            "wall": "plaster"
+          },
+          "rot": 0.01,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.868, 0.7555]
+        },
+        {
+          "id": "n7",
+          "params": {
+            "floors": 3,
+            "width": 0.143,
+            "depth": 0.141,
+            "roof": "dome",
+            "chimneys": 1,
+            "wall": "brick"
+          },
+          "rot": 0.97,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.972, 0.884]
+        },
+        {
+          "id": "n8",
+          "params": {
+            "shape": "octagon",
+            "height": 0.296,
+            "radius": 0.043,
+            "top": "lookout",
+            "bands": 3
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.106, 0.777]
+        },
+        {
+          "id": "n9",
+          "params": {
+            "shape": "round",
+            "height": 0.322,
+            "radius": 0.042,
+            "top": "dome",
+            "bands": 4
+          },
+          "rot": 0.97,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.0235, 0.7295]
+        },
+        {
+          "id": "n10",
+          "params": {
+            "floors": 3,
+            "width": 0.146,
+            "depth": 0.122,
+            "roof": "gable",
+            "chimneys": 0,
+            "wall": "brick"
+          },
+          "rot": 0.91,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "house",
+          "at": [0.526, 0.452]
+        },
+        {
+          "id": "n11",
+          "params": {
+            "floors": 3,
+            "width": 0.142,
+            "depth": 0.147,
+            "roof": "gable",
+            "chimneys": 1,
+            "wall": "plaster"
+          },
+          "rot": 0.03,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.4825, 0.533]
+        },
+        {
+          "id": "n12",
+          "params": {
+            "shape": "octagon",
+            "height": 0.214,
+            "radius": 0.059,
+            "top": "tank",
+            "bands": 2
+          },
+          "rot": 0.15,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.595, 0.4685]
+        },
+        {
+          "id": "n13",
+          "params": {
+            "kind": "post",
+            "size": 0.871,
+            "face": "dots",
+            "gear": true,
+            "wall": "brick"
+          },
+          "rot": 0.84,
+          "scale": 1,
+          "colors": {},
+          "motion": ["spin"],
+          "slots": {},
+          "family": "clock",
+          "at": [0.197, 0.337]
+        },
+        {
+          "id": "n14",
+          "params": {
+            "kind": "post",
+            "size": 1.083,
+            "face": "dots",
+            "gear": false,
+            "wall": "plaster"
+          },
+          "rot": 0.38,
+          "scale": 1,
+          "colors": {},
+          "motion": ["spin"],
+          "slots": {},
+          "family": "clock",
+          "at": [0.5005, 0.301]
+        },
+        {
+          "id": "n15",
+          "params": {
+            "height": 0.124,
+            "cage": "square",
+            "arms": 1
+          },
+          "rot": 0.57,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.0555, 0.62]
+        },
+        {
+          "id": "n16",
+          "params": {
+            "height": 0.138,
+            "cage": "square",
+            "arms": 2
+          },
+          "rot": 0.6,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.4545, 0.529]
+        },
+        {
+          "id": "n17",
+          "params": {
+            "height": 0.13,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.07,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.0155, 0.6265]
+        },
+        {
+          "id": "n18",
+          "params": {
+            "height": 0.127,
+            "cage": "square",
+            "arms": 2
+          },
+          "rot": 0.83,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.0985, 0.666]
+        },
+        {
+          "id": "n19",
+          "params": {
+            "height": 0.155,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.22,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.487, 0.581]
+        },
+        {
+          "id": "n20",
+          "params": {
+            "height": 0.112,
+            "cage": "square",
+            "arms": 2
+          },
+          "rot": 0.66,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.826, 0.7435]
+        },
+        {
+          "id": "n21",
+          "params": {
+            "height": 0.15,
+            "cage": "round",
+            "arms": 2
+          },
+          "rot": 0.51,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.8555, 0.698]
+        },
+        {
+          "id": "n22",
+          "params": {
+            "height": 0.149,
+            "cage": "square",
+            "arms": 1
+          },
+          "rot": 0.09,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.8955, 0.6705]
+        },
+        {
+          "id": "n23",
+          "params": {
+            "height": 0.085,
+            "bend": 0.441,
+            "crown": "round",
+            "crownSize": 0.986,
+            "planter": false
+          },
+          "rot": 0.01,
+          "scale": 1.04,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.873, 0.8575]
+        },
+        {
+          "id": "n24",
+          "params": {
+            "height": 0.143,
+            "bend": 0.312,
+            "crown": "round",
+            "crownSize": 1.085,
+            "planter": true
+          },
+          "rot": 0.03,
+          "scale": 1.05,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.871, 0.8965]
+        },
+        {
+          "id": "n25",
+          "params": {
+            "height": 0.145,
+            "bend": 0.46,
+            "crown": "cluster",
+            "crownSize": 1.181,
+            "planter": false
+          },
+          "rot": 0.99,
+          "scale": 0.9,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.1505, 0.8455]
+        },
+        {
+          "id": "n26",
+          "params": {
+            "height": 0.136,
+            "bend": 0.86,
+            "crown": "cluster",
+            "crownSize": 1.136,
+            "planter": false
+          },
+          "rot": 0.02,
+          "scale": 1.11,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.929, 0.763]
+        },
+        {
+          "id": "n27",
+          "params": {
+            "height": 0.138,
+            "bend": 0.729,
+            "crown": "round",
+            "crownSize": 0.942,
+            "planter": true
+          },
+          "rot": 0.03,
+          "scale": 1.04,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.9045, 0.805]
+        },
+        {
+          "id": "n28",
+          "params": {
+            "height": 0.14,
+            "bend": 0.086,
+            "crown": "cluster",
+            "crownSize": 1.127,
+            "planter": true
+          },
+          "rot": 0.85,
+          "scale": 1.01,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.8405, 0.4415]
+        },
+        {
+          "id": "n29",
+          "params": {
+            "height": 0.143,
+            "bend": 0.138,
+            "crown": "cluster",
+            "crownSize": 1.13,
+            "planter": false
+          },
+          "rot": 0.87,
+          "scale": 1.01,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.583, 0.59]
+        },
+        {
+          "id": "n30",
+          "params": {
+            "height": 0.133,
+            "bend": 0.341,
+            "crown": "cone",
+            "crownSize": 1.191,
+            "planter": true
+          },
+          "rot": 0.74,
+          "scale": 1.05,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.2735, 0.262]
+        },
+        {
+          "id": "n31",
+          "params": {
+            "height": 0.103,
+            "bend": 0.965,
+            "crown": "round",
+            "crownSize": 0.9,
+            "planter": false
+          },
+          "rot": 0.45,
+          "scale": 0.96,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.999, 0.2965]
+        },
+        {
+          "id": "n32",
+          "params": {
+            "height": 0.098,
+            "bend": 0.38,
+            "crown": "round",
+            "crownSize": 1.089,
+            "planter": false
+          },
+          "rot": 0.09,
+          "scale": 1.02,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.6305, 0.4515]
+        },
+        {
+          "id": "n33",
+          "params": {
+            "height": 0.136,
+            "bend": 0.984,
+            "crown": "cluster",
+            "crownSize": 0.945,
+            "planter": true
+          },
+          "rot": 0.79,
+          "scale": 1.08,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.712, 0.3575]
+        },
+        {
+          "id": "n34",
+          "params": {
+            "radius": 0.007,
+            "lift": 0.05,
+            "valve": true,
+            "gauge": true
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n3", "n5"]
+        },
+        {
+          "id": "n35",
+          "params": {
+            "radius": 0.008,
+            "lift": 0.036,
+            "valve": false,
+            "gauge": false
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n4", "n5"]
+        },
+        {
+          "id": "n36",
+          "params": {
+            "radius": 0.007,
+            "lift": 0.044,
+            "valve": false,
+            "gauge": false
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n10", "n11"]
+        }
+      ],
+      "sketches": {},
+      "show": [
+        {
+          "t": 0,
+          "node": "n1",
+          "do": "chime"
+        },
+        {
+          "t": 0.6,
+          "node": "n2",
+          "do": "puff"
+        },
+        {
+          "t": 0.95,
+          "node": "n3",
+          "do": "puff"
+        },
+        {
+          "t": 1.3,
+          "node": "n4",
+          "do": "puff"
+        },
+        {
+          "t": 1.65,
+          "node": "n5",
+          "do": "puff"
+        },
+        {
+          "t": 2.2,
+          "node": "n15",
+          "do": "blink"
+        },
+        {
+          "t": 2.4,
+          "node": "n16",
+          "do": "blink"
+        },
+        {
+          "t": 2.6,
+          "node": "n17",
+          "do": "blink"
+        },
+        {
+          "t": 2.8,
+          "node": "n18",
+          "do": "blink"
+        },
+        {
+          "t": 3.4,
+          "node": "n23",
+          "do": "shake"
+        },
+        {
+          "t": 3.8,
+          "node": "n24",
+          "do": "shake"
+        },
+        {
+          "t": 4.05,
+          "node": "n25",
+          "do": "shake"
+        }
+      ],
+      "accessories": [
+        {
+          "kind": "crown",
+          "color": null,
+          "tilt": -0.02
+        },
+        {
+          "kind": "bow-tie",
+          "color": null,
+          "tilt": 0
+        }
+      ],
+      "extra": {}
+    },
+    {
+      "v": 2,
+      "kind": "planet",
+      "seed": 24757,
+      "name": "wear wizard-hat",
+      "by": "",
+      "born": null,
+      "from": null,
+      "mix": {
+        "topic": "clockwork",
+        "style": "steam-copper",
+        "dweller": "nobody",
+        "action": "mends",
+        "mood": "night-lamp",
+        "climate": "desert",
+        "secret": "none",
+        "tempo": 0.6
+      },
+      "palette": {
+        "main": "#8e3b46",
+        "accent": "#e1dd8f",
+        "extra": []
+      },
+      "body": {
+        "material": "sand",
+        "size": "mid",
+        "wear": 0.43
+      },
+      "atmosphere": {
+        "glow": 0.35,
+        "clouds": 0,
+        "tint": null
+      },
+      "rings": [],
+      "moons": [],
+      "nodes": [
+        {
+          "id": "n1",
+          "params": {
+            "kind": "tower",
+            "size": 0.88,
+            "face": "dots",
+            "gear": false,
+            "wall": "plaster"
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": ["spin"],
+          "slots": {},
+          "family": "clock",
+          "at": [0, 0.78]
+        },
+        {
+          "id": "n2",
+          "params": {
+            "floors": 1,
+            "width": 0.211,
+            "depth": 0.167,
+            "roof": "gable",
+            "chimneys": 2,
+            "wall": "brick"
+          },
+          "rot": 0.97,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.9425, 0.7105]
+        },
+        {
+          "id": "n3",
+          "params": {
+            "floors": 1,
+            "width": 0.203,
+            "depth": 0.151,
+            "roof": "gable",
+            "chimneys": 2,
+            "wall": "plaster"
+          },
+          "rot": 0.02,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.0755, 0.8865]
+        },
+        {
+          "id": "n4",
+          "params": {
+            "floors": 2,
+            "width": 0.146,
+            "depth": 0.143,
+            "roof": "gable",
+            "chimneys": 1,
+            "wall": "plaster"
+          },
+          "rot": 0.03,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.917, 0.8305]
+        },
+        {
+          "id": "n5",
+          "params": {
+            "floors": 2,
+            "width": 0.171,
+            "depth": 0.154,
+            "roof": "gable",
+            "chimneys": 0,
+            "wall": "brick"
+          },
+          "rot": 0.98,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "house",
+          "at": [0.0815, 0.669]
+        },
+        {
+          "id": "n6",
+          "params": {
+            "floors": 3,
+            "width": 0.216,
+            "depth": 0.145,
+            "roof": "gable",
+            "chimneys": 0,
+            "wall": "plaster"
+          },
+          "rot": 0.99,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "house",
+          "at": [0.1185, 0.79]
+        },
+        {
+          "id": "n7",
+          "params": {
+            "shape": "round",
+            "height": 0.266,
+            "radius": 0.058,
+            "top": "dome",
+            "bands": 4
+          },
+          "rot": 0.98,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.9925, 0.6455]
+        },
+        {
+          "id": "n8",
+          "params": {
+            "shape": "round",
+            "height": 0.261,
+            "radius": 0.054,
+            "top": "lookout",
+            "bands": 3
+          },
+          "rot": 0.02,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.047, 0.765]
+        },
+        {
+          "id": "n9",
+          "params": {
+            "floors": 3,
+            "width": 0.169,
+            "depth": 0.156,
+            "roof": "hip",
+            "chimneys": 1,
+            "wall": "brick"
+          },
+          "rot": 0.15,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.479, 0.5]
+        },
+        {
+          "id": "n10",
+          "params": {
+            "floors": 2,
+            "width": 0.141,
+            "depth": 0.151,
+            "roof": "dome",
+            "chimneys": 2,
+            "wall": "brick"
+          },
+          "rot": 0.62,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.556, 0.437]
+        },
+        {
+          "id": "n11",
+          "params": {
+            "floors": 3,
+            "width": 0.143,
+            "depth": 0.162,
+            "roof": "gable",
+            "chimneys": 0,
+            "wall": "brick"
+          },
+          "rot": 0.49,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "house",
+          "at": [0.47, 0.346]
+        },
+        {
+          "id": "n12",
+          "params": {
+            "shape": "octagon",
+            "height": 0.219,
+            "radius": 0.048,
+            "top": "lookout",
+            "bands": 3
+          },
+          "rot": 0.28,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.519, 0.3505]
+        },
+        {
+          "id": "n13",
+          "params": {
+            "kind": "post",
+            "size": 1.045,
+            "face": "dots",
+            "gear": true,
+            "wall": "brick"
+          },
+          "rot": 0.7,
+          "scale": 1,
+          "colors": {},
+          "motion": ["spin"],
+          "slots": {},
+          "family": "clock",
+          "at": [0.709, 0.481]
+        },
+        {
+          "id": "n14",
+          "params": {
+            "kind": "post",
+            "size": 1.08,
+            "face": "dots",
+            "gear": false,
+            "wall": "brick"
+          },
+          "rot": 0.4,
+          "scale": 1,
+          "colors": {},
+          "motion": ["spin"],
+          "slots": {},
+          "family": "clock",
+          "at": [0.2995, 0.6685]
+        },
+        {
+          "id": "n15",
+          "params": {
+            "height": 0.121,
+            "cage": "square",
+            "arms": 0
+          },
+          "rot": 0.58,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.5165, 0.3875]
+        },
+        {
+          "id": "n16",
+          "params": {
+            "height": 0.102,
+            "cage": "round",
+            "arms": 2
+          },
+          "rot": 0.96,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.488, 0.5575]
+        },
+        {
+          "id": "n17",
+          "params": {
+            "height": 0.153,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.78,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.919, 0.879]
+        },
+        {
+          "id": "n18",
+          "params": {
+            "height": 0.156,
+            "cage": "square",
+            "arms": 0
+          },
+          "rot": 0.51,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.9745, 0.682]
+        },
+        {
+          "id": "n19",
+          "params": {
+            "height": 0.153,
+            "cage": "round",
+            "arms": 1
+          },
+          "rot": 0.66,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.1545, 0.7455]
+        },
+        {
+          "id": "n20",
+          "params": {
+            "height": 0.138,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.34,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.9185, 0.666]
+        },
+        {
+          "id": "n21",
+          "params": {
+            "height": 0.143,
+            "cage": "round",
+            "arms": 1
+          },
+          "rot": 0.21,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.864, 0.82]
+        },
+        {
+          "id": "n22",
+          "params": {
+            "height": 0.102,
+            "bend": 0.92,
+            "crown": "cone",
+            "crownSize": 0.992,
+            "planter": false
+          },
+          "rot": 0,
+          "scale": 0.98,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.9645, 0.63]
+        },
+        {
+          "id": "n23",
+          "params": {
+            "height": 0.138,
+            "bend": 0.421,
+            "crown": "cluster",
+            "crownSize": 0.807,
+            "planter": false
+          },
+          "rot": 0,
+          "scale": 1.01,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.002, 0.6895]
+        },
+        {
+          "id": "n24",
+          "params": {
+            "height": 0.121,
+            "bend": 0.183,
+            "crown": "cluster",
+            "crownSize": 1.196,
+            "planter": true
+          },
+          "rot": 0.04,
+          "scale": 1.04,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.864, 0.772]
+        },
+        {
+          "id": "n25",
+          "params": {
+            "height": 0.112,
+            "bend": 0.39,
+            "crown": "cone",
+            "crownSize": 1.037,
+            "planter": true
+          },
+          "rot": 0.01,
+          "scale": 1.05,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.847, 0.893]
+        },
+        {
+          "id": "n26",
+          "params": {
+            "height": 0.095,
+            "bend": 0.175,
+            "crown": "round",
+            "crownSize": 1.032,
+            "planter": true
+          },
+          "rot": 0.04,
+          "scale": 1.12,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.0365, 0.616]
+        },
+        {
+          "id": "n27",
+          "params": {
+            "height": 0.135,
+            "bend": 0.039,
+            "crown": "cone",
+            "crownSize": 1.19,
+            "planter": false
+          },
+          "rot": 0.02,
+          "scale": 0.94,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.882, 0.741]
+        },
+        {
+          "id": "n28",
+          "params": {
+            "height": 0.082,
+            "bend": 0.44,
+            "crown": "cone",
+            "crownSize": 0.958,
+            "planter": false
+          },
+          "rot": 0.03,
+          "scale": 0.97,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.272, 0.1585]
+        },
+        {
+          "id": "n29",
+          "params": {
+            "height": 0.105,
+            "bend": 0.956,
+            "crown": "cone",
+            "crownSize": 1.121,
+            "planter": false
+          },
+          "rot": 0.1,
+          "scale": 1.07,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.5825, 0.555]
+        },
+        {
+          "id": "n30",
+          "params": {
+            "height": 0.093,
+            "bend": 0.501,
+            "crown": "cone",
+            "crownSize": 0.814,
+            "planter": true
+          },
+          "rot": 0.16,
+          "scale": 1.1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.5315, 0.576]
+        },
+        {
+          "id": "n31",
+          "params": {
+            "height": 0.081,
+            "bend": 0.011,
+            "crown": "round",
+            "crownSize": 0.87,
+            "planter": true
+          },
+          "rot": 0.08,
+          "scale": 0.9,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.9615, 0.3415]
+        },
+        {
+          "id": "n32",
+          "params": {
+            "height": 0.138,
+            "bend": 0.461,
+            "crown": "round",
+            "crownSize": 0.923,
+            "planter": false
+          },
+          "rot": 0.64,
+          "scale": 1.04,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.809, 0.3125]
+        },
+        {
+          "id": "n33",
+          "params": {
+            "height": 0.118,
+            "bend": 0.677,
+            "crown": "cone",
+            "crownSize": 0.921,
+            "planter": false
+          },
+          "rot": 0.2,
+          "scale": 0.95,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.2645, 0.2365]
+        },
+        {
+          "id": "n34",
+          "params": {
+            "height": 0.098,
+            "bend": 0.102,
+            "crown": "cluster",
+            "crownSize": 1.077,
+            "planter": true
+          },
+          "rot": 0.66,
+          "scale": 1.13,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.6165, 0.638]
+        },
+        {
+          "id": "n35",
+          "params": {
+            "height": 0.094,
+            "bend": 0.808,
+            "crown": "cluster",
+            "crownSize": 1.132,
+            "planter": false
+          },
+          "rot": 0.7,
+          "scale": 1.09,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.656, 0.3885]
+        },
+        {
+          "id": "n36",
+          "params": {
+            "height": 0.104,
+            "bend": 0.22,
+            "crown": "cluster",
+            "crownSize": 0.918,
+            "planter": false
+          },
+          "rot": 0.88,
+          "scale": 0.98,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.485, 0.814]
+        },
+        {
+          "id": "n37",
+          "params": {
+            "radius": 0.011,
+            "lift": 0.041,
+            "valve": true,
+            "gauge": false
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n3", "n6"]
+        },
+        {
+          "id": "n38",
+          "params": {
+            "radius": 0.009,
+            "lift": 0.032,
+            "valve": false,
+            "gauge": false
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n3", "n8"]
+        },
+        {
+          "id": "n39",
+          "params": {
+            "radius": 0.01,
+            "lift": 0.03,
+            "valve": true,
+            "gauge": true
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n5", "n6"]
+        }
+      ],
+      "sketches": {},
+      "show": [
+        {
+          "t": 0,
+          "node": "n1",
+          "do": "chime"
+        },
+        {
+          "t": 0.6,
+          "node": "n2",
+          "do": "puff"
+        },
+        {
+          "t": 0.95,
+          "node": "n3",
+          "do": "puff"
+        },
+        {
+          "t": 1.3,
+          "node": "n4",
+          "do": "puff"
+        },
+        {
+          "t": 1.65,
+          "node": "n5",
+          "do": "puff"
+        },
+        {
+          "t": 2.2,
+          "node": "n15",
+          "do": "blink"
+        },
+        {
+          "t": 2.4,
+          "node": "n16",
+          "do": "blink"
+        },
+        {
+          "t": 2.6,
+          "node": "n17",
+          "do": "blink"
+        },
+        {
+          "t": 2.8,
+          "node": "n18",
+          "do": "blink"
+        },
+        {
+          "t": 3.5,
+          "node": "n22",
+          "do": "shake"
+        },
+        {
+          "t": 3.75,
+          "node": "n23",
+          "do": "shake"
+        },
+        {
+          "t": 4,
+          "node": "n24",
+          "do": "shake"
+        }
+      ],
+      "accessories": [
+        {
+          "kind": "wizard-hat",
+          "color": null,
+          "tilt": 0.02
+        }
+      ],
+      "extra": {}
+    },
+    {
+      "v": 2,
+      "kind": "planet",
+      "seed": 1209,
+      "name": "wear beanie scarf",
+      "by": "",
+      "born": null,
+      "from": null,
+      "mix": {
+        "topic": "clockwork",
+        "style": "knit",
+        "dweller": "nobody",
+        "action": "mends",
+        "mood": "calm-morning",
+        "climate": "forest",
+        "secret": "none",
+        "tempo": 0.5
+      },
+      "palette": {
+        "main": "#c9785a",
+        "accent": "#e2b552",
+        "extra": []
+      },
+      "body": {
+        "material": "knit",
+        "size": "mid",
+        "wear": 0.44
+      },
+      "atmosphere": {
+        "glow": 0.35,
+        "clouds": 0,
+        "tint": null
+      },
+      "rings": [],
+      "moons": [],
+      "nodes": [
+        {
+          "id": "n1",
+          "params": {
+            "kind": "tower",
+            "size": 1.07,
+            "face": "dots",
+            "gear": true,
+            "wall": "plaster"
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": ["spin"],
+          "slots": {},
+          "family": "clock",
+          "at": [0, 0.78]
+        },
+        {
+          "id": "n2",
+          "params": {
+            "floors": 2,
+            "width": 0.181,
+            "depth": 0.154,
+            "roof": "gable",
+            "chimneys": 2,
+            "wall": "plaster"
+          },
+          "rot": 0.98,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.127, 0.74]
+        },
+        {
+          "id": "n3",
+          "params": {
+            "floors": 3,
+            "width": 0.212,
+            "depth": 0.157,
+            "roof": "dome",
+            "chimneys": 0,
+            "wall": "plaster"
+          },
+          "rot": 0.96,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "house",
+          "at": [0.0595, 0.904]
+        },
+        {
+          "id": "n4",
+          "params": {
+            "floors": 3,
+            "width": 0.21,
+            "depth": 0.158,
+            "roof": "hip",
+            "chimneys": 1,
+            "wall": "plaster"
+          },
+          "rot": 0.03,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.8995, 0.682]
+        },
+        {
+          "id": "n5",
+          "params": {
+            "floors": 2,
+            "width": 0.175,
+            "depth": 0.124,
+            "roof": "dome",
+            "chimneys": 2,
+            "wall": "plaster"
+          },
+          "rot": 0.97,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.8645, 0.897]
+        },
+        {
+          "id": "n6",
+          "params": {
+            "floors": 3,
+            "width": 0.156,
+            "depth": 0.146,
+            "roof": "hip",
+            "chimneys": 2,
+            "wall": "brick"
+          },
+          "rot": 0.98,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.973, 0.6735]
+        },
+        {
+          "id": "n7",
+          "params": {
+            "shape": "octagon",
+            "height": 0.258,
+            "radius": 0.058,
+            "top": "tank",
+            "bands": 2
+          },
+          "rot": 0.98,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.022, 0.6795]
+        },
+        {
+          "id": "n8",
+          "params": {
+            "shape": "octagon",
+            "height": 0.305,
+            "radius": 0.041,
+            "top": "lookout",
+            "bands": 4
+          },
+          "rot": 0.03,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.141, 0.8305]
+        },
+        {
+          "id": "n9",
+          "params": {
+            "floors": 1,
+            "width": 0.155,
+            "depth": 0.133,
+            "roof": "hip",
+            "chimneys": 1,
+            "wall": "brick"
+          },
+          "rot": 0.85,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.44, 0.4585]
+        },
+        {
+          "id": "n10",
+          "params": {
+            "floors": 3,
+            "width": 0.2,
+            "depth": 0.136,
+            "roof": "hip",
+            "chimneys": 2,
+            "wall": "plaster"
+          },
+          "rot": 0.24,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.5375, 0.3805]
+        },
+        {
+          "id": "n11",
+          "params": {
+            "floors": 3,
+            "width": 0.203,
+            "depth": 0.128,
+            "roof": "gable",
+            "chimneys": 0,
+            "wall": "brick"
+          },
+          "rot": 0.91,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "house",
+          "at": [0.559, 0.5915]
+        },
+        {
+          "id": "n12",
+          "params": {
+            "shape": "round",
+            "height": 0.325,
+            "radius": 0.056,
+            "top": "tank",
+            "bands": 4
+          },
+          "rot": 0.85,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.48, 0.5825]
+        },
+        {
+          "id": "n13",
+          "params": {
+            "kind": "post",
+            "size": 0.871,
+            "face": "roman",
+            "gear": true,
+            "wall": "brick"
+          },
+          "rot": 0.66,
+          "scale": 1,
+          "colors": {},
+          "motion": ["spin"],
+          "slots": {},
+          "family": "clock",
+          "at": [0.2915, 0.4305]
+        },
+        {
+          "id": "n14",
+          "params": {
+            "height": 0.12,
+            "cage": "round",
+            "arms": 1
+          },
+          "rot": 0.4,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.455, 0.5745]
+        },
+        {
+          "id": "n15",
+          "params": {
+            "height": 0.119,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.89,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.442, 0.507]
+        },
+        {
+          "id": "n16",
+          "params": {
+            "height": 0.132,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.75,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.165, 0.8555]
+        },
+        {
+          "id": "n17",
+          "params": {
+            "height": 0.115,
+            "cage": "square",
+            "arms": 1
+          },
+          "rot": 0.23,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.0285, 0.6305]
+        },
+        {
+          "id": "n18",
+          "params": {
+            "height": 0.158,
+            "cage": "square",
+            "arms": 1
+          },
+          "rot": 0.86,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.046, 0.651]
+        },
+        {
+          "id": "n19",
+          "params": {
+            "height": 0.126,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.27,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.865, 0.694]
+        },
+        {
+          "id": "n20",
+          "params": {
+            "height": 0.129,
+            "cage": "round",
+            "arms": 1
+          },
+          "rot": 0.2,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.423, 0.4135]
+        },
+        {
+          "id": "n21",
+          "params": {
+            "height": 0.084,
+            "bend": 0.157,
+            "crown": "round",
+            "crownSize": 1.016,
+            "planter": false
+          },
+          "rot": 0.04,
+          "scale": 1.12,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.001, 0.6125]
+        },
+        {
+          "id": "n22",
+          "params": {
+            "height": 0.116,
+            "bend": 0.457,
+            "crown": "cluster",
+            "crownSize": 0.949,
+            "planter": false
+          },
+          "rot": 0.03,
+          "scale": 0.93,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.855, 0.802]
+        },
+        {
+          "id": "n23",
+          "params": {
+            "height": 0.092,
+            "bend": 0.348,
+            "crown": "cluster",
+            "crownSize": 1.172,
+            "planter": false
+          },
+          "rot": 1,
+          "scale": 1.04,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.073, 0.7205]
+        },
+        {
+          "id": "n24",
+          "params": {
+            "height": 0.106,
+            "bend": 0.378,
+            "crown": "round",
+            "crownSize": 0.803,
+            "planter": false
+          },
+          "rot": 0.97,
+          "scale": 1.14,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.9545, 0.7505]
+        },
+        {
+          "id": "n25",
+          "params": {
+            "height": 0.144,
+            "bend": 0.631,
+            "crown": "cluster",
+            "crownSize": 0.918,
+            "planter": false
+          },
+          "rot": 0.99,
+          "scale": 1.05,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.927, 0.7665]
+        },
+        {
+          "id": "n26",
+          "params": {
+            "height": 0.095,
+            "bend": 0.389,
+            "crown": "round",
+            "crownSize": 0.859,
+            "planter": false
+          },
+          "rot": 0.99,
+          "scale": 1.09,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.055, 0.756]
+        },
+        {
+          "id": "n27",
+          "params": {
+            "height": 0.135,
+            "bend": 0.078,
+            "crown": "cone",
+            "crownSize": 1.026,
+            "planter": false
+          },
+          "rot": 0.76,
+          "scale": 1.08,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.3585, 0.3655]
+        },
+        {
+          "id": "n28",
+          "params": {
+            "height": 0.099,
+            "bend": 0.885,
+            "crown": "cluster",
+            "crownSize": 1.196,
+            "planter": false
+          },
+          "rot": 0.73,
+          "scale": 1.01,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.226, 0.1475]
+        },
+        {
+          "id": "n29",
+          "params": {
+            "height": 0.104,
+            "bend": 0.367,
+            "crown": "cluster",
+            "crownSize": 0.888,
+            "planter": true
+          },
+          "rot": 0.8,
+          "scale": 0.94,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.5855, 0.3655]
+        },
+        {
+          "id": "n30",
+          "params": {
+            "height": 0.136,
+            "bend": 0.498,
+            "crown": "round",
+            "crownSize": 1.076,
+            "planter": true
+          },
+          "rot": 0.71,
+          "scale": 0.92,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.2625, 0.287]
+        },
+        {
+          "id": "n31",
+          "params": {
+            "height": 0.131,
+            "bend": 0.531,
+            "crown": "round",
+            "crownSize": 0.838,
+            "planter": false
+          },
+          "rot": 0.31,
+          "scale": 1.07,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.5565, 0.305]
+        },
+        {
+          "id": "n32",
+          "params": {
+            "height": 0.127,
+            "bend": 0.709,
+            "crown": "cluster",
+            "crownSize": 0.97,
+            "planter": false
+          },
+          "rot": 0.95,
+          "scale": 1.09,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.315, 0.1925]
+        },
+        {
+          "id": "n33",
+          "params": {
+            "radius": 0.013,
+            "lift": 0.03,
+            "valve": false,
+            "gauge": false
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n9", "n12"]
+        },
+        {
+          "id": "n34",
+          "params": {
+            "radius": 0.012,
+            "lift": 0.039,
+            "valve": false,
+            "gauge": true
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n6", "n7"]
+        },
+        {
+          "id": "n35",
+          "params": {
+            "radius": 0.009,
+            "lift": 0.047,
+            "valve": true,
+            "gauge": true
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n4", "n6"]
+        }
+      ],
+      "sketches": {},
+      "show": [
+        {
+          "t": 0,
+          "node": "n1",
+          "do": "chime"
+        },
+        {
+          "t": 0.6,
+          "node": "n2",
+          "do": "puff"
+        },
+        {
+          "t": 0.95,
+          "node": "n3",
+          "do": "puff"
+        },
+        {
+          "t": 1.3,
+          "node": "n4",
+          "do": "puff"
+        },
+        {
+          "t": 1.65,
+          "node": "n5",
+          "do": "puff"
+        },
+        {
+          "t": 2.2,
+          "node": "n14",
+          "do": "blink"
+        },
+        {
+          "t": 2.4,
+          "node": "n15",
+          "do": "blink"
+        },
+        {
+          "t": 2.6,
+          "node": "n16",
+          "do": "blink"
+        },
+        {
+          "t": 2.8,
+          "node": "n17",
+          "do": "blink"
+        },
+        {
+          "t": 3.45,
+          "node": "n21",
+          "do": "shake"
+        },
+        {
+          "t": 3.8,
+          "node": "n22",
+          "do": "shake"
+        },
+        {
+          "t": 4.05,
+          "node": "n23",
+          "do": "shake"
+        }
+      ],
+      "accessories": [
+        {
+          "kind": "beanie",
+          "color": "#3f7f9c",
+          "tilt": 0
+        },
+        {
+          "kind": "scarf",
+          "color": "#e8c04a",
+          "tilt": 0
+        }
+      ],
+      "extra": {}
+    },
+    {
+      "v": 2,
+      "kind": "planet",
+      "seed": 1209,
+      "name": "wear party-hat bow-tie",
+      "by": "",
+      "born": null,
+      "from": null,
+      "mix": {
+        "topic": "clockwork",
+        "style": "ink",
+        "dweller": "nobody",
+        "action": "mends",
+        "mood": "calm-morning",
+        "climate": "stone",
+        "secret": "none",
+        "tempo": 0.5
+      },
+      "palette": {
+        "main": "#3b4a6b",
+        "accent": "#b8432f",
+        "extra": []
+      },
+      "body": {
+        "material": "ink-hatch",
+        "size": "mid",
+        "wear": 0.44
+      },
+      "atmosphere": {
+        "glow": 0.35,
+        "clouds": 0,
+        "tint": null
+      },
+      "rings": [],
+      "moons": [],
+      "nodes": [
+        {
+          "id": "n1",
+          "params": {
+            "kind": "tower",
+            "size": 1.07,
+            "face": "dots",
+            "gear": true,
+            "wall": "plaster"
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": ["spin"],
+          "slots": {},
+          "family": "clock",
+          "at": [0, 0.78]
+        },
+        {
+          "id": "n2",
+          "params": {
+            "floors": 2,
+            "width": 0.181,
+            "depth": 0.154,
+            "roof": "gable",
+            "chimneys": 2,
+            "wall": "plaster"
+          },
+          "rot": 0.98,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.127, 0.74]
+        },
+        {
+          "id": "n3",
+          "params": {
+            "floors": 3,
+            "width": 0.212,
+            "depth": 0.157,
+            "roof": "dome",
+            "chimneys": 0,
+            "wall": "plaster"
+          },
+          "rot": 0.96,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "house",
+          "at": [0.0595, 0.904]
+        },
+        {
+          "id": "n4",
+          "params": {
+            "floors": 3,
+            "width": 0.21,
+            "depth": 0.158,
+            "roof": "hip",
+            "chimneys": 1,
+            "wall": "plaster"
+          },
+          "rot": 0.03,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.8995, 0.682]
+        },
+        {
+          "id": "n5",
+          "params": {
+            "floors": 2,
+            "width": 0.175,
+            "depth": 0.124,
+            "roof": "dome",
+            "chimneys": 2,
+            "wall": "plaster"
+          },
+          "rot": 0.97,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.8645, 0.897]
+        },
+        {
+          "id": "n6",
+          "params": {
+            "floors": 3,
+            "width": 0.156,
+            "depth": 0.146,
+            "roof": "hip",
+            "chimneys": 2,
+            "wall": "brick"
+          },
+          "rot": 0.98,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.973, 0.6735]
+        },
+        {
+          "id": "n7",
+          "params": {
+            "shape": "octagon",
+            "height": 0.258,
+            "radius": 0.058,
+            "top": "tank",
+            "bands": 2
+          },
+          "rot": 0.98,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.022, 0.6795]
+        },
+        {
+          "id": "n8",
+          "params": {
+            "shape": "octagon",
+            "height": 0.305,
+            "radius": 0.041,
+            "top": "lookout",
+            "bands": 4
+          },
+          "rot": 0.03,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.141, 0.8305]
+        },
+        {
+          "id": "n9",
+          "params": {
+            "floors": 1,
+            "width": 0.155,
+            "depth": 0.133,
+            "roof": "hip",
+            "chimneys": 1,
+            "wall": "brick"
+          },
+          "rot": 0.85,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.44, 0.4585]
+        },
+        {
+          "id": "n10",
+          "params": {
+            "floors": 3,
+            "width": 0.2,
+            "depth": 0.136,
+            "roof": "hip",
+            "chimneys": 2,
+            "wall": "plaster"
+          },
+          "rot": 0.24,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.5375, 0.3805]
+        },
+        {
+          "id": "n11",
+          "params": {
+            "floors": 3,
+            "width": 0.203,
+            "depth": 0.128,
+            "roof": "gable",
+            "chimneys": 0,
+            "wall": "brick"
+          },
+          "rot": 0.91,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "house",
+          "at": [0.559, 0.5915]
+        },
+        {
+          "id": "n12",
+          "params": {
+            "shape": "round",
+            "height": 0.325,
+            "radius": 0.056,
+            "top": "tank",
+            "bands": 4
+          },
+          "rot": 0.85,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.48, 0.5825]
+        },
+        {
+          "id": "n13",
+          "params": {
+            "kind": "post",
+            "size": 0.871,
+            "face": "roman",
+            "gear": true,
+            "wall": "brick"
+          },
+          "rot": 0.66,
+          "scale": 1,
+          "colors": {},
+          "motion": ["spin"],
+          "slots": {},
+          "family": "clock",
+          "at": [0.2915, 0.4305]
+        },
+        {
+          "id": "n14",
+          "params": {
+            "height": 0.12,
+            "cage": "round",
+            "arms": 1
+          },
+          "rot": 0.4,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.455, 0.5745]
+        },
+        {
+          "id": "n15",
+          "params": {
+            "height": 0.119,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.89,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.442, 0.507]
+        },
+        {
+          "id": "n16",
+          "params": {
+            "height": 0.132,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.75,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.165, 0.8555]
+        },
+        {
+          "id": "n17",
+          "params": {
+            "height": 0.115,
+            "cage": "square",
+            "arms": 1
+          },
+          "rot": 0.23,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.0285, 0.6305]
+        },
+        {
+          "id": "n18",
+          "params": {
+            "height": 0.158,
+            "cage": "square",
+            "arms": 1
+          },
+          "rot": 0.86,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.046, 0.651]
+        },
+        {
+          "id": "n19",
+          "params": {
+            "height": 0.126,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.27,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.865, 0.694]
+        },
+        {
+          "id": "n20",
+          "params": {
+            "height": 0.129,
+            "cage": "round",
+            "arms": 1
+          },
+          "rot": 0.2,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.423, 0.4135]
+        },
+        {
+          "id": "n21",
+          "params": {
+            "height": 0.084,
+            "bend": 0.157,
+            "crown": "round",
+            "crownSize": 1.016,
+            "planter": false
+          },
+          "rot": 0.04,
+          "scale": 1.12,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.001, 0.6125]
+        },
+        {
+          "id": "n22",
+          "params": {
+            "height": 0.116,
+            "bend": 0.457,
+            "crown": "cluster",
+            "crownSize": 0.949,
+            "planter": false
+          },
+          "rot": 0.03,
+          "scale": 0.93,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.855, 0.802]
+        },
+        {
+          "id": "n23",
+          "params": {
+            "height": 0.092,
+            "bend": 0.348,
+            "crown": "cluster",
+            "crownSize": 1.172,
+            "planter": false
+          },
+          "rot": 1,
+          "scale": 1.04,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.073, 0.7205]
+        },
+        {
+          "id": "n24",
+          "params": {
+            "height": 0.106,
+            "bend": 0.378,
+            "crown": "round",
+            "crownSize": 0.803,
+            "planter": false
+          },
+          "rot": 0.97,
+          "scale": 1.14,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.9545, 0.7505]
+        },
+        {
+          "id": "n25",
+          "params": {
+            "height": 0.144,
+            "bend": 0.631,
+            "crown": "cluster",
+            "crownSize": 0.918,
+            "planter": false
+          },
+          "rot": 0.99,
+          "scale": 1.05,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.927, 0.7665]
+        },
+        {
+          "id": "n26",
+          "params": {
+            "height": 0.095,
+            "bend": 0.389,
+            "crown": "round",
+            "crownSize": 0.859,
+            "planter": false
+          },
+          "rot": 0.99,
+          "scale": 1.09,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.055, 0.756]
+        },
+        {
+          "id": "n27",
+          "params": {
+            "height": 0.135,
+            "bend": 0.078,
+            "crown": "cone",
+            "crownSize": 1.026,
+            "planter": false
+          },
+          "rot": 0.76,
+          "scale": 1.08,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.3585, 0.3655]
+        },
+        {
+          "id": "n28",
+          "params": {
+            "height": 0.099,
+            "bend": 0.885,
+            "crown": "cluster",
+            "crownSize": 1.196,
+            "planter": false
+          },
+          "rot": 0.73,
+          "scale": 1.01,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.226, 0.1475]
+        },
+        {
+          "id": "n29",
+          "params": {
+            "height": 0.104,
+            "bend": 0.367,
+            "crown": "cluster",
+            "crownSize": 0.888,
+            "planter": true
+          },
+          "rot": 0.8,
+          "scale": 0.94,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.5855, 0.3655]
+        },
+        {
+          "id": "n30",
+          "params": {
+            "height": 0.136,
+            "bend": 0.498,
+            "crown": "round",
+            "crownSize": 1.076,
+            "planter": true
+          },
+          "rot": 0.71,
+          "scale": 0.92,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.2625, 0.287]
+        },
+        {
+          "id": "n31",
+          "params": {
+            "height": 0.131,
+            "bend": 0.531,
+            "crown": "round",
+            "crownSize": 0.838,
+            "planter": false
+          },
+          "rot": 0.31,
+          "scale": 1.07,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.5565, 0.305]
+        },
+        {
+          "id": "n32",
+          "params": {
+            "height": 0.127,
+            "bend": 0.709,
+            "crown": "cluster",
+            "crownSize": 0.97,
+            "planter": false
+          },
+          "rot": 0.95,
+          "scale": 1.09,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.315, 0.1925]
+        },
+        {
+          "id": "n33",
+          "params": {
+            "radius": 0.013,
+            "lift": 0.03,
+            "valve": false,
+            "gauge": false
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n9", "n12"]
+        },
+        {
+          "id": "n34",
+          "params": {
+            "radius": 0.012,
+            "lift": 0.039,
+            "valve": false,
+            "gauge": true
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n6", "n7"]
+        },
+        {
+          "id": "n35",
+          "params": {
+            "radius": 0.009,
+            "lift": 0.047,
+            "valve": true,
+            "gauge": true
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n4", "n6"]
+        }
+      ],
+      "sketches": {},
+      "show": [
+        {
+          "t": 0,
+          "node": "n1",
+          "do": "chime"
+        },
+        {
+          "t": 0.6,
+          "node": "n2",
+          "do": "puff"
+        },
+        {
+          "t": 0.95,
+          "node": "n3",
+          "do": "puff"
+        },
+        {
+          "t": 1.3,
+          "node": "n4",
+          "do": "puff"
+        },
+        {
+          "t": 1.65,
+          "node": "n5",
+          "do": "puff"
+        },
+        {
+          "t": 2.2,
+          "node": "n14",
+          "do": "blink"
+        },
+        {
+          "t": 2.4,
+          "node": "n15",
+          "do": "blink"
+        },
+        {
+          "t": 2.6,
+          "node": "n16",
+          "do": "blink"
+        },
+        {
+          "t": 2.8,
+          "node": "n17",
+          "do": "blink"
+        },
+        {
+          "t": 3.45,
+          "node": "n21",
+          "do": "shake"
+        },
+        {
+          "t": 3.8,
+          "node": "n22",
+          "do": "shake"
+        },
+        {
+          "t": 4.05,
+          "node": "n23",
+          "do": "shake"
+        }
+      ],
+      "accessories": [
+        {
+          "kind": "party-hat",
+          "color": null,
+          "tilt": -0.05
+        },
+        {
+          "kind": "bow-tie",
+          "color": "#2b4a8a",
+          "tilt": 0
+        }
+      ],
+      "extra": {}
+    },
+    {
+      "v": 2,
+      "kind": "planet",
+      "seed": 1209,
+      "name": "wear flower-crown glasse",
+      "by": "",
+      "born": null,
+      "from": null,
+      "mix": {
+        "topic": "clockwork",
+        "style": "crystal",
+        "dweller": "nobody",
+        "action": "mends",
+        "mood": "calm-morning",
+        "climate": "crystal",
+        "secret": "none",
+        "tempo": 0.5
+      },
+      "palette": {
+        "main": "#5b6fd0",
+        "accent": "#9fe6ff",
+        "extra": []
+      },
+      "body": {
+        "material": "crystal",
+        "size": "mid",
+        "wear": 0.44
+      },
+      "atmosphere": {
+        "glow": 0.35,
+        "clouds": 0,
+        "tint": null
+      },
+      "rings": [],
+      "moons": [],
+      "nodes": [
+        {
+          "id": "n1",
+          "params": {
+            "kind": "tower",
+            "size": 1.07,
+            "face": "dots",
+            "gear": true,
+            "wall": "plaster"
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": ["spin"],
+          "slots": {},
+          "family": "clock",
+          "at": [0, 0.78]
+        },
+        {
+          "id": "n2",
+          "params": {
+            "floors": 2,
+            "width": 0.181,
+            "depth": 0.154,
+            "roof": "gable",
+            "chimneys": 2,
+            "wall": "plaster"
+          },
+          "rot": 0.98,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.127, 0.74]
+        },
+        {
+          "id": "n3",
+          "params": {
+            "floors": 3,
+            "width": 0.212,
+            "depth": 0.157,
+            "roof": "dome",
+            "chimneys": 0,
+            "wall": "plaster"
+          },
+          "rot": 0.96,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "house",
+          "at": [0.0595, 0.904]
+        },
+        {
+          "id": "n4",
+          "params": {
+            "floors": 3,
+            "width": 0.21,
+            "depth": 0.158,
+            "roof": "hip",
+            "chimneys": 1,
+            "wall": "plaster"
+          },
+          "rot": 0.03,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.8995, 0.682]
+        },
+        {
+          "id": "n5",
+          "params": {
+            "floors": 2,
+            "width": 0.175,
+            "depth": 0.124,
+            "roof": "dome",
+            "chimneys": 2,
+            "wall": "plaster"
+          },
+          "rot": 0.97,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.8645, 0.897]
+        },
+        {
+          "id": "n6",
+          "params": {
+            "floors": 3,
+            "width": 0.156,
+            "depth": 0.146,
+            "roof": "hip",
+            "chimneys": 2,
+            "wall": "brick"
+          },
+          "rot": 0.98,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.973, 0.6735]
+        },
+        {
+          "id": "n7",
+          "params": {
+            "shape": "octagon",
+            "height": 0.258,
+            "radius": 0.058,
+            "top": "tank",
+            "bands": 2
+          },
+          "rot": 0.98,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.022, 0.6795]
+        },
+        {
+          "id": "n8",
+          "params": {
+            "shape": "octagon",
+            "height": 0.305,
+            "radius": 0.041,
+            "top": "lookout",
+            "bands": 4
+          },
+          "rot": 0.03,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.141, 0.8305]
+        },
+        {
+          "id": "n9",
+          "params": {
+            "floors": 1,
+            "width": 0.155,
+            "depth": 0.133,
+            "roof": "hip",
+            "chimneys": 1,
+            "wall": "brick"
+          },
+          "rot": 0.85,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.44, 0.4585]
+        },
+        {
+          "id": "n10",
+          "params": {
+            "floors": 3,
+            "width": 0.2,
+            "depth": 0.136,
+            "roof": "hip",
+            "chimneys": 2,
+            "wall": "plaster"
+          },
+          "rot": 0.24,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.5375, 0.3805]
+        },
+        {
+          "id": "n11",
+          "params": {
+            "floors": 3,
+            "width": 0.203,
+            "depth": 0.128,
+            "roof": "gable",
+            "chimneys": 0,
+            "wall": "brick"
+          },
+          "rot": 0.91,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "house",
+          "at": [0.559, 0.5915]
+        },
+        {
+          "id": "n12",
+          "params": {
+            "shape": "round",
+            "height": 0.325,
+            "radius": 0.056,
+            "top": "tank",
+            "bands": 4
+          },
+          "rot": 0.85,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.48, 0.5825]
+        },
+        {
+          "id": "n13",
+          "params": {
+            "kind": "post",
+            "size": 0.871,
+            "face": "roman",
+            "gear": true,
+            "wall": "brick"
+          },
+          "rot": 0.66,
+          "scale": 1,
+          "colors": {},
+          "motion": ["spin"],
+          "slots": {},
+          "family": "clock",
+          "at": [0.2915, 0.4305]
+        },
+        {
+          "id": "n14",
+          "params": {
+            "height": 0.12,
+            "cage": "round",
+            "arms": 1
+          },
+          "rot": 0.4,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.455, 0.5745]
+        },
+        {
+          "id": "n15",
+          "params": {
+            "height": 0.119,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.89,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.442, 0.507]
+        },
+        {
+          "id": "n16",
+          "params": {
+            "height": 0.132,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.75,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.165, 0.8555]
+        },
+        {
+          "id": "n17",
+          "params": {
+            "height": 0.115,
+            "cage": "square",
+            "arms": 1
+          },
+          "rot": 0.23,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.0285, 0.6305]
+        },
+        {
+          "id": "n18",
+          "params": {
+            "height": 0.158,
+            "cage": "square",
+            "arms": 1
+          },
+          "rot": 0.86,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.046, 0.651]
+        },
+        {
+          "id": "n19",
+          "params": {
+            "height": 0.126,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.27,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.865, 0.694]
+        },
+        {
+          "id": "n20",
+          "params": {
+            "height": 0.129,
+            "cage": "round",
+            "arms": 1
+          },
+          "rot": 0.2,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.423, 0.4135]
+        },
+        {
+          "id": "n21",
+          "params": {
+            "height": 0.084,
+            "bend": 0.157,
+            "crown": "round",
+            "crownSize": 1.016,
+            "planter": false
+          },
+          "rot": 0.04,
+          "scale": 1.12,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.001, 0.6125]
+        },
+        {
+          "id": "n22",
+          "params": {
+            "height": 0.116,
+            "bend": 0.457,
+            "crown": "cluster",
+            "crownSize": 0.949,
+            "planter": false
+          },
+          "rot": 0.03,
+          "scale": 0.93,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.855, 0.802]
+        },
+        {
+          "id": "n23",
+          "params": {
+            "height": 0.092,
+            "bend": 0.348,
+            "crown": "cluster",
+            "crownSize": 1.172,
+            "planter": false
+          },
+          "rot": 1,
+          "scale": 1.04,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.073, 0.7205]
+        },
+        {
+          "id": "n24",
+          "params": {
+            "height": 0.106,
+            "bend": 0.378,
+            "crown": "round",
+            "crownSize": 0.803,
+            "planter": false
+          },
+          "rot": 0.97,
+          "scale": 1.14,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.9545, 0.7505]
+        },
+        {
+          "id": "n25",
+          "params": {
+            "height": 0.144,
+            "bend": 0.631,
+            "crown": "cluster",
+            "crownSize": 0.918,
+            "planter": false
+          },
+          "rot": 0.99,
+          "scale": 1.05,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.927, 0.7665]
+        },
+        {
+          "id": "n26",
+          "params": {
+            "height": 0.095,
+            "bend": 0.389,
+            "crown": "round",
+            "crownSize": 0.859,
+            "planter": false
+          },
+          "rot": 0.99,
+          "scale": 1.09,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.055, 0.756]
+        },
+        {
+          "id": "n27",
+          "params": {
+            "height": 0.135,
+            "bend": 0.078,
+            "crown": "cone",
+            "crownSize": 1.026,
+            "planter": false
+          },
+          "rot": 0.76,
+          "scale": 1.08,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.3585, 0.3655]
+        },
+        {
+          "id": "n28",
+          "params": {
+            "height": 0.099,
+            "bend": 0.885,
+            "crown": "cluster",
+            "crownSize": 1.196,
+            "planter": false
+          },
+          "rot": 0.73,
+          "scale": 1.01,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.226, 0.1475]
+        },
+        {
+          "id": "n29",
+          "params": {
+            "height": 0.104,
+            "bend": 0.367,
+            "crown": "cluster",
+            "crownSize": 0.888,
+            "planter": true
+          },
+          "rot": 0.8,
+          "scale": 0.94,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.5855, 0.3655]
+        },
+        {
+          "id": "n30",
+          "params": {
+            "height": 0.136,
+            "bend": 0.498,
+            "crown": "round",
+            "crownSize": 1.076,
+            "planter": true
+          },
+          "rot": 0.71,
+          "scale": 0.92,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.2625, 0.287]
+        },
+        {
+          "id": "n31",
+          "params": {
+            "height": 0.131,
+            "bend": 0.531,
+            "crown": "round",
+            "crownSize": 0.838,
+            "planter": false
+          },
+          "rot": 0.31,
+          "scale": 1.07,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.5565, 0.305]
+        },
+        {
+          "id": "n32",
+          "params": {
+            "height": 0.127,
+            "bend": 0.709,
+            "crown": "cluster",
+            "crownSize": 0.97,
+            "planter": false
+          },
+          "rot": 0.95,
+          "scale": 1.09,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.315, 0.1925]
+        },
+        {
+          "id": "n33",
+          "params": {
+            "radius": 0.013,
+            "lift": 0.03,
+            "valve": false,
+            "gauge": false
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n9", "n12"]
+        },
+        {
+          "id": "n34",
+          "params": {
+            "radius": 0.012,
+            "lift": 0.039,
+            "valve": false,
+            "gauge": true
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n6", "n7"]
+        },
+        {
+          "id": "n35",
+          "params": {
+            "radius": 0.009,
+            "lift": 0.047,
+            "valve": true,
+            "gauge": true
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n4", "n6"]
+        }
+      ],
+      "sketches": {},
+      "show": [
+        {
+          "t": 0,
+          "node": "n1",
+          "do": "chime"
+        },
+        {
+          "t": 0.6,
+          "node": "n2",
+          "do": "puff"
+        },
+        {
+          "t": 0.95,
+          "node": "n3",
+          "do": "puff"
+        },
+        {
+          "t": 1.3,
+          "node": "n4",
+          "do": "puff"
+        },
+        {
+          "t": 1.65,
+          "node": "n5",
+          "do": "puff"
+        },
+        {
+          "t": 2.2,
+          "node": "n14",
+          "do": "blink"
+        },
+        {
+          "t": 2.4,
+          "node": "n15",
+          "do": "blink"
+        },
+        {
+          "t": 2.6,
+          "node": "n16",
+          "do": "blink"
+        },
+        {
+          "t": 2.8,
+          "node": "n17",
+          "do": "blink"
+        },
+        {
+          "t": 3.45,
+          "node": "n21",
+          "do": "shake"
+        },
+        {
+          "t": 3.8,
+          "node": "n22",
+          "do": "shake"
+        },
+        {
+          "t": 4.05,
+          "node": "n23",
+          "do": "shake"
+        }
+      ],
+      "accessories": [
+        {
+          "kind": "flower-crown",
+          "color": null,
+          "tilt": 0
+        },
+        {
+          "kind": "glasses",
+          "color": "#8a5a3a",
+          "tilt": 0
+        }
+      ],
+      "extra": {}
+    },
+    {
+      "v": 2,
+      "kind": "planet",
+      "seed": 1209,
+      "name": "wear antennae",
+      "by": "",
+      "born": null,
+      "from": null,
+      "mix": {
+        "topic": "clockwork",
+        "style": "neon-night",
+        "dweller": "nobody",
+        "action": "mends",
+        "mood": "night-lamp",
+        "climate": "stone",
+        "secret": "none",
+        "tempo": 0.5
+      },
+      "palette": {
+        "main": "#2b2e38",
+        "accent": "#ff4fb8",
+        "extra": []
+      },
+      "body": {
+        "material": "wet-asphalt",
+        "size": "mid",
+        "wear": 0.44
+      },
+      "atmosphere": {
+        "glow": 0.35,
+        "clouds": 0,
+        "tint": null
+      },
+      "rings": [],
+      "moons": [],
+      "nodes": [
+        {
+          "id": "n1",
+          "params": {
+            "kind": "tower",
+            "size": 1.07,
+            "face": "dots",
+            "gear": true,
+            "wall": "plaster"
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": ["spin"],
+          "slots": {},
+          "family": "clock",
+          "at": [0, 0.78]
+        },
+        {
+          "id": "n2",
+          "params": {
+            "floors": 2,
+            "width": 0.181,
+            "depth": 0.154,
+            "roof": "gable",
+            "chimneys": 2,
+            "wall": "plaster"
+          },
+          "rot": 0.98,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.127, 0.74]
+        },
+        {
+          "id": "n3",
+          "params": {
+            "floors": 3,
+            "width": 0.212,
+            "depth": 0.157,
+            "roof": "dome",
+            "chimneys": 0,
+            "wall": "plaster"
+          },
+          "rot": 0.96,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "house",
+          "at": [0.0595, 0.904]
+        },
+        {
+          "id": "n4",
+          "params": {
+            "floors": 3,
+            "width": 0.21,
+            "depth": 0.158,
+            "roof": "hip",
+            "chimneys": 1,
+            "wall": "plaster"
+          },
+          "rot": 0.03,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.8995, 0.682]
+        },
+        {
+          "id": "n5",
+          "params": {
+            "floors": 2,
+            "width": 0.175,
+            "depth": 0.124,
+            "roof": "dome",
+            "chimneys": 2,
+            "wall": "plaster"
+          },
+          "rot": 0.97,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.8645, 0.897]
+        },
+        {
+          "id": "n6",
+          "params": {
+            "floors": 3,
+            "width": 0.156,
+            "depth": 0.146,
+            "roof": "hip",
+            "chimneys": 2,
+            "wall": "brick"
+          },
+          "rot": 0.98,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.973, 0.6735]
+        },
+        {
+          "id": "n7",
+          "params": {
+            "shape": "octagon",
+            "height": 0.258,
+            "radius": 0.058,
+            "top": "tank",
+            "bands": 2
+          },
+          "rot": 0.98,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.022, 0.6795]
+        },
+        {
+          "id": "n8",
+          "params": {
+            "shape": "octagon",
+            "height": 0.305,
+            "radius": 0.041,
+            "top": "lookout",
+            "bands": 4
+          },
+          "rot": 0.03,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.141, 0.8305]
+        },
+        {
+          "id": "n9",
+          "params": {
+            "floors": 1,
+            "width": 0.155,
+            "depth": 0.133,
+            "roof": "hip",
+            "chimneys": 1,
+            "wall": "brick"
+          },
+          "rot": 0.85,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.44, 0.4585]
+        },
+        {
+          "id": "n10",
+          "params": {
+            "floors": 3,
+            "width": 0.2,
+            "depth": 0.136,
+            "roof": "hip",
+            "chimneys": 2,
+            "wall": "plaster"
+          },
+          "rot": 0.24,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.5375, 0.3805]
+        },
+        {
+          "id": "n11",
+          "params": {
+            "floors": 3,
+            "width": 0.203,
+            "depth": 0.128,
+            "roof": "gable",
+            "chimneys": 0,
+            "wall": "brick"
+          },
+          "rot": 0.91,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "house",
+          "at": [0.559, 0.5915]
+        },
+        {
+          "id": "n12",
+          "params": {
+            "shape": "round",
+            "height": 0.325,
+            "radius": 0.056,
+            "top": "tank",
+            "bands": 4
+          },
+          "rot": 0.85,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.48, 0.5825]
+        },
+        {
+          "id": "n13",
+          "params": {
+            "kind": "post",
+            "size": 0.871,
+            "face": "roman",
+            "gear": true,
+            "wall": "brick"
+          },
+          "rot": 0.66,
+          "scale": 1,
+          "colors": {},
+          "motion": ["spin"],
+          "slots": {},
+          "family": "clock",
+          "at": [0.2915, 0.4305]
+        },
+        {
+          "id": "n14",
+          "params": {
+            "height": 0.12,
+            "cage": "round",
+            "arms": 1
+          },
+          "rot": 0.4,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.455, 0.5745]
+        },
+        {
+          "id": "n15",
+          "params": {
+            "height": 0.119,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.89,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.442, 0.507]
+        },
+        {
+          "id": "n16",
+          "params": {
+            "height": 0.132,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.75,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.165, 0.8555]
+        },
+        {
+          "id": "n17",
+          "params": {
+            "height": 0.115,
+            "cage": "square",
+            "arms": 1
+          },
+          "rot": 0.23,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.0285, 0.6305]
+        },
+        {
+          "id": "n18",
+          "params": {
+            "height": 0.158,
+            "cage": "square",
+            "arms": 1
+          },
+          "rot": 0.86,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.046, 0.651]
+        },
+        {
+          "id": "n19",
+          "params": {
+            "height": 0.126,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.27,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.865, 0.694]
+        },
+        {
+          "id": "n20",
+          "params": {
+            "height": 0.129,
+            "cage": "round",
+            "arms": 1
+          },
+          "rot": 0.2,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.423, 0.4135]
+        },
+        {
+          "id": "n21",
+          "params": {
+            "height": 0.084,
+            "bend": 0.157,
+            "crown": "round",
+            "crownSize": 1.016,
+            "planter": false
+          },
+          "rot": 0.04,
+          "scale": 1.12,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.001, 0.6125]
+        },
+        {
+          "id": "n22",
+          "params": {
+            "height": 0.116,
+            "bend": 0.457,
+            "crown": "cluster",
+            "crownSize": 0.949,
+            "planter": false
+          },
+          "rot": 0.03,
+          "scale": 0.93,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.855, 0.802]
+        },
+        {
+          "id": "n23",
+          "params": {
+            "height": 0.092,
+            "bend": 0.348,
+            "crown": "cluster",
+            "crownSize": 1.172,
+            "planter": false
+          },
+          "rot": 1,
+          "scale": 1.04,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.073, 0.7205]
+        },
+        {
+          "id": "n24",
+          "params": {
+            "height": 0.106,
+            "bend": 0.378,
+            "crown": "round",
+            "crownSize": 0.803,
+            "planter": false
+          },
+          "rot": 0.97,
+          "scale": 1.14,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.9545, 0.7505]
+        },
+        {
+          "id": "n25",
+          "params": {
+            "height": 0.144,
+            "bend": 0.631,
+            "crown": "cluster",
+            "crownSize": 0.918,
+            "planter": false
+          },
+          "rot": 0.99,
+          "scale": 1.05,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.927, 0.7665]
+        },
+        {
+          "id": "n26",
+          "params": {
+            "height": 0.095,
+            "bend": 0.389,
+            "crown": "round",
+            "crownSize": 0.859,
+            "planter": false
+          },
+          "rot": 0.99,
+          "scale": 1.09,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.055, 0.756]
+        },
+        {
+          "id": "n27",
+          "params": {
+            "height": 0.135,
+            "bend": 0.078,
+            "crown": "cone",
+            "crownSize": 1.026,
+            "planter": false
+          },
+          "rot": 0.76,
+          "scale": 1.08,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.3585, 0.3655]
+        },
+        {
+          "id": "n28",
+          "params": {
+            "height": 0.099,
+            "bend": 0.885,
+            "crown": "cluster",
+            "crownSize": 1.196,
+            "planter": false
+          },
+          "rot": 0.73,
+          "scale": 1.01,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.226, 0.1475]
+        },
+        {
+          "id": "n29",
+          "params": {
+            "height": 0.104,
+            "bend": 0.367,
+            "crown": "cluster",
+            "crownSize": 0.888,
+            "planter": true
+          },
+          "rot": 0.8,
+          "scale": 0.94,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.5855, 0.3655]
+        },
+        {
+          "id": "n30",
+          "params": {
+            "height": 0.136,
+            "bend": 0.498,
+            "crown": "round",
+            "crownSize": 1.076,
+            "planter": true
+          },
+          "rot": 0.71,
+          "scale": 0.92,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.2625, 0.287]
+        },
+        {
+          "id": "n31",
+          "params": {
+            "height": 0.131,
+            "bend": 0.531,
+            "crown": "round",
+            "crownSize": 0.838,
+            "planter": false
+          },
+          "rot": 0.31,
+          "scale": 1.07,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.5565, 0.305]
+        },
+        {
+          "id": "n32",
+          "params": {
+            "height": 0.127,
+            "bend": 0.709,
+            "crown": "cluster",
+            "crownSize": 0.97,
+            "planter": false
+          },
+          "rot": 0.95,
+          "scale": 1.09,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.315, 0.1925]
+        },
+        {
+          "id": "n33",
+          "params": {
+            "radius": 0.013,
+            "lift": 0.03,
+            "valve": false,
+            "gauge": false
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n9", "n12"]
+        },
+        {
+          "id": "n34",
+          "params": {
+            "radius": 0.012,
+            "lift": 0.039,
+            "valve": false,
+            "gauge": true
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n6", "n7"]
+        },
+        {
+          "id": "n35",
+          "params": {
+            "radius": 0.009,
+            "lift": 0.047,
+            "valve": true,
+            "gauge": true
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n4", "n6"]
+        }
+      ],
+      "sketches": {},
+      "show": [
+        {
+          "t": 0,
+          "node": "n1",
+          "do": "chime"
+        },
+        {
+          "t": 0.6,
+          "node": "n2",
+          "do": "puff"
+        },
+        {
+          "t": 0.95,
+          "node": "n3",
+          "do": "puff"
+        },
+        {
+          "t": 1.3,
+          "node": "n4",
+          "do": "puff"
+        },
+        {
+          "t": 1.65,
+          "node": "n5",
+          "do": "puff"
+        },
+        {
+          "t": 2.2,
+          "node": "n14",
+          "do": "blink"
+        },
+        {
+          "t": 2.4,
+          "node": "n15",
+          "do": "blink"
+        },
+        {
+          "t": 2.6,
+          "node": "n16",
+          "do": "blink"
+        },
+        {
+          "t": 2.8,
+          "node": "n17",
+          "do": "blink"
+        },
+        {
+          "t": 3.45,
+          "node": "n21",
+          "do": "shake"
+        },
+        {
+          "t": 3.8,
+          "node": "n22",
+          "do": "shake"
+        },
+        {
+          "t": 4.05,
+          "node": "n23",
+          "do": "shake"
+        }
+      ],
+      "accessories": [
+        {
+          "kind": "antennae",
+          "color": null,
+          "tilt": 0
+        }
+      ],
+      "extra": {}
+    },
+    {
+      "v": 2,
+      "kind": "planet",
+      "seed": 1209,
+      "name": "wear earmuffs scarf",
+      "by": "",
+      "born": null,
+      "from": null,
+      "mix": {
+        "topic": "clockwork",
+        "style": "stone-clay",
+        "dweller": "nobody",
+        "action": "mends",
+        "mood": "busy-noon",
+        "climate": "desert",
+        "secret": "none",
+        "tempo": 0.5
+      },
+      "palette": {
+        "main": "#c2714f",
+        "accent": "#3f7d86",
+        "extra": []
+      },
+      "body": {
+        "material": "sand",
+        "size": "mid",
+        "wear": 0.44
+      },
+      "atmosphere": {
+        "glow": 0.35,
+        "clouds": 0,
+        "tint": null
+      },
+      "rings": [],
+      "moons": [],
+      "nodes": [
+        {
+          "id": "n1",
+          "params": {
+            "kind": "tower",
+            "size": 1.07,
+            "face": "dots",
+            "gear": true,
+            "wall": "plaster"
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": ["spin"],
+          "slots": {},
+          "family": "clock",
+          "at": [0, 0.78]
+        },
+        {
+          "id": "n2",
+          "params": {
+            "floors": 2,
+            "width": 0.181,
+            "depth": 0.154,
+            "roof": "gable",
+            "chimneys": 2,
+            "wall": "plaster"
+          },
+          "rot": 0.98,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.127, 0.74]
+        },
+        {
+          "id": "n3",
+          "params": {
+            "floors": 3,
+            "width": 0.212,
+            "depth": 0.157,
+            "roof": "dome",
+            "chimneys": 0,
+            "wall": "plaster"
+          },
+          "rot": 0.96,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "house",
+          "at": [0.0595, 0.904]
+        },
+        {
+          "id": "n4",
+          "params": {
+            "floors": 3,
+            "width": 0.21,
+            "depth": 0.158,
+            "roof": "hip",
+            "chimneys": 1,
+            "wall": "plaster"
+          },
+          "rot": 0.03,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.8995, 0.682]
+        },
+        {
+          "id": "n5",
+          "params": {
+            "floors": 2,
+            "width": 0.175,
+            "depth": 0.124,
+            "roof": "dome",
+            "chimneys": 2,
+            "wall": "plaster"
+          },
+          "rot": 0.97,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.8645, 0.897]
+        },
+        {
+          "id": "n6",
+          "params": {
+            "floors": 3,
+            "width": 0.156,
+            "depth": 0.146,
+            "roof": "hip",
+            "chimneys": 2,
+            "wall": "brick"
+          },
+          "rot": 0.98,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.973, 0.6735]
+        },
+        {
+          "id": "n7",
+          "params": {
+            "shape": "octagon",
+            "height": 0.258,
+            "radius": 0.058,
+            "top": "tank",
+            "bands": 2
+          },
+          "rot": 0.98,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.022, 0.6795]
+        },
+        {
+          "id": "n8",
+          "params": {
+            "shape": "octagon",
+            "height": 0.305,
+            "radius": 0.041,
+            "top": "lookout",
+            "bands": 4
+          },
+          "rot": 0.03,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.141, 0.8305]
+        },
+        {
+          "id": "n9",
+          "params": {
+            "floors": 1,
+            "width": 0.155,
+            "depth": 0.133,
+            "roof": "hip",
+            "chimneys": 1,
+            "wall": "brick"
+          },
+          "rot": 0.85,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.44, 0.4585]
+        },
+        {
+          "id": "n10",
+          "params": {
+            "floors": 3,
+            "width": 0.2,
+            "depth": 0.136,
+            "roof": "hip",
+            "chimneys": 2,
+            "wall": "plaster"
+          },
+          "rot": 0.24,
+          "scale": 1,
+          "colors": {},
+          "motion": ["steam"],
+          "slots": {},
+          "family": "house",
+          "at": [0.5375, 0.3805]
+        },
+        {
+          "id": "n11",
+          "params": {
+            "floors": 3,
+            "width": 0.203,
+            "depth": 0.128,
+            "roof": "gable",
+            "chimneys": 0,
+            "wall": "brick"
+          },
+          "rot": 0.91,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "house",
+          "at": [0.559, 0.5915]
+        },
+        {
+          "id": "n12",
+          "params": {
+            "shape": "round",
+            "height": 0.325,
+            "radius": 0.056,
+            "top": "tank",
+            "bands": 4
+          },
+          "rot": 0.85,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tower",
+          "at": [0.48, 0.5825]
+        },
+        {
+          "id": "n13",
+          "params": {
+            "kind": "post",
+            "size": 0.871,
+            "face": "roman",
+            "gear": true,
+            "wall": "brick"
+          },
+          "rot": 0.66,
+          "scale": 1,
+          "colors": {},
+          "motion": ["spin"],
+          "slots": {},
+          "family": "clock",
+          "at": [0.2915, 0.4305]
+        },
+        {
+          "id": "n14",
+          "params": {
+            "height": 0.12,
+            "cage": "round",
+            "arms": 1
+          },
+          "rot": 0.4,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.455, 0.5745]
+        },
+        {
+          "id": "n15",
+          "params": {
+            "height": 0.119,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.89,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.442, 0.507]
+        },
+        {
+          "id": "n16",
+          "params": {
+            "height": 0.132,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.75,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.165, 0.8555]
+        },
+        {
+          "id": "n17",
+          "params": {
+            "height": 0.115,
+            "cage": "square",
+            "arms": 1
+          },
+          "rot": 0.23,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.0285, 0.6305]
+        },
+        {
+          "id": "n18",
+          "params": {
+            "height": 0.158,
+            "cage": "square",
+            "arms": 1
+          },
+          "rot": 0.86,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.046, 0.651]
+        },
+        {
+          "id": "n19",
+          "params": {
+            "height": 0.126,
+            "cage": "round",
+            "arms": 0
+          },
+          "rot": 0.27,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.865, 0.694]
+        },
+        {
+          "id": "n20",
+          "params": {
+            "height": 0.129,
+            "cage": "round",
+            "arms": 1
+          },
+          "rot": 0.2,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "lantern",
+          "at": [0.423, 0.4135]
+        },
+        {
+          "id": "n21",
+          "params": {
+            "height": 0.084,
+            "bend": 0.157,
+            "crown": "round",
+            "crownSize": 1.016,
+            "planter": false
+          },
+          "rot": 0.04,
+          "scale": 1.12,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.001, 0.6125]
+        },
+        {
+          "id": "n22",
+          "params": {
+            "height": 0.116,
+            "bend": 0.457,
+            "crown": "cluster",
+            "crownSize": 0.949,
+            "planter": false
+          },
+          "rot": 0.03,
+          "scale": 0.93,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.855, 0.802]
+        },
+        {
+          "id": "n23",
+          "params": {
+            "height": 0.092,
+            "bend": 0.348,
+            "crown": "cluster",
+            "crownSize": 1.172,
+            "planter": false
+          },
+          "rot": 1,
+          "scale": 1.04,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.073, 0.7205]
+        },
+        {
+          "id": "n24",
+          "params": {
+            "height": 0.106,
+            "bend": 0.378,
+            "crown": "round",
+            "crownSize": 0.803,
+            "planter": false
+          },
+          "rot": 0.97,
+          "scale": 1.14,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.9545, 0.7505]
+        },
+        {
+          "id": "n25",
+          "params": {
+            "height": 0.144,
+            "bend": 0.631,
+            "crown": "cluster",
+            "crownSize": 0.918,
+            "planter": false
+          },
+          "rot": 0.99,
+          "scale": 1.05,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.927, 0.7665]
+        },
+        {
+          "id": "n26",
+          "params": {
+            "height": 0.095,
+            "bend": 0.389,
+            "crown": "round",
+            "crownSize": 0.859,
+            "planter": false
+          },
+          "rot": 0.99,
+          "scale": 1.09,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.055, 0.756]
+        },
+        {
+          "id": "n27",
+          "params": {
+            "height": 0.135,
+            "bend": 0.078,
+            "crown": "cone",
+            "crownSize": 1.026,
+            "planter": false
+          },
+          "rot": 0.76,
+          "scale": 1.08,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.3585, 0.3655]
+        },
+        {
+          "id": "n28",
+          "params": {
+            "height": 0.099,
+            "bend": 0.885,
+            "crown": "cluster",
+            "crownSize": 1.196,
+            "planter": false
+          },
+          "rot": 0.73,
+          "scale": 1.01,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.226, 0.1475]
+        },
+        {
+          "id": "n29",
+          "params": {
+            "height": 0.104,
+            "bend": 0.367,
+            "crown": "cluster",
+            "crownSize": 0.888,
+            "planter": true
+          },
+          "rot": 0.8,
+          "scale": 0.94,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.5855, 0.3655]
+        },
+        {
+          "id": "n30",
+          "params": {
+            "height": 0.136,
+            "bend": 0.498,
+            "crown": "round",
+            "crownSize": 1.076,
+            "planter": true
+          },
+          "rot": 0.71,
+          "scale": 0.92,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.2625, 0.287]
+        },
+        {
+          "id": "n31",
+          "params": {
+            "height": 0.131,
+            "bend": 0.531,
+            "crown": "round",
+            "crownSize": 0.838,
+            "planter": false
+          },
+          "rot": 0.31,
+          "scale": 1.07,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.5565, 0.305]
+        },
+        {
+          "id": "n32",
+          "params": {
+            "height": 0.127,
+            "bend": 0.709,
+            "crown": "cluster",
+            "crownSize": 0.97,
+            "planter": false
+          },
+          "rot": 0.95,
+          "scale": 1.09,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "tree",
+          "at": [0.315, 0.1925]
+        },
+        {
+          "id": "n33",
+          "params": {
+            "radius": 0.013,
+            "lift": 0.03,
+            "valve": false,
+            "gauge": false
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n9", "n12"]
+        },
+        {
+          "id": "n34",
+          "params": {
+            "radius": 0.012,
+            "lift": 0.039,
+            "valve": false,
+            "gauge": true
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n6", "n7"]
+        },
+        {
+          "id": "n35",
+          "params": {
+            "radius": 0.009,
+            "lift": 0.047,
+            "valve": true,
+            "gauge": true
+          },
+          "rot": 0,
+          "scale": 1,
+          "colors": {},
+          "motion": [],
+          "slots": {},
+          "family": "pipe",
+          "link": ["n4", "n6"]
+        }
+      ],
+      "sketches": {},
+      "show": [
+        {
+          "t": 0,
+          "node": "n1",
+          "do": "chime"
+        },
+        {
+          "t": 0.6,
+          "node": "n2",
+          "do": "puff"
+        },
+        {
+          "t": 0.95,
+          "node": "n3",
+          "do": "puff"
+        },
+        {
+          "t": 1.3,
+          "node": "n4",
+          "do": "puff"
+        },
+        {
+          "t": 1.65,
+          "node": "n5",
+          "do": "puff"
+        },
+        {
+          "t": 2.2,
+          "node": "n14",
+          "do": "blink"
+        },
+        {
+          "t": 2.4,
+          "node": "n15",
+          "do": "blink"
+        },
+        {
+          "t": 2.6,
+          "node": "n16",
+          "do": "blink"
+        },
+        {
+          "t": 2.8,
+          "node": "n17",
+          "do": "blink"
+        },
+        {
+          "t": 3.45,
+          "node": "n21",
+          "do": "shake"
+        },
+        {
+          "t": 3.8,
+          "node": "n22",
+          "do": "shake"
+        },
+        {
+          "t": 4.05,
+          "node": "n23",
+          "do": "shake"
+        }
+      ],
+      "accessories": [
+        {
+          "kind": "earmuffs",
+          "color": null,
+          "tilt": 0
+        },
+        {
+          "kind": "scarf",
+          "color": "#7a3b5a",
+          "tilt": 0
+        }
+      ],
+      "extra": {}
+    }
+  ]
+}

@@ -58,6 +58,7 @@ export default defineConfig({
             { slug: 'guides/card' },
             { slug: 'guides/export' },
             { slug: 'guides/three' },
+            { slug: 'guides/packs' },
           ],
         },
         {

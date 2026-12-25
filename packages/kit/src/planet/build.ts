@@ -59,8 +59,9 @@ import { makeAir } from './atmosphere';
 import { makeSecretScene, secretKeeper, type SecretScene } from './secrets';
 import { topicRule } from '../mixer/topics';
 import { makeOrbiters } from './orbiters';
+import { accessoryCovers, buildAccessory, type AccessoryContext } from './accessories';
 import { buildPaths, type BuiltPaths } from './paths';
-import { eventSeconds, makeEventRig, type EventPiece, type EventRig } from './events';
+import { eventNight, eventSeconds, makeEventRig, type EventPiece, type EventRig } from './events';
 
 /** Reach of a planet without rings or moons: the hull plus its tallest objects (planet radii). */
 export const REACH_BASE = 1.3;
@@ -143,6 +144,8 @@ export interface BuildStats {
   skipped: number;
   /** Nodes left out because they would have taken the planet over `TRIANGLE_BUDGET`. */
   overBudget: number;
+  /** K14: nodes left out because they stand under an accessory (inside a hat, under a scarf). */
+  underAccessories: number;
   /** Triangles counted while building (an upper bound of what the planet draws per pass). */
   triangles: number;
   /** What the validator changed in the recipe it was given (empty for a mixed recipe). */
@@ -182,6 +185,11 @@ export interface BuiltPlanet {
   showLength: number;
   /** K15: seconds of the event at the start of the poke show (0 without one); the cues follow it. */
   readonly eventLength: number;
+  /**
+   * K15b: how far night has fallen right now (0 day, 1 night). `setNight()`'s value, moved by an
+   * event that darkens or lights the town; a stage lights its scene to match.
+   */
+  readonly night: number;
   /** True while the poke show plays. */
   readonly showing: boolean;
   /** Starts the poke show from the beginning; returns its length in seconds. */
@@ -206,6 +214,8 @@ export interface BuiltPlanet {
   readonly reach: number;
   /** Ids of the creatures on the planet (they walk, so the editor treats them gently). */
   readonly creatures: readonly string[];
+  /** K14: the accessories the planet wears as built (one over the triangle budget is left off). */
+  readonly accessories: readonly string[];
   /** Where an object is right now, in the planet's own space (creatures move), or null. */
   locate(id: string, target?: Vector3): Vector3 | null;
   /**
@@ -231,6 +241,9 @@ export interface BuiltPlanet {
   dispose(): void;
   stats: BuildStats;
 }
+
+/** Families with see-through glass (`ctx.clearGlass`): it is only made when one is on the planet. */
+export const CLEAR_GLASS_FAMILIES = new Set(['bowl']);
 
 /** The material role that an object's "main" colour and its material choice change. */
 export const FAMILY_MAIN_ROLE: Record<string, MaterialRole> = {
@@ -419,7 +432,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       const k = skinKey(n);
       if (k && !wanted.includes(k) && wanted.length < MAX_SKINS) wanted.push(k);
     }
-    const figurine = FIGURINE[style.id] ?? 'canvas-cloth';
+    const figurine = FIGURINE[style.id] ?? style.figurine ?? 'canvas-cloth';
     const furs = await Promise.all(
       wanted.map((k) => {
         const [family, coat] = k.split('|') as [string, string];
@@ -451,7 +464,9 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     });
     stopIfAborted();
   }
-  const clearGlass = recipe.nodes.some((n) => n.family === 'bowl') ? clearGlassMaterial() : undefined;
+  const clearGlass = recipe.nodes.some((n) => n.family !== undefined && CLEAR_GLASS_FAMILIES.has(n.family))
+    ? clearGlassMaterial()
+    : undefined;
   if (clearGlass) own.add(clearGlass);
 
   const glass = glowMaterial(style.light, style.form.glass.day, style.form.glass.night);
@@ -488,6 +503,18 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
   const nodes = recipe.nodes;
   const indexOf = new Map(nodes.map((n, i) => [n.id, i]));
   const misfits = misfitSlotChildren(nodes);
+  // K14: objects under an accessory are not built (with what sits in their slots), nor are
+  // connectors ending at one.
+  const wearing = recipe.accessories ?? [];
+  const covered = new Set<string>();
+  if (wearing.length) {
+    for (const n of nodes)
+      if (n.at && wearing.some((a) => accessoryCovers(a, new Vector3(...toVec(n.at![0], n.at![1])))))
+        covered.add(n.id);
+    for (const n of nodes)
+      if (n.link && (covered.has(n.link[0]) || covered.has(n.link[1]))) covered.add(n.id);
+  }
+  const coveredTree = new Set<number>();
   const showNodes = new Set(recipe.show.map((c) => c.node));
   const isAnimated = (n: PlanetNode) =>
     showNodes.has(n.id) ||
@@ -582,6 +609,18 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
 
   for (const node of nodes) {
     if (!node.at && !node.link) continue; // in a slot: built with its parent
+    if (covered.has(node.id)) {
+      const hide = (n: PlanetNode) => {
+        coveredTree.add(indexOf.get(n.id)!);
+        for (const ids of Object.values(n.slots))
+          for (const cid of ids) {
+            const c = nodes[indexOf.get(cid) ?? -1];
+            if (c && !misfits.has(cid) && !coveredTree.has(indexOf.get(cid)!)) hide(c);
+          }
+      };
+      hide(node);
+      continue;
+    }
     const obj = buildNode(node, true);
     if (!obj) continue;
     const spec = familySpec(node.family!)!;
@@ -616,9 +655,51 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     (ids.some((i) => isAnimated(nodes[i]!)) ? animRoot : site).add(obj);
   }
   const built = builtIds.size;
-  const skipped = nodes.length - built - lostIds.size;
+  const skipped = nodes.length - built - lostIds.size - coveredTree.size;
   // Only nodes in moving trees need their object later.
   for (const [i, o] of nodeObj) if (!isUnder(o, animRoot)) nodeObj.delete(i);
+
+  // --- K14: accessories the whole planet wears; they rest on what stands under them.
+  const worn: string[] = [];
+  let accessoryReach = 0;
+  if (recipe.accessories?.length) {
+    const paints = new Map<string, Material>();
+    const glassFor = recipe.accessories.some((a) => a.kind === 'glasses') ? clearGlassMaterial() : null;
+    if (glassFor) own.add(glassFor);
+    const actx: AccessoryContext = {
+      R,
+      mats,
+      paint(color) {
+        let m = paints.get(color);
+        if (!m) {
+          m = plainSkin(color, style.id);
+          m.name = 'accessory';
+          own.add(m);
+          paints.set(color, m);
+        }
+        return m;
+      },
+      glass: glassFor ?? darkGlass,
+    };
+    const wear = new Group();
+    wear.name = 'accessories';
+    for (const a of recipe.accessories) {
+      const b = buildAccessory(a, actx);
+      if (!b) continue;
+      applyForm(b.object, style, outline, { cost: b.triangles * 2 });
+      const cost = countTriangles(b.object);
+      if (spent + cost > TRIANGLE_BUDGET) {
+        b.object.traverse((o) => (o as Mesh).geometry?.dispose());
+        overBudget++;
+        continue;
+      }
+      spent += cost;
+      wear.add(b.object);
+      worn.push(a.kind);
+      accessoryReach = Math.max(accessoryReach, b.reach);
+    }
+    site.add(wear);
+  }
 
   // --- gather markers into planet space; markers on moving trees are followed every frame
   animRoot.updateMatrixWorld(true);
@@ -899,7 +980,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     spent += air.triangles;
   }
   // K9: rings and moons (left out as a whole when they would break the triangle budget).
-  let orbiters = makeOrbiters(recipe.rings, recipe.moons, R, palette, seed);
+  let orbiters = makeOrbiters(recipe.rings, recipe.moons, R, palette, seed, recipe.name);
   if (orbiters && spent + orbiters.triangles > TRIANGLE_BUDGET) {
     overBudget += recipe.rings.length + recipe.moons.length;
     orbiters.dispose();
@@ -921,6 +1002,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
   const animated =
     ways?.flowing === true ||
     orbiters?.animated === true ||
+    (recipe.atmosphere.aurora ?? 0) > 0 ||
     spinners.length > 0 ||
     steam !== null ||
     creatures.length > 0 ||
@@ -1080,14 +1162,22 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     if (rig.object) root.add(rig.object);
     spent += rig.triangles;
   }
+  // K15b: the mood's own night and the night of this moment (an event may move it).
+  let baseNight = 0;
+  let nightNow = 0;
   let steamHidden = false;
   /** Poses the event for the show moment; markers that moved are pushed to their instances. */
   const applyEvent = () => {
     if (!rig) return false;
     const t = showT >= 0 && showT < eventLength ? showT : -1;
-    const moved = rig.apply(t);
+    const moved = rig.apply(t, baseNight);
+    const night = eventNight(rig.kind, t, baseNight, rig.length !== eventSeconds(rig.kind));
+    if (night !== nightNow) {
+      nightNow = night;
+      applyNight(root, night);
+    }
     // Steam vents stay where they are: hide them while the objects move (not in a quake).
-    const hideSteam = t >= 0 && rig.kind !== 'quake' && !calm;
+    const hideSteam = t >= 0 && STEAM_MOVES.has(rig.kind) && !calm;
     if (steam && hideSteam !== steamHidden) {
       steamHidden = hideSteam;
       steam.update(0, hideSteam ? new Set(owners.steam.map((_, i) => i)) : hiddenMarks('steam'));
@@ -1123,6 +1213,9 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     animated,
     showLength,
     eventLength,
+    get night() {
+      return nightNow;
+    },
     get showing() {
       return showT >= 0;
     },
@@ -1142,6 +1235,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
         moved = true;
       }
       if (applyEvent()) moved = true;
+      if (rig?.facing && camera && rig.object?.visible) faceCamera(rig.object, root, camera);
       tapClock += Math.max(0, showDt);
       if (creatures.some((c) => tapClock - c.tapped < 1)) moved = true;
       if (realBusy()) moved = true;
@@ -1159,14 +1253,19 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       return moved;
     },
     creatures: creatures.map((c) => c.node.id),
-    reach: orbiters
-      ? Math.max(
-          REACH_BASE * R,
-          ...recipe.rings.map((g) => g.outer * R),
-          // Moons swing in front of and behind the planet: frame most of their orbit, not all.
-          ...recipe.moons.map((m) => 0.72 * (m.dist + m.size) * R),
-        )
-      : REACH_BASE * R,
+    reach: Math.max(
+      REACH_BASE * R,
+      // K14: a tall hat reaches above the planet; most of it stays in the picture.
+      accessoryReach * 0.9,
+      ...(orbiters
+        ? [
+            ...recipe.rings.map((g) => g.outer * R),
+            // Moons swing in front of and behind the planet: frame most of their orbit, not all.
+            ...recipe.moons.map((m) => 0.72 * (m.dist + m.size) * R),
+          ]
+        : []),
+    ),
+    accessories: worn,
     locate(id, out = new Vector3()) {
       const i = indexOf.get(id);
       const moving = i === undefined ? undefined : posed.find((x) => x.i === i);
@@ -1272,6 +1371,8 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       };
     },
     setNight(t) {
+      baseNight = Math.min(1, Math.max(0, t));
+      nightNow = baseNight;
       applyNight(root, t);
     },
     dispose() {
@@ -1296,6 +1397,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     stats: {
       built,
       skipped,
+      underAccessories: coveredTree.size,
       overBudget,
       triangles: spent,
       warnings,
@@ -1307,6 +1409,15 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       ms: now() - t0,
     },
   };
+}
+
+/** Events that carry whole objects away from their steam vents (the steam hides meanwhile). */
+const STEAM_MOVES = new Set(['shatter', 'atomize', 'sprout', 'black-hole', 'card-out']);
+
+/** Turns `o`, a child of `parent`, to the camera, whatever way the planet has turned. */
+function faceCamera(o: Object3D, parent: Object3D, camera: Camera): void {
+  parent.updateWorldMatrix(true, false);
+  parent.getWorldQuaternion(o.quaternion).invert().multiply(camera.quaternion);
 }
 
 /** Indices of the nodes in an object tree (each node object carries `userData.node`). */

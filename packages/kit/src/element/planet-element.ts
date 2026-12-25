@@ -187,7 +187,12 @@ export class PlanedaroPlanet extends HTMLElement {
   #touches = new Map<number, { x: number; y: number }>();
   /** Finger distance at the last pinch step, 0 when no pinch is going on. */
   #pinch = 0;
-  #pokedUntil = 0;
+  /**
+   * Seconds of the poke show (or a creature's hop) still to play. Counted in played time, not on
+   * the clock: on a slow device, or after a hidden tab, the show goes on to its end instead of
+   * stopping in the middle of an event.
+   */
+  #pokeLeft = 0;
   #secretFound = false;
   #view: LoopView;
   /** Drawn over the planet and turned with it; never part of a picture or a model. */
@@ -213,7 +218,7 @@ export class PlanedaroPlanet extends HTMLElement {
       visible: () =>
         this.#onScreen && this.#built !== null && (typeof document === 'undefined' || !document.hidden),
       wantsMotion: () => this.#wantsMotion(),
-      priority: () => (performance.now() < this.#pokedUntil ? 2 : this.#hover || this.#drag ? 1 : 0),
+      priority: () => (this.#pokeLeft > 0 ? 2 : this.#hover || this.#drag ? 1 : 0),
       frame: (dt, live) => this.#frame(dt, live),
     };
     this.#bindInput();
@@ -318,7 +323,7 @@ export class PlanedaroPlanet extends HTMLElement {
   poke(): number {
     if (!this.#built) return 0;
     const length = this.#built.poke();
-    this.#pokedUntil = performance.now() + length * 1000 + 300;
+    this.#pokeLeft = length + 0.3;
     this.#emit('poke', { length });
     this.#view.dirty = true;
     wake();
@@ -549,6 +554,7 @@ export class PlanedaroPlanet extends HTMLElement {
 
   #teardown(clearRecipe = true): void {
     this.#ready = false;
+    this.#pokeLeft = 0;
     this.#overlay.removeFromParent();
     if (this.#built) {
       this.#stage?.showPlanet(null);
@@ -570,7 +576,7 @@ export class PlanedaroPlanet extends HTMLElement {
 
   #wantsMotion(): boolean {
     if (!this.#built) return false;
-    if (performance.now() < this.#pokedUntil || this.#drag) return true;
+    if (this.#pokeLeft > 0 || this.#drag) return true;
     if (reducedMotion()) return false;
     return this.hasAttribute('spin') || this.hasAttribute('living');
   }
@@ -581,12 +587,14 @@ export class PlanedaroPlanet extends HTMLElement {
     const r = this.#renderer;
     if (!built || !stage || !r || !this.#ctx) return;
     if (live) {
+      this.#pokeLeft = Math.max(0, this.#pokeLeft - dt);
       const motionOk = !reducedMotion();
       if (motionOk && this.hasAttribute('spin') && !this.#drag) this.#turn += (dt * Math.PI * 2) / 60;
       built.object.rotation.y = this.#turn;
       const living = motionOk && this.hasAttribute('living');
       built.update(dt, stage.camera, living, dt);
     } else built.update(0, stage.camera, false, 0);
+    stage.relight();
     if (this.#overlay.children.length) {
       built.object.updateMatrixWorld(true);
       this.#overlay.matrix.copy(built.object.matrixWorld);
@@ -767,7 +775,7 @@ export class PlanedaroPlanet extends HTMLElement {
     // A tap on a creature makes it hop, on the keeper opens the secret; anywhere else: poke.
     if (!what) this.poke();
     else {
-      this.#pokedUntil = performance.now() + 1500;
+      this.#pokeLeft = Math.max(this.#pokeLeft, 1.5);
       wake();
     }
   }
