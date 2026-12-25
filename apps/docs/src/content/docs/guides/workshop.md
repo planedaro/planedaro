@@ -48,6 +48,7 @@ The file is loaded once and cached; load it only on the page that shows the work
 | `shelf-key`  | `localStorage` key of the shelf (default `planedaro-shelf`)                         |
 | `webgl`      | draw with WebGL 2 even where WebGPU exists                                          |
 | `perf`       | adds a 100-planet galaxy test with live frame numbers (also `?perf` in the address) |
+| `packs`      | packs to load at the start (`cute`); `none` leaves the packs box out                |
 | `hide-title` | leaves out the element's own heading, for a page that already has a title           |
 | `tab`        | the section on show: `mix` (default), `edit`, `share` or `shelf`; can change live   |
 
@@ -87,9 +88,16 @@ stands (green where it fits, red where it does not). Then:
   on a phone, **twist and pinch** with two fingers;
 - the buttons on the tab: mix this one again, turn, smaller, bigger, duplicate, delete,
   join with a pipe or a span, colour, material and motion;
+- **What fits on it?**: when the selected object has free places (a desk, a shelf, a chair, a
+  window sill), a list of the small things that fit there; each press puts one on it;
 - **Add an object**: search the families and add one at the middle of the view;
 - **Poke show**: play the show, choose a moment on the time line and add an action there
-  (jump, spin, flash…); each step can be retimed or removed;
+  (jump, spin, flash…); each step can be retimed or removed. **Event** picks what the whole
+  planet does first when it is poked: break apart and come together, turn to dust and gather
+  again, grow from a seed, quake, be pulled into a black hole and thrown back, stand under an
+  eclipse, a meteor shower or fireworks, live a whole day in seconds, or pop out of a card. The show's steps follow it. Mixing again keeps the event, a
+  new sample starts without one; for visitors who ask for reduced motion it is a short, calm
+  breath;
 - **Roads and rivers**: choose a kind (road, trail, river) and a width, press **Draw** and drag on
   the planet. The line is smoothed and evened out; an end that starts or stops on an object (or
   next to it) is tied to it and follows it when it moves. **Eraser** rubs out what you drag over
@@ -103,6 +111,52 @@ Tapping outside Edit pokes the planet as before; on the Edit tab a tap selects i
 Hand edits are kept: changing a card, a colour or pressing **Mix** keeps every object you moved,
 added or changed, and mixes the rest around them. **Sample planet** starts afresh. Edits travel in
 share links, files and the shelf like the rest of the recipe.
+
+## Packs
+
+**Packs** in the Mix tab adds the kit's cute and toy pack: new topics and styles on the cards, new objects and
+friends in the Edit tab, and four faces among the accessories. It is off until someone presses the button,
+and the planet on show stays as it is. From then on Mix can pick from the pack too, until the page is
+closed. A planet that uses the pack opens from its link or file without the button.
+
+With `packs="cute"` the pack is there from the start; `packs="none"` leaves the box out. More in
+[Content packs](../packs/).
+
+## Accessories
+
+At the end of the Edit tab, **Accessories** dresses the whole planet: headphones, earmuffs, a top
+hat, a beanie, a crown, a party hat, a wizard hat, a flower crown, antennae, a scarf, a bow tie or
+glasses. Each takes a place (the head, the ears, the neck or the face); putting on a second one for
+the same place takes the first off. An accessory rests on the planet and hides what stands under
+it (a house under a hat is not drawn, but stays in the recipe: take the hat off and it is back).
+Each worn accessory has a colour and a small tilt. Accessories are drawn in the planet's style, light
+up at night where they have lights (the crown's jewels, the antennae's tips), go into the 3D model
+and are named on the birth card. In code: the recipe's `accessories`, or the editor's
+`accessory-add`, `accessory-set` and `accessory-remove` steps.
+
+## Light and rings
+
+The last box of the Edit tab, **Light and rings**, sets the glow round the planet: its colour (or
+**From the palette** to follow the palette again) and its strength, and **Polar lights**: curtains
+of light over both poles that ripple slowly and shine brighter at night. They are a picture only and
+stay out of the 3D model. Each ring gets a style and a colour of its own. Besides the four mixed
+styles (flat, lined, grainy, dust) there are eight you pick by hand: a string of lights that shines
+at night, music notes that bob round the ring, a ticker that spells the planet's name (Turkish
+letters too) and scrolls, a paper strip, a knitted rope, ice, crystal and a flower chain. Mixing
+never picks the hand-picked styles, so a seed makes the same planet as before; mixing again keeps
+your glow colour, polar lights and ring styles. In code: the recipe's `atmosphere.tint`,
+`atmosphere.aurora` and each ring's `style`, or the editor's `air` and `ring` steps.
+
+## Crossing two planets
+
+On **Shelf and galaxy**, pick two planets as parents (the button with two circles beside each)
+and press **Cross**: a new planet is born that carries something of both. Every card (topic,
+style, dweller, action, mood, climate, secret) comes from one parent or the other, the colours are
+a blend of both, rings, moons, the event and the accessories come from one of them, and the town grows anew from
+the child's own cards. **Newness** (0 to 1) lets a few cards pick something neither parent had.
+Each press gives another child; one undo step goes back. The child's birth card names its
+parents ("Parents: A × B"). In code: `crossPlanets(a, b, { seed, locks, mutation })` from
+`@planedaro/kit/mixer`.
 
 On the **Mix** tab, **Roads and water** (None, Rivers, Roads, Roads and rivers) lets the mixer lay
 paths by itself. Paths you drew are kept like hand edits; the mixer's own are laid afresh.

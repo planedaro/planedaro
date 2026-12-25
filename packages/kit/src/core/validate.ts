@@ -13,14 +13,18 @@
  *  - checks connectors: both ends exist, stand on the surface, differ, one connector per pair,
  *    at most `LIMITS.linksPerNode` per node,
  *  - counts nodes that move or take part in the poke show against `LIMITS.movingNodes`,
+ *  - checks the event (K15): a known id, else dropped with a warning,
+ *  - checks accessories (K14): known kinds, each once, no two in the same place, at most
+ *    `LIMITS.accessories`,
  *  - checks paths (K12c): known kind, points on the grid, at most `LIMITS.pointsPerPath` per
  *    path and `LIMITS.pathPoints` in all, ends tied only to objects standing on the surface,
  *  - enforces size limits so a hostile recipe cannot freeze the page,
  *  - keeps unknown top-level fields in `extra` (size-limited) for forward compatibility.
  */
-import { CREATURE_FAMILIES } from './catalog';
+import { accessoryPlaces, isCreatureFamily } from './catalog';
 import { LIMITS, RECIPE_VERSION, defaultPlanet } from './recipe';
 import type {
+  Accessory,
   Hex,
   Moon,
   ParamValue,
@@ -32,6 +36,7 @@ import type {
   Sketch,
 } from './recipe';
 import { ID_PATTERN, isKnown, type IdListName } from './registry';
+import { compareVersions, loadedPack, packsIn, readPackRefs } from './packs';
 import { migrate } from './migrate';
 import { cellAt } from './cells';
 
@@ -66,6 +71,10 @@ const KNOWN_TOP = new Set([
   'sketches',
   'show',
   'paths',
+  'event',
+  'parents',
+  'accessories',
+  'packs',
   'extra',
 ]);
 
@@ -260,11 +269,14 @@ function validateInner(input: unknown, warn: (w: string) => void): PlanetRecipe 
     wear: numW('body.wear', b.wear, 0, 1, d.body.wear),
   };
   const a = isObj(raw.atmosphere) ? raw.atmosphere : {};
-  const atmosphere = {
+  const atmosphere: PlanetRecipe['atmosphere'] = {
     glow: numW('atmosphere.glow', a.glow, 0, 1, d.atmosphere.glow),
     clouds: numW('atmosphere.clouds', a.clouds, 0, 1, d.atmosphere.clouds),
     tint: hexW('atmosphere.tint', a.tint, true),
   };
+  // K14b: polar lights, absent when none.
+  const aurora = num(a.aurora, 0, 1, 0);
+  if (aurora > 0) atmosphere.aurora = aurora;
 
   // --- rings and moons
   const rings: Ring[] = [];
@@ -335,6 +347,36 @@ function validateInner(input: unknown, warn: (w: string) => void): PlanetRecipe 
   typeWarn('paths', raw.paths, Array.isArray(raw.paths));
   const paths = validPaths(raw.paths, nodes, warn);
 
+  // --- event (K15). Absent when there is none, so older recipes come out unchanged.
+  let event: string | undefined;
+  if (raw.event !== undefined && raw.event !== null && raw.event !== '') {
+    if (isKnown('events', raw.event)) event = raw.event;
+    else warn(`unknown event "${brief(raw.event)}" dropped`);
+  }
+
+  // --- parents (K16). Absent unless the planet was crossed from two others.
+  let parents: [string, string] | undefined;
+  if (raw.parents !== undefined && raw.parents !== null) {
+    const p = Array.isArray(raw.parents) ? raw.parents.map((x) => cleanName(x)) : [];
+    if (p.length === 2 && p[0] && p[1]) parents = [p[0], p[1]];
+    else warn('parents dropped: two names expected');
+  }
+
+  // --- accessories (K14). Absent when there are none, so older recipes come out unchanged.
+  typeWarn('accessories', raw.accessories, Array.isArray(raw.accessories));
+  const accessories = validAccessories(raw.accessories, warn);
+
+  // --- packs (K13): worked out from what is really used, so the field is never wrong. Absent for a
+  // planet of built-in things. A pack that is named but not loaded has lost its objects above.
+  typeWarn('packs', raw.packs, Array.isArray(raw.packs));
+  const packs = packsIn({ mix, body, nodes, accessories });
+  for (const want of readPackRefs(raw.packs)) {
+    const have = loadedPack(want.id);
+    if (!have) warn(`pack "${want.id}" is not loaded: what it brings was left out`);
+    else if (compareVersions(have.version, want.version) < 0)
+      warn(`made with pack "${want.id}" ${want.version}, this page has ${have.version}`);
+  }
+
   // --- extra: explicit extra + unknown top-level fields (forward compatibility)
   const extraIn: Obj = isObj(raw.extra) ? { ...raw.extra } : {};
   for (const k of Object.keys(raw)) if (!KNOWN_TOP.has(k) && !FORBIDDEN_KEYS.has(k)) extraIn[k] = raw[k];
@@ -359,6 +401,10 @@ function validateInner(input: unknown, warn: (w: string) => void): PlanetRecipe 
     sketches,
     show,
     ...(paths.length ? { paths } : {}),
+    ...(event ? { event } : {}),
+    ...(parents ? { parents } : {}),
+    ...(accessories.length ? { accessories } : {}),
+    ...(packs.length ? { packs } : {}),
     extra,
   };
 }
@@ -514,7 +560,7 @@ function validNodes(
       continue;
     }
     // Creatures are posed every frame (K7): a recipe cannot fill a planet with hundreds of them.
-    if (isFamily && (CREATURE_FAMILIES as readonly string[]).includes(x.family as string)) {
+    if (isFamily && isCreatureFamily(x.family as string)) {
       if (creatures >= LIMITS.creatures) {
         warn(`node "${x.id}": more than ${LIMITS.creatures} creatures, dropped`);
         continue;
@@ -699,4 +745,34 @@ function validNodes(
     }
   }
   return kept;
+}
+
+/** K14: known kinds, each once, no two sharing a place, at most `LIMITS.accessories`. */
+function validAccessories(input: unknown, warn: (m: string) => void): Accessory[] {
+  if (!Array.isArray(input)) return [];
+  const out: Accessory[] = [];
+  const taken = new Set<string>();
+  for (const a of input.slice(0, 32)) {
+    if (!isObj(a)) continue;
+    if (!isKnown('accessories', a.kind)) {
+      warn(`unknown accessory "${brief(a.kind)}" dropped`);
+      continue;
+    }
+    const places = accessoryPlaces(a.kind);
+    if (out.some((x) => x.kind === a.kind) || places.some((p) => taken.has(p))) {
+      warn(`accessory "${a.kind}" dropped: its place is taken`);
+      continue;
+    }
+    if (out.length >= LIMITS.accessories) {
+      warn(`only ${LIMITS.accessories} accessories kept`);
+      break;
+    }
+    for (const p of places) taken.add(p);
+    out.push({
+      kind: a.kind,
+      color: a.color === null || a.color === undefined ? null : hex(a.color),
+      tilt: num(a.tilt, -LIMITS.accessoryTilt, LIMITS.accessoryTilt, 0, 0.001),
+    });
+  }
+  return out;
 }

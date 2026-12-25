@@ -7,7 +7,7 @@ Planedaro is a TypeScript library for the browser. It draws with three.js (`WebG
 with an automatic WebGL 2 fallback) and has no other runtime framework.
 
 :::note[Status]
-Version 0.1.0 is an internal release: the package is not on npm yet and the API may still
+Version 0.3.0 is a pre-release: the package is not on npm yet and the API may still
 change. Inside this repository, apps use it as `@planedaro/kit` through the pnpm workspace.
 :::
 

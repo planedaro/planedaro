@@ -366,7 +366,8 @@ for (const { entry, file } of entries) {
   index.push({ entry, count: items.size, overview: moduleOverview(file) });
   if (!check) {
     mkdirSync(outDir, { recursive: true });
-    writeFileSync(join(outDir, `${entry.slice(2)}.md`), entryPage(entry, file, items));
+    // "./packs/cute" becomes packs-cute.md: every page sits in the one reference folder.
+    writeFileSync(join(outDir, `${entry.slice(2).replaceAll('/', '-')}.md`), entryPage(entry, file, items));
   }
 }
 

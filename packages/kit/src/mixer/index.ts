@@ -6,6 +6,7 @@
 export * from './geo';
 export * from './styles';
 export * from './families';
+export * from './slot-table';
 export * from './topics';
 export * from './mix';
 export * from './fingerprint';
@@ -13,3 +14,4 @@ export * from './show';
 export * from './route';
 export * from './paths';
 export * from './ways';
+export * from './cross';

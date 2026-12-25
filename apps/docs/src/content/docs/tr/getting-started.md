@@ -7,7 +7,7 @@ Planedaro tarayıcı için bir TypeScript kütüphanesidir. three.js ile çizer 
 WebGPU yoksa kendiliğinden WebGL 2) ve başka bir çalışma zamanı çerçevesi kullanmaz.
 
 :::note[Durum]
-0.1.0 bir iç sürümdür: paket henüz npm'de değildir ve API değişebilir. Bu depoda uygulamalar
+0.3.0 bir ön sürümdür: paket henüz npm'de değildir ve API değişebilir. Bu depoda uygulamalar
 onu pnpm çalışma alanı üzerinden `@planedaro/kit` olarak kullanır.
 :::
 

@@ -7,10 +7,11 @@
  */
 
 /** Library version, kept in sync with package.json by the release script. */
-export const VERSION = '0.2.1';
+export const VERSION = '0.3.0';
 
 export * from './catalog';
 export * from './registry';
+export * from './packs';
 export * from './rng';
 export * from './noise';
 export * from './dmath';

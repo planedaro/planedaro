@@ -32,6 +32,7 @@ import {
 import { makeRng, subSeed } from '../core/rng';
 import { fbm, makeNoise3 } from '../core/noise';
 import type { Moon, Palette, Ring } from '../core/recipe';
+import { ringDecor, ringLook, type RingDecor } from './ring-styles';
 
 export const RING_SEGMENTS = 128;
 /** Triangles of one ring and one moon (the mixer reserves them in the planet's budget). */
@@ -183,6 +184,8 @@ export function makeOrbiters(
   R: number,
   palette: Palette,
   seed: number,
+  /** The planet's name (a ticker ring spells it). */
+  name = '',
 ): Orbiters | null {
   if (!rings.length && !moons.length) return null;
   const group = new Group();
@@ -191,22 +194,26 @@ export function makeOrbiters(
   const mats: Material[] = [];
   const texs: DataTexture[] = [];
   let triangles = 0;
+  const scrolls: { tex: DataTexture; speed: number }[] = [];
+  const decors: RingDecor[] = [];
 
   rings.forEach((ring, i) => {
     const color = ring.color ?? palette.accent;
-    const tex = ringTexture(ring, color, subSeed(seed, `ring:${i}`));
+    // K14b: a hand-picked style paints its own band (and may carry things round it).
+    const look = ringLook(ring.style, color, subSeed(seed, `ring:${i}`), name);
+    const tex = look?.texture ?? ringTexture(ring, color, subSeed(seed, `ring:${i}`));
     // Rings of ice and dust catch light from every side: a faint glow of their own keeps them
     // readable on the planet's night side too.
     const mat = new MeshStandardMaterial({
       map: tex,
       emissiveMap: tex,
       emissive: 0xffffff,
-      emissiveIntensity: 0.22,
+      emissiveIntensity: look?.emissive ?? 0.22,
       side: DoubleSide,
       transparent: true,
       depthWrite: false,
-      roughness: 0.7,
-      metalness: 0,
+      roughness: look?.roughness ?? 0.7,
+      metalness: look?.metalness ?? 0,
     });
     mat.name = `ring-${ring.style}`;
     const geo = ringGeometry(ring.inner * R, ring.outer * R);
@@ -222,6 +229,19 @@ export function makeOrbiters(
     mats.push(mat);
     texs.push(tex);
     triangles += RING_COST;
+    if (look?.scroll) scrolls.push({ tex, speed: look.scroll });
+    const decor = ringDecor(
+      ring.style,
+      ring.inner * R,
+      ring.outer * R,
+      color,
+      subSeed(seed, `ring-decor:${i}`),
+    );
+    if (decor) {
+      mesh.add(decor.object);
+      decors.push(decor);
+      triangles += decor.triangles;
+    }
   });
 
   const orbits: { pivot: Object3D; moon: Mesh; phase: number; speed: number }[] = [];
@@ -262,6 +282,8 @@ export function makeOrbiters(
 
   const update = (clock: number) => {
     for (const o of orbits) o.pivot.rotation.y = o.phase + (clock / 60) * o.speed * Math.PI * 2;
+    for (const t of scrolls) t.tex.offset.y = (clock * t.speed) % 1;
+    for (const d of decors) d.update(clock);
   };
   update(0);
   // The GLB starts each moon at its phase (the writer uses the node's rest rotation).
@@ -270,12 +292,13 @@ export function makeOrbiters(
   return {
     object: group,
     triangles,
-    animated: orbits.some((o) => o.speed !== 0),
+    animated: orbits.some((o) => o.speed !== 0) || scrolls.length > 0 || decors.some((d) => d.animated),
     update,
     dispose() {
       for (const g of geos) g.dispose();
       for (const m of mats) m.dispose();
       for (const t of texs) t.dispose();
+      for (const d of decors) d.dispose();
       group.removeFromParent();
     },
   };

@@ -8,12 +8,14 @@
  */
 import { CODE_PREFIX, MAX_CODE, MAX_JSON, decodePlanet } from './codec';
 import type { PlanetRecipe } from './recipe';
+import { loadPacksOf } from './packs';
 import { validatePlanet, type ValidationResult } from './validate';
 import { isPng, readPngText } from './png';
 import {
   GALAXY_CODE_PREFIX,
   MAX_GALAXY_JSON,
   decodeGalaxy,
+  loadPacksOfGalaxy,
   validateGalaxy,
   type GalaxyRecipe,
   type GalaxyValidation,
@@ -123,6 +125,7 @@ async function fromText(text: string): Promise<ReadPlanetResult | null> {
     }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
     if ((parsed as { kind?: unknown }).kind !== 'planet') return null;
+    await loadPacksOf([parsed]);
     return { ...validatePlanet(parsed), source: 'json' };
   }
   if (t.length > MAX_CODE + 2048) return null;
@@ -202,6 +205,7 @@ async function galaxyFromText(text: string): Promise<ReadGalaxyResult | null> {
     }
     if (!parsed || typeof parsed !== 'object' || (parsed as { kind?: unknown }).kind !== 'galaxy')
       return null;
+    await loadPacksOfGalaxy(parsed);
     return { ...validateGalaxy(parsed), source: 'json' };
   }
   if (t.startsWith(GALAXY_CODE_PREFIX) || t.startsWith(`#${GALAXY_CODE_PREFIX}`)) {

@@ -205,25 +205,28 @@ export function shapeLine(line: readonly Vec3[], smooth: number, spacing: number
 
 /**
  * Where a path runs, as unit vectors: its stored points, with a tied end moved to the edge of
- * its object (the side facing the rest of the path), so the path follows a moved object.
+ * its object (the side facing the rest of the path), so the path follows a moved object. Points
+ * of the path that lie under the tied object (a line drawn from its middle) are left out.
  */
 export function resolvePath(nodes: readonly PlanetNode[], path: PlanetPath): Vec3[] {
   const pts = path.pts.map(([lon, lat]) => toVec(lon, lat));
   if (!path.ends || pts.length < 2) return pts;
-  const tie = (id: string | null, end: number, next: number) => {
-    if (!id) return;
-    const n = nodes.find((x) => x.id === id);
-    if (!n?.at || n.link) return;
+  /** `line` starts at the tied end. */
+  const tie = (id: string | null, line: Vec3[]): Vec3[] => {
+    const n = id ? nodes.find((x) => x.id === id) : undefined;
+    if (!n?.at || n.link) return line;
     const v = toVec(n.at[0], n.at[1]);
-    const r = footprint(n);
-    const toward = pts[next]!;
-    const w = angle(v, toward);
     // The end starts just inside the object's edge (the object covers the seam).
-    pts[end] = w < 1e-9 ? v : slerp(v, toward, Math.min(1, (r * 0.85) / HULL_RADIUS / w));
+    const edge = (footprint(n) * 0.85) / HULL_RADIUS;
+    // (a point hardly past the edge would leave a sliver of a segment: it goes too)
+    const out = line.findIndex((p, i) => i > 0 && angle(v, p) > edge + 0.002);
+    // Every point is under the object: nothing to cut, the end moves as near the edge as it can.
+    const next = out < 0 ? 1 : out;
+    const w = angle(v, line[next]!);
+    return [w < 1e-9 ? v : slerp(v, line[next]!, Math.min(1, edge / w)), ...line.slice(next)];
   };
-  tie(path.ends[0], 0, 1);
-  tie(path.ends[1], pts.length - 1, pts.length - 2);
-  return pts;
+  const fromStart = tie(path.ends[0], pts);
+  return tie(path.ends[1], fromStart.reverse()).reverse();
 }
 
 /** The standing objects whose ground a line of width `width` runs over (ids, in recipe order). */

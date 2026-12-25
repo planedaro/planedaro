@@ -18,7 +18,7 @@
  * Touched nodes are marked `kept`, so "mix again" leaves them alone.
  */
 import { cellAt, cellCenter } from '../core/cells';
-import { MOTIONS } from '../core/catalog';
+import { MOTIONS, accessoryPlaces } from '../core/catalog';
 import {
   LIMITS,
   type Hex,
@@ -35,6 +35,7 @@ import { makeRng, subSeed } from '../core/rng';
 import { angle, offset, toLonLat, toVec } from '../core/sphere';
 import { quant, validatePlanet } from '../core/validate';
 import { familySpec, readParams, rollParams } from '../mixer/families';
+import { fitInSlot } from '../mixer/slot-table';
 import { AT_STEP, GAP, HULL_RADIUS, grid } from '../mixer/mix';
 import { showActions } from '../mixer/show';
 import {
@@ -68,6 +69,11 @@ export type EditOp =
       rot?: number;
       scale?: number;
     }
+  /**
+   * K13: a new object straight into a slot of `parent`: a variant of the family that fits, rolled
+   * from `seed`, in `slot` or in the first slot with room for it.
+   */
+  | { op: 'put'; family: string; parent: string; slot?: string; seed?: number }
   | { op: 'move'; id: string; at: [number, number] }
   | { op: 'rotate'; id: string; rot: number }
   | { op: 'scale'; id: string; scale: number }
@@ -103,7 +109,17 @@ export type EditOp =
   | { op: 'path-erase'; at: [number, number]; radius: number }
   | { op: 'cue-add'; cue: ShowCue }
   | { op: 'cue-move'; index: number; t: number }
-  | { op: 'cue-remove'; index: number };
+  | { op: 'cue-remove'; index: number }
+  /** K15: sets the event the whole planet plays when poked (null or "" for none). */
+  | { op: 'event'; event: string | null }
+  /** K14: put an accessory on; one already in its place comes off (one undo step). */
+  | { op: 'accessory-add'; kind: string; color?: Hex | null; tilt?: number }
+  | { op: 'accessory-set'; kind: string; color?: Hex | null; tilt?: number }
+  | { op: 'accessory-remove'; kind: string }
+  /** K14b: the glow round the planet (its colour, null = the palette's accent; its strength) and polar lights. */
+  | { op: 'air'; tint?: Hex | null; glow?: number; aurora?: number }
+  /** K14b: one ring's style and colour (null = the palette's). */
+  | { op: 'ring'; index: number; style?: string; color?: Hex | null };
 
 /** Why an edit was refused (unknown node, overlap, full cell, slot does not fit, over budget, …). */
 export type EditReason =
@@ -343,6 +359,41 @@ export function createEditor(start: PlanetRecipe, options: EditorOptions = {}): 
         });
         onPathNotes(r, id, notes);
         return commit(r, { ok: true, id, notes });
+      }
+      case 'put': {
+        const target = find(r, op.parent);
+        if (!target) return fail('unknown-node');
+        const spec = familySpec(op.family);
+        if (!spec || !isKnown('families', op.family)) return fail('unknown-family');
+        if (!spec.small) return fail('not-small');
+        if (r.nodes.length >= LIMITS.nodes) return fail('limit');
+        if (depthOf(r.nodes, target.id) + 1 > LIMITS.stackDepth) return fail('too-deep');
+        const slots = slotsOf(target).filter((s) => op.slot === undefined || s.name === op.slot);
+        if (!slots.length) return fail('not-allowed');
+        const free = slots.filter((s) => (target.slots[s.name] ?? []).length < s.capacity);
+        if (!free.length) return fail('slot-full');
+        for (const s of free) {
+          const fit = fitInSlot(op.family, s, op.seed ?? 1);
+          if (!fit) continue;
+          const id = nextId(r.nodes);
+          const { params, scale, rot } = fit;
+          const n: PlanetNode = {
+            id,
+            family: op.family,
+            params,
+            rot,
+            scale,
+            colors: {},
+            motion: [],
+            slots: {},
+            kept: true,
+          };
+          r.nodes.push(n);
+          target.slots[s.name] = [...(target.slots[s.name] ?? []), id];
+          touch(r, target.id);
+          return commit(r, { ok: true, id, notes });
+        }
+        return fail('too-big');
       }
       case 'move': {
         const n = find(r, op.id);
@@ -746,6 +797,65 @@ export function createEditor(start: PlanetRecipe, options: EditorOptions = {}): 
         r.show.splice(op.index, 1);
         return commit(r, { ok: true, notes });
       }
+      case 'event': {
+        if (!op.event) {
+          delete r.event;
+          return commit(r, { ok: true, notes });
+        }
+        if (!isKnown('events', op.event)) return fail('not-allowed');
+        r.event = op.event;
+        return commit(r, { ok: true, notes });
+      }
+      case 'air': {
+        const at = r.atmosphere;
+        if (op.tint !== undefined) at.tint = op.tint;
+        if (op.glow !== undefined) at.glow = grid(Math.min(1, Math.max(0, op.glow)), 0.01);
+        if (op.aurora !== undefined) {
+          const v = grid(Math.min(1, Math.max(0, op.aurora)), 0.01);
+          if (v > 0) at.aurora = v;
+          else delete at.aurora;
+        }
+        return commit(r, { ok: true, notes });
+      }
+      case 'ring': {
+        const ring = r.rings[op.index];
+        if (!ring) return fail('unknown-node');
+        if (op.style !== undefined) {
+          if (!isKnown('ringStyles', op.style)) return fail('not-allowed');
+          ring.style = op.style;
+        }
+        if (op.color !== undefined) ring.color = op.color;
+        return commit(r, { ok: true, notes });
+      }
+      case 'accessory-add': {
+        if (!isKnown('accessories', op.kind)) return fail('not-allowed');
+        const places = accessoryPlaces(op.kind);
+        const kept = (r.accessories ?? []).filter(
+          (x) => x.kind !== op.kind && !accessoryPlaces(x.kind).some((p) => places.includes(p)),
+        );
+        if (kept.length >= LIMITS.accessories) return fail('not-allowed');
+        kept.push({
+          kind: op.kind,
+          color: op.color ?? null,
+          tilt: accessoryTilt(op.tilt ?? 0),
+        });
+        r.accessories = kept;
+        return commit(r, { ok: true, notes });
+      }
+      case 'accessory-set': {
+        const a = r.accessories?.find((x) => x.kind === op.kind);
+        if (!a) return fail('unknown-node');
+        if (op.color !== undefined) a.color = op.color;
+        if (op.tilt !== undefined) a.tilt = accessoryTilt(op.tilt);
+        return commit(r, { ok: true, notes });
+      }
+      case 'accessory-remove': {
+        const before = r.accessories?.length ?? 0;
+        r.accessories = (r.accessories ?? []).filter((x) => x.kind !== op.kind);
+        if (r.accessories.length === before) return fail('unknown-node');
+        if (!r.accessories.length) delete r.accessories;
+        return commit(r, { ok: true, notes });
+      }
       default:
         // An operation this version does not know (e.g. from a newer app).
         return fail('not-allowed');
@@ -799,4 +909,10 @@ export function createEditor(start: PlanetRecipe, options: EditorOptions = {}): 
       current = validatePlanet(recipe).recipe;
     },
   };
+}
+
+/** A tilt clamped to ±`LIMITS.accessoryTilt` on the validator's 0.001 grid. */
+function accessoryTilt(t: number): number {
+  const m = LIMITS.accessoryTilt;
+  return grid(Math.min(m, Math.max(-m, Number.isFinite(t) ? t : 0)), 0.001);
 }

@@ -46,6 +46,11 @@ const FAMILY_ACTIONS: Record<string, readonly string[]> = {
   mug: ['chime'],
 };
 
+/** Gives a family show actions besides the common ones (a content pack does this). */
+export function registerShowActions(family: string, actions: readonly string[]): void {
+  FAMILY_ACTIONS[family] = actions;
+}
+
 /** Actions an object of `family` can do in the show. Connectors (pipe, fence, bridge) do not move. */
 export function showActions(family: string | undefined): readonly string[] {
   // Creatures (K7) take no cues: they walk on their own, hop when tapped and cheer at the finale.

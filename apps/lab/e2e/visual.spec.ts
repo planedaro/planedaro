@@ -139,3 +139,72 @@ test('path planets look as recorded and stay within 120 draw calls', async ({ pa
     });
   }
 });
+
+// K14a: nine frozen planets wearing accessories (fixtures/wear-planets.json), all twelve kinds,
+// every style. The camera steps back for a tall hat as the stage does. Same threshold and limit.
+const WEAR_COUNT = 9;
+
+test('planets wearing accessories look as recorded and stay within 120 draw calls', async ({ page }) => {
+  test.setTimeout(WEAR_COUNT * 60_000);
+  await page.setViewportSize({ width: 640, height: 700 });
+  await page.goto('golden.html?webgl&set=wear');
+  await expect(page.locator('#status')).toHaveAttribute('data-state', 'ready', { timeout: 120_000 });
+  expect(await page.evaluate(() => window.goldenCount)).toBe(WEAR_COUNT);
+  for (let i = 0; i < WEAR_COUNT; i++) {
+    const r = await page.evaluate((n) => window.showGolden(n), i);
+    expect(r.calls, `${r.name} draw calls`).toBeLessThanOrEqual(120);
+    expect(r.triangles, `${r.name} triangles`).toBeLessThanOrEqual(150_000);
+    const png = Buffer.from(r.image.replace(/^data:image\/png;base64,/, ''), 'base64');
+    expect(png, r.name).toMatchSnapshot(`wear-${String(i + 1).padStart(2, '0')}.png`, {
+      maxDiffPixelRatio: MAX_DIFF,
+      threshold: PIXEL_THRESHOLD,
+    });
+  }
+});
+
+// K14b: eight frozen planets with hand-picked ring styles, glow colours and polar lights
+// (fixtures/glow-planets.json), all eight new styles, one at night. Time stands at t = 0, so the
+// ticker, the notes and the polar lights hold still. Same threshold and limit.
+const GLOW_COUNT = 8;
+
+test('planets with ring styles and polar lights look as recorded and stay within 120 draw calls', async ({
+  page,
+}) => {
+  test.setTimeout(GLOW_COUNT * 60_000);
+  await page.setViewportSize({ width: 640, height: 700 });
+  await page.goto('golden.html?webgl&set=glow');
+  await expect(page.locator('#status')).toHaveAttribute('data-state', 'ready', { timeout: 120_000 });
+  expect(await page.evaluate(() => window.goldenCount)).toBe(GLOW_COUNT);
+  for (let i = 0; i < GLOW_COUNT; i++) {
+    const r = await page.evaluate((n) => window.showGolden(n), i);
+    expect(r.calls, `${r.name} draw calls`).toBeLessThanOrEqual(120);
+    expect(r.triangles, `${r.name} triangles`).toBeLessThanOrEqual(150_000);
+    const png = Buffer.from(r.image.replace(/^data:image\/png;base64,/, ''), 'base64');
+    expect(png, r.name).toMatchSnapshot(`glow-${String(i + 1).padStart(2, '0')}.png`, {
+      maxDiffPixelRatio: MAX_DIFF,
+      threshold: PIXEL_THRESHOLD,
+    });
+  }
+});
+
+// K17: eight frozen planets of the cute and toy pack (fixtures/cute-planets.json): its three topics,
+// four styles and four faces, also mixed with the kit's own. Same threshold and limit.
+const CUTE_COUNT = 8;
+
+test('planets of the cute and toy pack look as recorded and stay within 120 draw calls', async ({ page }) => {
+  test.setTimeout(CUTE_COUNT * 60_000);
+  await page.setViewportSize({ width: 640, height: 700 });
+  await page.goto('golden.html?webgl&set=cute');
+  await expect(page.locator('#status')).toHaveAttribute('data-state', 'ready', { timeout: 120_000 });
+  expect(await page.evaluate(() => window.goldenCount)).toBe(CUTE_COUNT);
+  for (let i = 0; i < CUTE_COUNT; i++) {
+    const r = await page.evaluate((n) => window.showGolden(n), i);
+    expect(r.calls, `${r.name} draw calls`).toBeLessThanOrEqual(120);
+    expect(r.triangles, `${r.name} triangles`).toBeLessThanOrEqual(150_000);
+    const png = Buffer.from(r.image.replace(/^data:image\/png;base64,/, ''), 'base64');
+    expect(png, r.name).toMatchSnapshot(`cute-${String(i + 1).padStart(2, '0')}.png`, {
+      maxDiffPixelRatio: MAX_DIFF,
+      threshold: PIXEL_THRESHOLD,
+    });
+  }
+});

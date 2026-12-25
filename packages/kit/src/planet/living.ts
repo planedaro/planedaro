@@ -200,7 +200,7 @@ function placeCreature(c: Creature, st: RouteState, hop: number): void {
   const k = c.size * c.scale;
   let bodyDrop = 0;
   let pitch = 0;
-  const hip = HIP[c.kind] ?? 0;
+  const hip = HIP[c.kind] ?? (c.o.userData.creature?.hip as number | undefined) ?? 0;
   if (st.gait === 'sleep') bodyDrop = hip * 0.82 * k;
   else if (st.gait === 'sit') {
     bodyDrop = hip * 0.3 * k;
@@ -267,9 +267,13 @@ function poseLimbs(c: Creature, st: RouteState, t: number, hop: number): void {
     return;
   }
   if (st.gait === 'walk') {
-    const s = (st.travelled / ((STRIDE[c.kind] ?? 0.01) * k)) * 6.283;
+    const s =
+      (st.travelled /
+        ((STRIDE[c.kind] ?? (c.o.userData.creature?.stride as number | undefined) ?? 0.01) * k)) *
+      6.283;
     const sw = Math.sin(s) * 0.55;
-    if (c.kind === 'robot') {
+    if (c.limbs.has('legL')) {
+      // Two legs: a robot, or a pack's duckling and penguin.
       turn(c, 'legL', sw);
       turn(c, 'legR', -sw);
       turn(c, 'armL', -sw * 0.8);

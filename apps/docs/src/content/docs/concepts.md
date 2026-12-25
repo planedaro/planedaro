@@ -14,11 +14,14 @@ Everything about a planet is one small JSON object, a `PlanetRecipe` (`@planedar
 | `born`               | local birth time, `null` until the planet is born (see below)                      |
 | `mix`                | the cards: topic, style, climate, mood, tempo, dweller, action, secret             |
 | `palette`            | main colour, accent and up to four extra colours                                   |
-| `body`, `atmosphere` | the planet's size and shape, its air                                               |
+| `body`, `atmosphere` | the planet's size and shape, its air (glow colour, polar lights)                   |
 | `rings`, `moons`     | up to three rings and four moons                                                   |
 | `nodes`              | every object on the surface (family, place, turn, size, parameters, slot children) |
 | `sketches`, `show`   | drawings turned into objects, the poke show                                        |
 | `paths`              | roads, trails and rivers on the ground (left out when there are none)              |
+| `parents`            | the names of the two planets this one was crossed from (left out when none)        |
+| `event`              | what the whole planet plays first when poked, e.g. `shatter` (left out when none)  |
+| `accessories`        | what the whole planet wears, e.g. a `top-hat` and a `scarf` (left out when none)   |
 | `extra`              | unknown fields from newer versions or plugins, kept as they are                    |
 
 A recipe stores results, not rules: the objects the mixer placed, not the topic rule that placed

@@ -1,6 +1,6 @@
 {
   "name": "@planedaro/kit",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Seeded, framework-free planet and galaxy builder for three.js: recipes, detailed procedural planets, birth cards, GLB/PNG export and a <planedaro-planet> web component.",
   "license": "MIT",
   "homepage": "https://planedaro.github.io/planedaro/",
@@ -85,6 +85,10 @@
     "./element": {
       "types": "./dist/element/index.d.ts",
       "import": "./dist/element.js"
+    },
+    "./packs/cute": {
+      "types": "./dist/packs/cute/index.d.ts",
+      "import": "./dist/packs-cute.js"
     },
     "./paint-worker": {
       "types": "./dist/materials/paint-worker.d.ts",

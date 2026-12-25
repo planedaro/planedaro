@@ -12,23 +12,27 @@
  */
 import { BufferGeometry, Float32BufferAttribute, Line, LineBasicMaterial } from 'three';
 import {
-  BODY_MATERIALS,
+  EVENTS,
   LIMITS,
   MOTIONS,
   PATH_KINDS,
+  ACCESSORY_PLACES,
+  RING_STYLES,
   PATH_WIDTH,
+  ids,
   angle,
   freshSeed,
   toVec,
   type PlanetNode,
   type PlanetRecipe,
 } from '@planedaro/kit/core';
-import { footprintOf, type EditOp, type EditResult, type Editor } from '@planedaro/kit/edit';
+import { familiesOn, footprintOf, type EditOp, type EditResult, type Editor } from '@planedaro/kit/edit';
 import type { EditPointerDetail, PlanedaroPlanet } from '@planedaro/kit/element';
 import type { Locale } from '@planedaro/kit/locales';
 import { HULL_RADIUS, availableFamilies, familySpec, showActions, tidyStroke } from '@planedaro/kit/mixer';
-import { createEditGestures, type EditGestures } from '@planedaro/kit/planet';
+import { ACCESSORY_COLORS, createEditGestures, eventSeconds, type EditGestures } from '@planedaro/kit/planet';
 import { icon, type IconName } from './icons';
+import { placeNear } from './spots';
 import type { WorkshopText } from './text';
 
 /** What the Edit tab needs from the workshop. */
@@ -167,6 +171,11 @@ export class EditTab {
     this.sync();
     this.#gestures.refresh();
     return r;
+  }
+
+  /** K15: seconds of the event at the start of the show (what the planet on show plays). */
+  #eventLength(): number {
+    return eventSeconds(this.#host.recipe().event, reducedMotion());
   }
 
   /** The recipe on show changed (undo, a card, an opened planet): selection and panel follow. */
@@ -364,7 +373,7 @@ export class EditTab {
     });
     const material = el('select', { id: 'ed-material', part: 'field', 'data-needs': '' });
     material.append(el('option', { value: '' }, t.materialDefault));
-    for (const m of BODY_MATERIALS)
+    for (const m of ids('bodyMaterials'))
       material.append(el('option', { value: m }, loc.names.bodyMaterials[m] ?? m));
     material.addEventListener('change', () => {
       const id = this.#gestures.selection;
@@ -396,6 +405,12 @@ export class EditTab {
       name,
       row(t.objects, objects),
       tools,
+      el(
+        'div',
+        { class: 'on-it', hidden: '' },
+        el('h4', {}, t.onIt),
+        el('div', { class: 'fits', role: 'group', 'aria-label': t.onIt }),
+      ),
       el('div', { class: 'row' }, el('div', { style: 'flex:1;min-width:9em' }, joinAs), join),
       el('div', { class: 'cards' }, row(t.color, color), row(t.material, material), row(t.motion, motion)),
       el('label', { class: 'check' }, align, el('span', {}, t.align)),
@@ -479,21 +494,45 @@ export class EditTab {
     addCue.addEventListener('click', () => {
       const id = this.#gestures.selection;
       if (id && action.value)
-        this.run({ op: 'cue-add', cue: { t: Number(scrub.value), node: id, do: action.value } });
+        this.run({
+          op: 'cue-add',
+          // The slider runs over the whole show, the event first; a cue's time starts after it.
+          cue: { t: Math.max(0, Number(scrub.value) - this.#eventLength()), node: id, do: action.value },
+        });
     });
     const cues = el('ol', { class: 'list cues', 'data-cues': '' });
+    // K15: the event the whole planet plays first when poked.
+    const event = el('select', { id: 'ed-event', part: 'field', 'aria-label': t.event });
+    event.append(el('option', { value: '' }, t.eventNone));
+    for (const e of EVENTS) event.append(el('option', { value: e }, loc.names.events[e] ?? e));
+    event.addEventListener('change', () => {
+      const p = this.#host.planet();
+      if (!this.run({ op: 'event', event: event.value || null }).ok || !event.value || !p) return;
+      // Show it at once: the planet is rebuilt first, so poke it when it is ready.
+      p.addEventListener('ready', () => p.poke(), { once: true });
+    });
     const showBox = el(
       'div',
       { class: 'box' },
       el('h3', {}, t.show),
       el('p', { class: 'note first' }, t.showHint),
+      el('div', { class: 'field' }, el('label', { for: 'ed-event' }, t.event), event),
       el('div', { class: 'row' }, play),
       el('div', { class: 'field' }, el('label', { for: 'ed-show-t' }, t.showTime), scrub, at),
       el('div', { class: 'row' }, el('div', { style: 'flex:1;min-width:9em' }, action), addCue),
       cues,
     );
 
-    this.#panel = el('div', { class: 'edit' }, editBox, addBox, showBox, this.#pathsBox());
+    this.#panel = el(
+      'div',
+      { class: 'edit' },
+      editBox,
+      addBox,
+      showBox,
+      this.#pathsBox(),
+      this.#wearBox(),
+      this.#lightBox(),
+    );
     this.sync();
     return [this.#panel];
   }
@@ -527,7 +566,14 @@ export class EditTab {
       (q('#ed-material') as HTMLSelectElement).value = n.material ?? '';
       (q('#ed-motion') as HTMLSelectElement).value = n.motion[0] ?? '';
     }
+    this.#syncOnIt(recipe, n?.id ?? '');
     this.#syncPaths(recipe);
+    this.#syncWear(recipe);
+    this.#syncLight(recipe);
+    (q('#ed-event') as HTMLSelectElement).value = recipe.event ?? '';
+    (q('#ed-show-t') as HTMLInputElement).max = String(
+      LIMITS.showSeconds + eventSeconds(recipe.event, reducedMotion()),
+    );
     const action = q('#ed-show-do') as HTMLSelectElement;
     action.replaceChildren(
       ...showActions(n?.family).map((a) => el('option', { value: a }, t.actions[a] ?? a)),
@@ -561,6 +607,166 @@ export class EditTab {
             return el('li', {}, time, el('span', {}, `${name(c.node)} · ${t.actions[c.do] ?? c.do}`), remove);
           })
         : [el('li', { class: 'note' }, t.showEmpty)]),
+    );
+  }
+
+  // --- K14b: glow, polar lights and ring styles ---------------------------------------------------
+
+  /** The "Light and rings" box. */
+  #lightBox(): HTMLElement {
+    const t = this.#host.text().edit;
+    const color = el('input', { type: 'color', id: 'ed-glow-color', part: 'field' });
+    color.addEventListener('change', () => void this.run({ op: 'air', tint: color.value as `#${string}` }));
+    const auto = el(
+      'button',
+      { type: 'button', part: 'button', 'data-act': 'glow-auto' },
+      icon('mix'),
+      el('span', { class: 'lbl' }, t.glowAuto),
+    );
+    auto.addEventListener('click', () => void this.run({ op: 'air', tint: null }));
+    const strength = el('input', {
+      type: 'range',
+      id: 'ed-glow',
+      min: '0',
+      max: '1',
+      step: '0.05',
+      part: 'field',
+    });
+    strength.addEventListener('change', () => void this.run({ op: 'air', glow: Number(strength.value) }));
+    const aurora = el('input', {
+      type: 'range',
+      id: 'ed-aurora',
+      min: '0',
+      max: '1',
+      step: '0.05',
+      part: 'field',
+    });
+    aurora.addEventListener('change', () => void this.run({ op: 'air', aurora: Number(aurora.value) }));
+    const row = (label: string, ...controls: HTMLElement[]) =>
+      el('div', { class: 'card', part: 'card' }, el('label', { for: controls[0]!.id }, label), ...controls);
+    return el(
+      'div',
+      { class: 'box', 'data-light-box': '' },
+      el('h3', {}, t.light),
+      el('p', { class: 'note first' }, t.lightHint),
+      el(
+        'div',
+        { class: 'cards' },
+        row(t.glowColor, color, auto),
+        row(t.glowStrength, strength),
+        row(t.aurora, aurora),
+      ),
+      el('div', { class: 'cards', 'data-rings': '' }),
+    );
+  }
+
+  #syncLight(recipe: PlanetRecipe): void {
+    const panel = this.#panel;
+    if (!panel) return;
+    const t = this.#host.text().edit;
+    const names = this.#host.locale().names.ringStyles;
+    const a = recipe.atmosphere;
+    (panel.querySelector('#ed-glow-color') as HTMLInputElement).value = a.tint ?? recipe.palette.accent;
+    (panel.querySelector('#ed-glow') as HTMLInputElement).value = String(a.glow);
+    (panel.querySelector('#ed-aurora') as HTMLInputElement).value = String(a.aurora ?? 0);
+    panel.querySelector('[data-rings]')?.replaceChildren(
+      ...(recipe.rings.length
+        ? recipe.rings.map((ring, i) => {
+            const style = el('select', {
+              id: `ed-ring-${i}`,
+              part: 'field',
+              'aria-label': t.ringStyle(i + 1),
+            });
+            for (const s of RING_STYLES) style.append(el('option', { value: s }, names[s] ?? s));
+            style.value = ring.style;
+            style.addEventListener(
+              'change',
+              () => void this.run({ op: 'ring', index: i, style: style.value }),
+            );
+            const color = el('input', { type: 'color', part: 'field', 'aria-label': t.ringColor(i + 1) });
+            color.value = ring.color ?? recipe.palette.accent;
+            color.addEventListener(
+              'change',
+              () => void this.run({ op: 'ring', index: i, color: color.value as `#${string}` }),
+            );
+            return el(
+              'div',
+              { class: 'card', part: 'card' },
+              el('label', { for: style.id }, t.ringStyle(i + 1)),
+              style,
+              color,
+            );
+          })
+        : [el('p', { class: 'note' }, t.noRings)]),
+    );
+  }
+
+  // --- K14: accessories ---------------------------------------------------------------------------
+
+  /** The "Accessories" box: one toggle per accessory and the list of what the planet wears. */
+  #wearBox(): HTMLElement {
+    const t = this.#host.text().edit;
+    const names = this.#host.locale().names.accessories;
+    const toggles = ids('accessories').map((k) => {
+      const b = el(
+        'button',
+        { type: 'button', part: 'button', 'data-wear': k, 'aria-pressed': 'false' },
+        icon(ACCESSORY_PLACES[k]?.includes('features') ? 'face' : 'wear'),
+        el('span', { class: 'lbl' }, names[k] ?? k),
+      );
+      b.addEventListener('click', () => {
+        const on = this.#host.recipe().accessories?.some((a) => a.kind === k) === true;
+        this.run(on ? { op: 'accessory-remove', kind: k } : { op: 'accessory-add', kind: k });
+      });
+      return b;
+    });
+    return el(
+      'div',
+      { class: 'box', 'data-wear-box': '' },
+      el('h3', {}, t.wear),
+      el('p', { class: 'note first' }, t.wearHint),
+      el('div', { class: 'row wear' }, ...toggles),
+      el('ol', { class: 'list worn', 'data-worn': '' }),
+    );
+  }
+
+  #syncWear(recipe: PlanetRecipe): void {
+    const panel = this.#panel;
+    if (!panel) return;
+    const t = this.#host.text().edit;
+    const names = this.#host.locale().names.accessories;
+    const worn = recipe.accessories ?? [];
+    panel.querySelectorAll<HTMLButtonElement>('[data-wear]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(worn.some((a) => a.kind === b.dataset.wear)));
+    });
+    panel.querySelector('[data-worn]')?.replaceChildren(
+      ...(worn.length
+        ? worn.map((a) => {
+            const name = names[a.kind] ?? a.kind;
+            const color = el('input', { type: 'color', part: 'field', 'aria-label': t.wearColor(name) });
+            color.value = a.color ?? ACCESSORY_COLORS[a.kind] ?? '#888888';
+            color.addEventListener(
+              'change',
+              () => void this.run({ op: 'accessory-set', kind: a.kind, color: color.value as `#${string}` }),
+            );
+            const tilt = el('input', {
+              type: 'range',
+              min: String(-LIMITS.accessoryTilt),
+              max: String(LIMITS.accessoryTilt),
+              step: '0.005',
+              part: 'field',
+              'aria-label': t.wearTilt(name),
+            });
+            tilt.value = String(a.tilt);
+            tilt.addEventListener(
+              'change',
+              () => void this.run({ op: 'accessory-set', kind: a.kind, tilt: Number(tilt.value) }),
+            );
+            const remove = iconButton('close', t.wearRemove(name));
+            remove.addEventListener('click', () => void this.run({ op: 'accessory-remove', kind: a.kind }));
+            return el('li', { 'data-worn-kind': a.kind }, el('span', {}, name), color, tilt, remove);
+          })
+        : [el('li', { class: 'note' }, t.wearEmpty)]),
     );
   }
 
@@ -772,6 +978,41 @@ export class EditTab {
     }
   }
 
+  /** K13: what would fit on the selected object now, one button each; hidden when nothing would. */
+  #syncOnIt(recipe: PlanetRecipe, id: string): void {
+    const box = this.#panel?.querySelector<HTMLElement>('.on-it');
+    const list = box?.querySelector('.fits');
+    if (!box || !list) return;
+    const names = this.#host.locale().names.families;
+    const fits = id ? familiesOn(recipe.nodes, id) : [];
+    box.hidden = fits.length === 0;
+    list.replaceChildren(
+      ...fits.map((f) => {
+        const label = names[f] ?? f;
+        const b = el(
+          'button',
+          { type: 'button', part: 'button', 'data-on': f, title: label },
+          icon('add'),
+          el('span', { class: 'lbl' }, label),
+        );
+        b.addEventListener('click', () => this.#put(f, id));
+        return b;
+      }),
+    );
+  }
+
+  /** Puts a new object on `parent`, which stays selected: a table is set one thing after another. */
+  #put(family: string, parent: string): void {
+    const t = this.#host.text().edit;
+    const r = this.#host.apply({ op: 'put', family, parent, seed: freshSeed() });
+    if (!r.ok) {
+      this.#host.say(t.reasons[r.reason ?? ''] ?? t.refused);
+      return;
+    }
+    this.#host.say(t.added(this.#host.locale().names.families[family] ?? family));
+    this.#gestures.refresh();
+  }
+
   /** Adds an object in the middle of the view, or at the nearest free spot to it. */
   #add(family: string): void {
     const t = this.#host.text().edit;
@@ -781,14 +1022,7 @@ export class EditTab {
       (rect && this.#gestures.groundAt(rect.left + rect.width * 0.5, rect.top + rect.height * 0.45)) ??
       ([0.5, 0.5] as [number, number]);
     const seed = freshSeed();
-    let r = this.#host.apply({ op: 'add', family, at, seed });
-    // Try a little further out before giving up (as in the lab).
-    for (let k = 1; k <= 24 && !r.ok && (r.reason === 'overlap' || r.reason === 'cell-full'); k++) {
-      const ang = k * 2.399963;
-      const d = 0.012 * Math.sqrt(k);
-      const lat = Math.min(0.98, Math.max(0.02, at[1] + d * Math.sin(ang)));
-      r = this.#host.apply({ op: 'add', family, at: [(at[0] + d * Math.cos(ang) + 1) % 1, lat], seed });
-    }
+    const r = placeNear(at, (spot) => this.#host.apply({ op: 'add', family, at: spot, seed }));
     if (!r.ok) {
       this.#host.say(t.reasons[r.reason ?? ''] ?? t.refused);
       return;

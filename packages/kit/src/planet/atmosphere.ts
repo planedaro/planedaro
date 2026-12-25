@@ -7,6 +7,9 @@
  */
 import {
   AdditiveBlending,
+  DoubleSide,
+  LinearFilter,
+  RepeatWrapping,
   BufferAttribute,
   Color,
   DataTexture,
@@ -22,7 +25,7 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   Vector3,
-  type BufferGeometry,
+  BufferGeometry,
 } from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Atmosphere } from '../core/recipe';
@@ -36,12 +39,17 @@ export interface Air {
   dispose(): void;
 }
 
+/** Columns round a polar-light curtain and rows up it. */
+const AURORA_COLS = 96;
+const AURORA_ROWS = 6;
+
 /** Cloud puffs at full cover. */
 export const MAX_CLOUDS = 16;
 
 /**
  * Builds the air for a planet of radius `R`; `tint` colours the glow (the recipe's own tint,
- * else the palette's accent). Returns null when the atmosphere has neither glow nor clouds.
+ * else the palette's accent). Returns null when the atmosphere has neither glow, clouds nor
+ * polar lights (K14b: `aurora`, curtains of green and violet light over both poles).
  */
 export function makeAir(
   a: Atmosphere,
@@ -50,7 +58,8 @@ export function makeAir(
   seed: number,
   maxTriangles: number,
 ): Air | null {
-  if (a.glow <= 0 && a.clouds <= 0) return null;
+  const aurora = a.aurora ?? 0;
+  if (a.glow <= 0 && a.clouds <= 0 && aurora <= 0) return null;
   const group = new Group();
   group.name = 'air';
   const mats: (MeshBasicMaterial | MeshStandardMaterial)[] = [];
@@ -176,12 +185,58 @@ export function makeAir(
     }
   }
   group.add(clouds);
+  // --- K14b: polar lights. A ring of soft curtains over each pole, waving slowly.
+  let curtains: { mesh: Mesh; rest: Float32Array }[] = [];
+  if (aurora > 0) {
+    const tex = auroraTexture();
+    textures.push(tex);
+    const m = new MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      side: DoubleSide,
+      vertexColors: true,
+      opacity: 0.2 + 0.3 * aurora,
+    });
+    m.name = 'aurora';
+    m.userData.nightOpacity = { day: 0.15 + 0.25 * aurora, night: 0.3 + 0.45 * aurora };
+    mats.push(m);
+    for (const pole of [1, -1]) {
+      const g = auroraGeometry(R, pole);
+      const mesh = new Mesh(g, m);
+      mesh.name = 'aurora';
+      // Light, not a thing: no shadow, not in a picture of the model.
+      mesh.userData.noExport = true;
+      mesh.userData.castShadow = false;
+      mesh.renderOrder = 3;
+      group.add(mesh);
+      geos.push(g);
+      curtains.push({ mesh, rest: (g.getAttribute('position').array as Float32Array).slice() });
+      triangles += (g.index ? g.index.count : g.getAttribute('position').count) / 3;
+    }
+  }
   return {
     object: group,
     triangles,
     update(clock, camera) {
       // One slow turn every ~10 minutes of planet clock.
       clouds.rotation.y = clock * 0.01;
+      // The curtains ripple: each column sways round the pole, the slower the higher.
+      for (const c of curtains) {
+        c.mesh.rotation.y = clock * 0.02;
+        const pos = c.mesh.geometry.getAttribute('position') as BufferAttribute;
+        for (let i = 0; i < pos.count; i++) {
+          const x = c.rest[i * 3]!;
+          const y = c.rest[i * 3 + 1]!;
+          const z = c.rest[i * 3 + 2]!;
+          const ang = Math.atan2(z, x);
+          const w = 1 + 0.05 * Math.sin(ang * 5 + clock * 0.7) + 0.03 * Math.sin(ang * 11 - clock * 1.1);
+          pos.setXYZ(i, x * w, y, z * w);
+        }
+        pos.needsUpdate = true;
+        if (camera) softenEdges(c.mesh, camera);
+      }
       if (halo && camera) {
         // Face the camera: undo the planet's own turn, then copy the camera's.
         group.updateWorldMatrix(true, false);
@@ -196,4 +251,104 @@ export function makeAir(
       for (const m of mats) m.dispose();
     },
   };
+}
+
+/**
+ * A curtain seen edge-on would end in a hard line, so each column dims as it turns side-on to the
+ * camera. The light is added to the picture: a darker vertex colour is a fainter light.
+ */
+function softenEdges(mesh: Mesh, camera: Camera): void {
+  mesh.updateWorldMatrix(true, false);
+  const eye = mesh.worldToLocal(new Vector3().setFromMatrixPosition(camera.matrixWorld));
+  const pos = mesh.geometry.getAttribute('position') as BufferAttribute;
+  const color = mesh.geometry.getAttribute('color') as BufferAttribute;
+  const step = AURORA_ROWS + 1;
+  const last = AURORA_COLS * step;
+  const at = new Vector3();
+  const along = new Vector3();
+  const up = new Vector3();
+  const other = new Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    at.fromBufferAttribute(pos, i);
+    // Which way the curtain runs here, from the columns on both sides (the first is also the last).
+    along.fromBufferAttribute(pos, i >= last ? i - last + step : i + step);
+    along.sub(other.fromBufferAttribute(pos, i < step ? i + last - step : i - step));
+    // And which way it rises, from its foot to its top.
+    const foot = i - (i % step);
+    up.fromBufferAttribute(pos, foot + AURORA_ROWS).sub(other.fromBufferAttribute(pos, foot));
+    // How squarely it faces the camera: 0 edge-on, 1 face-on.
+    const facing = Math.abs(along.cross(up).normalize().dot(at.subVectors(eye, at).normalize()));
+    const t = Math.min(1, facing / 0.7);
+    const k = t * t * (3 - 2 * t);
+    color.setXYZ(i, k, k, k);
+  }
+  color.needsUpdate = true;
+}
+
+/** Polar-light colours up a curtain: green at the foot, violet at the top, fading out. */
+function auroraTexture(): DataTexture {
+  const w = 64;
+  const h = 64;
+  const d = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    const t = y / (h - 1);
+    // Green → teal → violet; bright near the foot, fading to nothing at the top and the very foot.
+    const r = 0.15 + 0.55 * Math.max(0, t - 0.45) * 1.8;
+    const g = 0.95 * (1 - t) + 0.25 * t;
+    const b = 0.45 + 0.5 * t;
+    const a = Math.min(1, t / 0.25) * Math.pow(1 - t, 1.6);
+    for (let x = 0; x < w; x++) {
+      const o = (y * w + x) * 4;
+      // Vertical streaks: the curtain is brighter in folds and thin between them.
+      const streak =
+        0.35 +
+        0.65 * Math.pow(Math.abs(Math.sin((x / w) * Math.PI * 7 + Math.sin((x / w) * Math.PI * 3) * 1.5)), 2);
+      d[o] = Math.round(Math.min(1, r) * 255);
+      d[o + 1] = Math.round(Math.min(1, g) * 255);
+      d[o + 2] = Math.round(Math.min(1, b) * 255);
+      d[o + 3] = Math.round(a * streak * 255);
+    }
+  }
+  const tex = new DataTexture(d, w, h);
+  tex.wrapS = RepeatWrapping;
+  tex.repeat.set(3, 1);
+  tex.colorSpace = SRGBColorSpace;
+  tex.magFilter = LinearFilter;
+  tex.minFilter = LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** A wavy ring of curtain round one pole (pole = 1 north, -1 south), standing out from the planet. */
+function auroraGeometry(R: number, pole: number): BufferGeometry {
+  const cols = AURORA_COLS;
+  const rows = AURORA_ROWS;
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  const polar = 0.5; // radians from the pole where the curtain stands
+  for (let i = 0; i <= cols; i++) {
+    const a = (i / cols) * Math.PI * 2;
+    // The foot wanders a little towards and away from the pole.
+    const p = polar + 0.08 * Math.sin(a * 3) + 0.05 * Math.sin(a * 7 + 1);
+    for (let j = 0; j <= rows; j++) {
+      const t = j / rows;
+      const r = R * (1.12 + 0.38 * t);
+      const ring = Math.sin(p) * r;
+      pos.push(Math.cos(a) * ring, pole * Math.cos(p) * r, Math.sin(a) * ring);
+      uv.push(i / cols, t);
+    }
+  }
+  for (let i = 0; i < cols; i++)
+    for (let j = 0; j < rows; j++) {
+      const a = i * (rows + 1) + j;
+      const b = a + rows + 1;
+      idx.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
+  g.setAttribute('color', new BufferAttribute(new Float32Array(pos.length).fill(1), 3));
+  g.setIndex(idx);
+  return g;
 }

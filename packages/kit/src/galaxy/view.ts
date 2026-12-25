@@ -434,6 +434,7 @@ export async function createGalaxyView(
         hullTexture: d.hullTexture,
         hullSegments: d.hullSegments,
         secretFound: secrets.has(job.index),
+        calmEvents: reduced,
         onSecret: (kind) => {
           secrets.add(job.index);
           opts.onSecret?.(job.index, kind);

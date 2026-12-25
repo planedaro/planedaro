@@ -25,6 +25,7 @@ export default defineConfig({
         view: 'src/view/index.ts',
         galaxy: 'src/galaxy/index.ts',
         element: 'src/element/index.ts',
+        'packs-cute': 'src/packs/cute/index.ts',
         'paint-worker': 'src/materials/paint-worker.ts',
       },
       formats: ['es'],

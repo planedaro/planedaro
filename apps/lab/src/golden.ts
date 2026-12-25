@@ -6,17 +6,31 @@
  * `?i=3` opens a planet; `?webgl` forces the WebGL 2 backend; `?set=styles` shows the K6b style
  * planets (fixtures/style-planets.json, one per style) instead, `?set=topics` the K6d topic planets
  * (fixtures/topic-planets.json), `?set=paths` the K12c planets with roads and rivers
- * (fixtures/path-planets.json). Tests call `window.showGolden(i)`.
+ * (fixtures/path-planets.json), `?set=wear` the K14a planets wearing accessories
+ * (fixtures/wear-planets.json), `?set=glow` the K14b planets with hand-picked ring styles, a glow
+ * colour and polar lights (fixtures/glow-planets.json), `?set=cute` the K17 planets of the cute
+ * and toy pack (fixtures/cute-planets.json; the pack is loaded for this set only). Tests call `window.showGolden(i)`.
  */
 import * as THREE from 'three/webgpu';
 import type { PlanetRecipe } from '@planedaro/kit/core';
 import { createPainter } from '@planedaro/kit/materials';
 import { studioEnvironment } from '@planedaro/kit/craft';
-import { buildPlanet, moodLight, paintedMaterials, type BuiltPlanet } from '@planedaro/kit/planet';
+import {
+  REACH_BASE,
+  buildPlanet,
+  moodLight,
+  paintedMaterials,
+  registerPack,
+  type BuiltPlanet,
+} from '@planedaro/kit/planet';
+import { HULL_RADIUS } from '@planedaro/kit/mixer';
 import golden from '../../../fixtures/golden-planets.json';
 import styles from '../../../fixtures/style-planets.json';
 import topics from '../../../fixtures/topic-planets.json';
 import paths from '../../../fixtures/path-planets.json';
+import wear from '../../../fixtures/wear-planets.json';
+import glow from '../../../fixtures/glow-planets.json';
+import cute from '../../../fixtures/cute-planets.json';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 const params = new URLSearchParams(location.search);
@@ -27,7 +41,13 @@ const planets = (set === 'styles'
     ? topics.planets
     : set === 'paths'
       ? paths.planets
-      : golden.planets) as unknown as PlanetRecipe[];
+      : set === 'wear'
+        ? wear.planets
+        : set === 'glow'
+          ? glow.planets
+          : set === 'cute'
+            ? cute.planets
+            : golden.planets) as unknown as PlanetRecipe[];
 
 declare global {
   interface Window {
@@ -37,6 +57,7 @@ declare global {
 }
 
 async function main() {
+  if (set === 'cute') registerPack((await import('@planedaro/kit/packs/cute')).default);
   const canvas = $('stage') as HTMLCanvasElement;
   const forceWebGL = params.has('webgl');
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL });
@@ -99,6 +120,15 @@ async function main() {
       o.receiveShadow = true;
     });
     scene.add(planet.object);
+    if (set === 'wear' || set === 'glow' || set === 'cute') {
+      // K14a: a tall hat reaches above the planet; step back as the stage does (view/stage.ts),
+      // so the whole accessory is in the picture. The other sets keep their fixed camera.
+      const z = 1 / Math.max(1, planet.reach / (REACH_BASE * HULL_RADIUS));
+      camera.position
+        .set(0.4 / z, 1.55 / z, 4.2 / z)
+        .add(new THREE.Vector3(0, 0.22, 0).multiplyScalar(1 - 1 / z));
+      camera.lookAt(0, 0.22, 0);
+    }
     const m = moodLight(r.mix.mood);
     key.color.set(m.key);
     key.intensity = m.keyIntensity;
