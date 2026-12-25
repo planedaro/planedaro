@@ -1,5 +1,64 @@
 # @planedaro/kit
 
+## 0.3.0
+
+### Minor Changes
+
+- ed8566f: The cute and toy pack (K17), the first content pack: `@planedaro/kit/packs/cute` with 34 objects (cake house,
+  ice cream tower, toy castle, carousel, train, snow globe…), 8 small friends that walk about, 4 faces for the
+  whole planet, 4 styles (pastel clay, plush, candy, toy blocks) and 3 topics (candy land, toy room, cuddle
+  meadow). The elements offer it, so a share code that uses it opens anywhere and nobody else downloads it. Packs
+  can now bring creatures with their coats, accessories (with the new place `features`) and ground materials; the
+  painters `sugar-gloss` and `toy-plastic` are new. The workshop has a Packs box and a `packs` attribute.
+  Planets without the pack keep their recipe, code and picture. · Sevimli ve oyuncak paketi: 34 eşya, 8 canlı,
+  4 yüz, 4 üslup, 3 konu.
+- ed8566f: Light and rings: the atmosphere can carry polar lights (`atmosphere.aurora`, 0..1, left out when
+  none), and rings get eight hand-picked styles: `bulbs`, `notes`, `ticker`, `paper`, `yarn`, `ice`,
+  `crystal` and `flowers`. The mixer still picks only the four old styles, so every seed makes the same
+  planet as before. The editor gains the `air` step (glow colour, strength, polar lights) and the
+  `ring` step (one ring's style and colour). Ring style names are in both locales.
+- ed8566f: Content packs and the slot table (K13). A pack brings object families, styles, topics and their names in
+  one piece: `registerPack()` loads it now, `offerPack()` when a share code, a file or a galaxy names it.
+  A recipe has a `packs` field only when the planet uses something from a pack; planets of built-in things
+  keep their recipe and code. A recipe can name a pack but never where it comes from, and a planet still opens
+  without a missing pack. `slotTable()`, `familiesForSlot()`, `fitInSlot()` and `familiesOn()` say what fits on
+  what, worked out from the families themselves, and the editor's new `put` step places an object straight into a
+  slot. · İçerik paketleri ve "neyin üstüne ne konur" tablosu.
+- ed8566f: Accessories: a planet can wear headphones, earmuffs, a top hat, a beanie, a crown, a party hat, a wizard hat, a flower crown, antennae, a scarf, a bow tie or glasses (`ACCESSORIES`). New optional recipe field `accessories` (left out when none, so older recipes and share codes are unchanged), at most four, one per place; editor steps `accessory-add`, `accessory-set`, `accessory-remove`. Accessories are drawn in the planet's style, hide what stands under them (`stats.underAccessories`), light up at night, go into the GLB and are named on the birth card. A crossed child dresses like one of its parents.
+- ed8566f: Six more events (K15b): `black-hole` (every object spirals into a hole above the planet and is thrown
+  back), `eclipse` (the moon covers the sun, the town goes dark and its lamps come on), `meteors`,
+  `day-night` (a whole day in seconds), `fireworks` and `card-out` (the planet pops out of a paper card).
+  `BuiltPlanet.night` says how dark the planet is at this moment and `Stage.relight()` lights the scene to
+  match; `<planedaro-planet>` calls it by itself. The galaxy view plays the calm version for visitors who
+  ask for reduced motion. A poke show now always plays to its end: on a slow device or after a hidden tab it
+  no longer stops halfway. · Altı yeni olay: kara delik, güneş tutulması, meteor yağmuru, saniyeler içinde
+  bir gün, havai fişek ve karttan çıkış.
+- 3e56b50: Events (K15a): a planet can play an event before its poke show. `PlanetRecipe.event` (left out when
+  there is none, so older recipes and share codes stay the same) takes one of `EVENTS`: `shatter`
+  (objects fly apart, tumble and land back), `atomize` (the planet turns to sparkling dust and gathers
+  again), `sprout` (it grows from a seed, objects sprout in a wave) and `quake`. `buildPlanet` plays it at
+  the start of the show (`eventLength`, cues and finale follow it) and the editor's `event` op sets it.
+  `calmEvents` (set by `<planedaro-planet>` for reduced motion) turns every event into a short, calm
+  breath. The workshop's Edit tab has an Event choice. · Olaylar: gezegen gösteriden önce bir olay
+  oynayabilir (parçalara ayrıl, atomlarına ayrıl, tohumdan doğ, deprem).
+- 8eb75fb: Crossing (K16): `crossPlanets(a, b, { seed, locks, mutation })` makes a child of two planets. Every
+  card comes from one parent or the other (locks pick the parent, `mutation` lets some cards be new),
+  the colours blend, rings, moons and the event come from one parent, and the town grows from the
+  child's own cards. New optional `PlanetRecipe.parents` (left out unless crossed; does not change the
+  catalogue number); the birth card names the parents. The workshop's shelf has Cross and Newness. ·
+  Raftan birleştirme: iki gezegenden çocuk gezegen; doğum kartında ebeveynler.
+
+### Patch Changes
+
+- ed8566f: Workshop: "Add an object" looks further out for a free spot. In a crowded town it could say "Something is in the
+  way" although the planet had room. · Atölye: "Nesne ekle" boş yeri daha uzakta da arıyor.
+- ed8566f: A road drawn from the middle of an object starts at the object's edge instead of inside it. · Bir nesnenin
+  ortasından çizilen yol artık nesnenin kenarından başlıyor.
+- ed8566f: The planet element shows an edited planet sooner: the studio light, the shadow map and the shader programs stay
+  for the next planet instead of being made again. On a device with very slow frames a poke show now plays in
+  about real time instead of slow motion. · Düzenlenen gezegen daha çabuk görünüyor; yavaş cihazda gösteri ağır
+  çekime dönmüyor.
+
 ## 0.2.1
 
 ### Patch Changes
