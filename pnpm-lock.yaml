@@ -51,8 +51,8 @@ importers:
         specifier: ^7.5.1
         version: 7.5.1(@types/node@22.20.7)(yaml@2.9.1)
       three:
-        specifier: ^0.187.0
-        version: 0.187.0
+        specifier: ^0.188.0
+        version: 0.188.0
 
   apps/lab:
     dependencies:
@@ -60,8 +60,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/kit
       three:
-        specifier: ^0.187.0
-        version: 0.187.0
+        specifier: ^0.188.0
+        version: 0.188.0
     devDependencies:
       '@playwright/test':
         specifier: ^1.66.0
@@ -85,8 +85,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/kit
       three:
-        specifier: ^0.187.0
-        version: 0.187.0
+        specifier: ^0.188.0
+        version: 0.188.0
     devDependencies:
       '@playwright/test':
         specifier: ^1.66.0
@@ -123,8 +123,8 @@ importers:
         specifier: 2.0.0-dev.3.10
         version: 2.0.0-dev.3.10
       three:
-        specifier: ^0.187.0
-        version: 0.187.0
+        specifier: ^0.188.0
+        version: 0.188.0
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -2028,8 +2028,8 @@ packages:
     engines: {node: '>=16'}
     hasBin: true
 
-  three@0.187.0:
-    resolution: {integrity: sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA==}
+  three@0.188.0:
+    resolution: {integrity: sha512-GaivmqgAanchd5Jcw3qV2BY6HwWjkJsYDIuG7MHFNAiVFqrJJjgUtZR+wfCNNIfoWb7pFGcI5nywzfeyvCamYg==}
 
   tiny-inflate@1.0.3:
     resolution: {integrity: sha512-pkY1fj1cKHb2seWDy0B16HeWyczlJA9/WW3u3c4z/NiWDsO3DOU5D7nhTLE9CF0yXv/QZFY7sEJmj24dK+Rrqw==}
@@ -4316,7 +4316,7 @@ snapshots:
       picocolors: 1.1.1
       sax: 1.6.1
 
-  three@0.187.0: {}
+  three@0.188.0: {}
 
   tiny-inflate@1.0.3: {}
 
