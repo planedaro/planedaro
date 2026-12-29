@@ -3,6 +3,7 @@ import { familySpec } from '@planedaro/kit/mixer';
 import { workshop } from './helpers';
 import {
   builtFor,
+  groundPoint,
   objectPoints,
   openEditTab,
   recipe,
@@ -64,7 +65,7 @@ test('dropping an object onto another one is refused: nothing changes and the re
     .filter((n) => n.id !== id && pts[n.id] && n.at && !n.link && big(n))
     .map((n) => ({ n, d: Math.hypot(pts[n.id]!.x - p.x, pts[n.id]!.y - p.y) }))
     .sort((a, b) => a.d - b.d)[0]!;
-  const to = pts[other.n.id]!.base;
+  const to = await groundPoint(page, other.n.at!);
   await page.mouse.move(p.x, p.y);
   await page.mouse.down();
   for (let i = 1; i <= 10; i++)

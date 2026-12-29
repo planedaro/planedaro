@@ -107,6 +107,44 @@ export function objectPoints(
   );
 }
 
+/**
+ * The screen point (client pixels) over a ground position, from the element's public `groundAt()`.
+ * It does not depend on what is seen: how far the planet turned before it was stopped decides
+ * which objects stand in front of others, so an object's foot can be hidden.
+ */
+export function groundPoint(page: Page, at: [number, number], step = 4): Promise<{ x: number; y: number }> {
+  return page.evaluate(
+    ([target, grid]) => {
+      const p = window.workshop.shadowRoot!.querySelector('planedaro-planet') as unknown as HTMLElement & {
+        groundAt(x: number, y: number): [number, number] | null;
+      };
+      // Positions are [longitude 0..1, latitude 0..1]; compared as points on a unit sphere.
+      const point = ([u, v]: [number, number]) => {
+        const lon = u * Math.PI * 2;
+        const lat = (v - 0.5) * Math.PI;
+        return [Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon)] as const;
+      };
+      const t = point(target);
+      const r = p.getBoundingClientRect();
+      let best = { x: 0, y: 0 };
+      let nearest = Infinity;
+      for (let y = r.top + grid; y < r.bottom; y += grid)
+        for (let x = r.left + grid; x < r.right; x += grid) {
+          const g = p.groundAt(x, y);
+          if (!g) continue;
+          const q = point(g);
+          const d = Math.hypot(q[0] - t[0], q[1] - t[1], q[2] - t[2]);
+          if (d < nearest) {
+            nearest = d;
+            best = { x, y };
+          }
+        }
+      return best;
+    },
+    [at, step] as const,
+  );
+}
+
 /** Every rule of the kit holds for the recipe on show. */
 export async function sound(page: Page): Promise<Recipe> {
   const r = await recipe(page);
