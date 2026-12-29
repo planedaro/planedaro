@@ -30,6 +30,8 @@ import {
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Atmosphere } from '../core/recipe';
 import { makeRng, subSeed } from '../core/rng';
+import { ROUND_SURFACE, type Surface } from '../mixer/surface';
+import { makeRim, type Rim } from './rim';
 
 export interface Air {
   object: Group;
@@ -57,6 +59,7 @@ export function makeAir(
   tint: string,
   seed: number,
   maxTriangles: number,
+  surface: Surface = ROUND_SURFACE,
 ): Air | null {
   const aurora = a.aurora ?? 0;
   if (a.glow <= 0 && a.clouds <= 0 && aurora <= 0) return null;
@@ -67,7 +70,15 @@ export function makeAir(
   const textures: Texture[] = [];
   let triangles = 0;
   let halo: Mesh | null = null;
-  if (a.glow > 0) {
+  let rim: Rim | null = null;
+  if (a.glow > 0 && !surface.round) {
+    // 0.4: a glow that follows the outline of the body, mountains included.
+    rim = makeRim(surface, new Color(a.tint ?? tint), Math.min(1, a.glow * 1.5));
+    group.add(rim.object);
+    mats.push(rim.material);
+    geos.push(rim.object.geometry);
+    triangles += rim.triangles;
+  } else if (a.glow > 0) {
     // A square facing the camera through the planet's centre, painted with a soft ring that
     // peaks at the planet's edge: the planet hides the middle, the rim glows and fades out.
     const N = 128;
@@ -87,6 +98,9 @@ export function makeAir(
       }
     const tex = new DataTexture(data, N, N, RGBAFormat);
     tex.colorSpace = SRGBColorSpace;
+    // Smooth between texels: without this the glow shows as little squares up close.
+    tex.magFilter = LinearFilter;
+    tex.minFilter = LinearFilter;
     tex.needsUpdate = true;
     textures.push(tex);
     const m = new MeshBasicMaterial({
@@ -124,7 +138,7 @@ export function makeAir(
       const side = new Vector3(0, 1, 0).cross(up).normalize();
       if (side.lengthSq() < 0.5) side.set(1, 0, 0);
       const fwd = new Vector3().crossVectors(side, up);
-      const h = R + rng.float(0.13, 0.2);
+      const h = cloudBase(surface, y) + rng.float(0.13, 0.2);
       const puffs = rng.range(4, 7);
       for (let k = 0; k < puffs; k++) {
         const s = rng.float(0.026, 0.05) * (k === 0 ? 1.35 : 1);
@@ -204,6 +218,11 @@ export function makeAir(
     mats.push(m);
     for (const pole of [1, -1]) {
       const g = auroraGeometry(R, pole);
+      if (!surface.round) {
+        // The curtains stand on the body's own crown, however tall or wide it is.
+        const k = Math.max(surface.form([0, pole, 0]), cloudBase(surface, 0.85 * pole)) / R;
+        g.scale(k, k, k);
+      }
       const mesh = new Mesh(g, m);
       mesh.name = 'aurora';
       // Light, not a thing: no shadow, not in a picture of the model.
@@ -237,6 +256,7 @@ export function makeAir(
         pos.needsUpdate = true;
         if (camera) softenEdges(c.mesh, camera);
       }
+      if (rim && camera) rim.update(camera);
       if (halo && camera) {
         // Face the camera: undo the planet's own turn, then copy the camera's.
         group.updateWorldMatrix(true, false);
@@ -251,6 +271,21 @@ export function makeAir(
       for (const m of mats) m.dispose();
     },
   };
+}
+
+/**
+ * How high above the centre the clouds start at height `y` on the unit ball: they drift round the
+ * axis, so they keep above the widest part of the body on their way. Peaks may reach into them.
+ */
+function cloudBase(s: Surface, y: number): number {
+  if (s.round) return s.min;
+  const r = Math.sqrt(Math.max(0, 1 - y * y));
+  let base = 0;
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    base = Math.max(base, s.form([r * Math.sin(a), y, r * Math.cos(a)]));
+  }
+  return base + (s.sea ?? 0) + (s.max - base) * 0.25;
 }
 
 /**

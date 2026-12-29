@@ -12,6 +12,7 @@ import {
   EVENTS,
   ACCESSORIES,
   FAMILIES,
+  FORMS,
   MOODS,
   MOON_KINDS,
   MOTIONS,
@@ -21,6 +22,7 @@ import {
   SIZES,
   STYLES,
   SYMMETRY,
+  TERRAINS,
   TOPICS,
 } from './catalog';
 
@@ -43,7 +45,9 @@ export type IdListName =
   | 'symmetry'
   | 'pathKinds'
   | 'events'
-  | 'accessories';
+  | 'accessories'
+  | 'forms'
+  | 'terrains';
 
 const BUILT_IN: Record<IdListName, readonly string[]> = {
   topics: TOPICS,
@@ -64,6 +68,8 @@ const BUILT_IN: Record<IdListName, readonly string[]> = {
   pathKinds: PATH_KINDS,
   events: EVENTS,
   accessories: ACCESSORIES,
+  forms: FORMS,
+  terrains: TERRAINS,
 };
 
 /** Ids must be short kebab-case words. */

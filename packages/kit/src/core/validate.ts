@@ -28,12 +28,14 @@ import type {
   Hex,
   Moon,
   ParamValue,
+  PlanetForm,
   PlanetNode,
   PlanetPath,
   PlanetRecipe,
   Ring,
   ShowCue,
   Sketch,
+  Terrain,
 } from './recipe';
 import { ID_PATTERN, isKnown, type IdListName } from './registry';
 import { compareVersions, loadedPack, packsIn, readPackRefs } from './packs';
@@ -74,6 +76,8 @@ const KNOWN_TOP = new Set([
   'event',
   'parents',
   'accessories',
+  'form',
+  'terrain',
   'packs',
   'extra',
 ]);
@@ -366,6 +370,26 @@ function validateInner(input: unknown, warn: (w: string) => void): PlanetRecipe 
   typeWarn('accessories', raw.accessories, Array.isArray(raw.accessories));
   const accessories = validAccessories(raw.accessories, warn);
 
+  // --- form and terrain (0.4). Absent for a plain ball and smooth ground, as in older recipes.
+  let form: PlanetForm | undefined;
+  typeWarn('form', raw.form, isObj(raw.form));
+  if (isObj(raw.form)) {
+    const amount = num(raw.form.amount, 0, 1, 0.6);
+    if (!isKnown('forms', raw.form.kind)) warn(`unknown form "${brief(raw.form.kind)}" dropped`);
+    else if (amount > 0) form = { kind: raw.form.kind, amount };
+  }
+  let terrain: Terrain | undefined;
+  typeWarn('terrain', raw.terrain, isObj(raw.terrain));
+  if (isObj(raw.terrain)) {
+    if (!isKnown('terrains', raw.terrain.kind)) warn(`unknown terrain "${brief(raw.terrain.kind)}" dropped`);
+    else
+      terrain = {
+        kind: raw.terrain.kind,
+        height: num(raw.terrain.height, 0.05, 1, 0.6),
+        sea: num(raw.terrain.sea, 0, LIMITS.seaMax, 0),
+      };
+  }
+
   // --- packs (K13): worked out from what is really used, so the field is never wrong. Absent for a
   // planet of built-in things. A pack that is named but not loaded has lost its objects above.
   typeWarn('packs', raw.packs, Array.isArray(raw.packs));
@@ -404,6 +428,8 @@ function validateInner(input: unknown, warn: (w: string) => void): PlanetRecipe 
     ...(event ? { event } : {}),
     ...(parents ? { parents } : {}),
     ...(accessories.length ? { accessories } : {}),
+    ...(form ? { form } : {}),
+    ...(terrain ? { terrain } : {}),
     ...(packs.length ? { packs } : {}),
     extra,
   };

@@ -23,7 +23,8 @@ import { PATH_WIDTH } from '../core/validate';
 import { familySpec, readParams } from './families';
 import { GAP, HULL_RADIUS } from './units';
 import { pathBlockers, shapeLine } from './paths';
-import { findPath, routeObstacles, type Obstacle } from './route';
+import { findPath, landCost, routeObstacles, type Obstacle } from './route';
+import type { Surface } from './surface';
 
 /** What the mixer lays by itself: nothing (the default), rivers, roads, or both. */
 export const WAYS = ['none', 'rivers', 'roads', 'both'] as const;
@@ -60,6 +61,8 @@ export interface WaysInput {
   paths: readonly PlanetPath[];
   /** The hero's id: roads start there. */
   hero: string | null;
+  /** 0.4: the planet's ground, when it is not a smooth ball: rivers run down it, roads climb it in bends. */
+  surface?: Surface;
 }
 
 /**
@@ -100,6 +103,44 @@ function lineClear(line: readonly Vec3[], obs: readonly Obstacle[]): boolean {
 
 const vecs = (pts: readonly [number, number][]) => pts.map(([lon, lat]) => toVec(lon, lat));
 
+/**
+ * Where water runs from every free cell of real land: the next cell on its way to the sea, or, on
+ * a planet without one, to the lowest free cell (-1 for a cell with no way out). The land is
+ * flooded from the outlet upwards, lowest cells first, so a river in a closed hollow still finds
+ * the lowest way out (its bed is then cut through the rim, see `makeSurface`).
+ */
+function drainage(h: Float64Array, free: Uint8Array, sea: (c: number) => boolean): Int32Array {
+  const down = new Int32Array(CELL_COUNT).fill(-1);
+  const seen = new Uint8Array(CELL_COUNT);
+  const open: { c: number; level: number }[] = [];
+  let lowest = -1;
+  for (let c = 0; c < CELL_COUNT; c++) {
+    if (!free[c]) continue;
+    if (lowest < 0 || h[c]! < h[lowest]!) lowest = c;
+    if (sea(c)) open.push({ c, level: h[c]! });
+  }
+  if (!open.length && lowest >= 0) open.push({ c: lowest, level: h[lowest]! });
+  for (const o of open) seen[o.c] = 1;
+  while (open.length) {
+    let k = 0;
+    for (let i = 1; i < open.length; i++) {
+      const a = open[i]!;
+      const b = open[k]!;
+      if (a.level < b.level || (a.level === b.level && a.c < b.c)) k = i;
+    }
+    const cur = open[k]!;
+    open[k] = open[open.length - 1]!;
+    open.pop();
+    for (const nb of cellNeighbors(cur.c)) {
+      if (seen[nb] || !free[nb]) continue;
+      seen[nb] = 1;
+      down[nb] = cur.c;
+      open.push({ c: nb, level: Math.max(cur.level, h[nb]!) });
+    }
+  }
+  return down;
+}
+
 /** Roads and rivers for a mixed planet (see the module comment). New paths only; never more than the limits allow. */
 export function mixWays(input: WaysInput): PlanetPath[] {
   const { seed, ways, nodes } = input;
@@ -135,7 +176,10 @@ export function mixWays(input: WaysInput): PlanetPath[] {
           r: (spec.footprint(readParams(spec, n.params)) + width) / HULL_RADIUS,
         });
     }
-    const h = hiddenHeights(seed, nodes);
+    const real = input.surface?.rough ? input.surface : null;
+    const h = real
+      ? Float64Array.from({ length: CELL_COUNT }, (_, c) => real.height(cellCenter(c)))
+      : hiddenHeights(seed, nodes);
     const free = new Uint8Array(CELL_COUNT);
     for (let c = 0; c < CELL_COUNT; c++) {
       const v = cellCenter(c);
@@ -143,11 +187,13 @@ export function mixWays(input: WaysInput): PlanetPath[] {
       free[c] = lat >= LAT_MIN && lat <= LAT_MAX && obs.every((o) => angle(v, o.v) >= o.r) ? 1 : 0;
     }
     const wet = new Set<number>();
+    const seaCell = (c: number) => real !== null && real.sea !== null && h[c]! < real.sea;
+    const down = real ? drainage(h, free, seaCell) : null;
     // Drawn the same way for 'rivers' and 'both', so the rivers do not depend on the roads.
     const want = rng.range(1, 2);
     // High free cells, highest first; the seed picks among the top ones.
     const springs = Array.from({ length: CELL_COUNT }, (_, c) => c)
-      .filter((c) => free[c])
+      .filter((c) => free[c] && !seaCell(c) && (!down || down[c]! >= 0))
       .sort((a, b) => h[b]! - h[a]! || a - b)
       .slice(0, 60);
     let made = 0;
@@ -160,6 +206,18 @@ export function mixWays(input: WaysInput): PlanetPath[] {
       let joined = false;
       for (let step = 0; step < 48; step++) {
         const cur = course[course.length - 1]!;
+        if (down) {
+          // Real land: follow the way the water drains until it meets the sea or another river.
+          const next = down[cur]!;
+          if (next < 0) break;
+          course.push(next);
+          if (wet.has(next)) {
+            joined = true;
+            break;
+          }
+          if (seaCell(next)) break;
+          continue;
+        }
         let low = -1;
         for (const nb of cellNeighbors(cur)) {
           if (!free[nb] || seen.has(nb)) continue;
@@ -227,6 +285,7 @@ export function mixWays(input: WaysInput): PlanetPath[] {
     // The longest links become trails; with many buildings only the shortest are laid.
     const order = links.slice(0, MAX_ROADS);
     const kindJitter = rng.float(0.42, 0.52);
+    const land = input.surface ? landCost(input.surface, 0.6) : undefined;
     for (const [a, b] of order) {
       if (room() <= 0) break;
       const va = posOf.get(a.id)!;
@@ -240,7 +299,7 @@ export function mixWays(input: WaysInput): PlanetPath[] {
       // Start and end just outside the two buildings, so the route is free at both ends.
       const s1 = towards(va, vb, (radiusOf(a) + width / 2 + GAP * 2) / HULL_RADIUS);
       const e1 = towards(vb, va, (radiusOf(b) + width / 2 + GAP * 2) / HULL_RADIUS);
-      const route = findPath(s1, e1, obs, 0.5);
+      const route = findPath(s1, e1, obs, 0.5, land);
       if (!route) continue;
       const line = [s, ...route, e];
       let pts: [number, number][] = [];

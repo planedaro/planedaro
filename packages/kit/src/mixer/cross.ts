@@ -133,6 +133,11 @@ export function crossPlanets(aIn: PlanetRecipe, bIn: PlanetRecipe, opts: CrossOp
   const ringsFrom = rng.chance(0.5) ? a : b;
   const moonsFrom = rng.chance(0.5) ? a : b;
   const eventFrom = rng.chance(0.5) ? a : b;
+  // 0.4: the body and the land each come from one parent (their own random stream, so the cards
+  // above stay as they were). Two smooth, round parents have a smooth, round child.
+  const lr = makeRng(subSeed(seed, 'cross:land'));
+  const form = (lr.chance(0.5) ? a : b).form;
+  const terrain = (lr.chance(0.5) ? a : b).terrain;
   const made = mixPlanet({
     seed,
     mix,
@@ -140,6 +145,8 @@ export function crossPlanets(aIn: PlanetRecipe, bIn: PlanetRecipe, opts: CrossOp
     name: opts.name ?? '',
     rings: ringsFrom.rings.length,
     moons: moonsFrom.moons.length,
+    ...(form ? { form: { ...form } } : {}),
+    ...(terrain ? { terrain: { ...terrain } } : {}),
   });
   const recipe = made.recipe;
   const event = eventFrom.event ?? (eventFrom === a ? b : a).event;

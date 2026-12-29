@@ -13,6 +13,16 @@ export interface WorkshopText {
   /** K12c: the "roads and water" choice and its four values. */
   ways: string;
   waysNames: Record<'none' | 'rivers' | 'roads' | 'both', string>;
+  /** 0.4: the "Form and land" box. */
+  land: string;
+  landHint: string;
+  landRoll: string;
+  landLock: string;
+  form: string;
+  formAmount: string;
+  terrain: string;
+  terrainHeight: string;
+  sea: string;
   name: string;
   namePlaceholder: string;
   seed: string;
@@ -199,6 +209,15 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
     moons: 'Ay',
     ways: 'Yollar ve su',
     waysNames: { none: 'Yok', rivers: 'Nehirler', roads: 'Yollar', both: 'Yollar ve nehirler' },
+    land: 'Biçim ve arazi',
+    landHint: 'Kasaba, yollar ve nehirler seçtiğin araziye uyar.',
+    landRoll: 'Biçimi ve araziyi yeniden at',
+    landLock: 'Biçimi ve araziyi kilitle',
+    form: 'Biçim',
+    formAmount: 'Biçimin gücü',
+    terrain: 'Arazi',
+    terrainHeight: 'Yükseklik',
+    sea: 'Deniz',
     name: 'Adı',
     namePlaceholder: 'gezegenine bir ad ver',
     seed: 'Tohum',
@@ -403,6 +422,15 @@ export const TEXT: Record<'tr' | 'en', WorkshopText> = {
     moons: 'Moons',
     ways: 'Roads and water',
     waysNames: { none: 'None', rivers: 'Rivers', roads: 'Roads', both: 'Roads and rivers' },
+    land: 'Form and land',
+    landHint: 'The town, the roads and the rivers follow the land you pick.',
+    landRoll: 'Roll the form and the land again',
+    landLock: 'Lock the form and the land',
+    form: 'Form',
+    formAmount: 'How strong',
+    terrain: 'Land',
+    terrainHeight: 'Height',
+    sea: 'Sea',
     name: 'Name',
     namePlaceholder: 'give your planet a name',
     seed: 'Seed',

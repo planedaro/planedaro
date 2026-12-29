@@ -169,6 +169,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   .card > :nth-child(2) { grid-column: 1; }
   .field { grid-template-columns: 5.5em minmax(0, 1fr) 2.2em; }
 }
+.field[hidden] { display: none; }
 .field output { text-align: right; color: var(--pw-muted); font-variant-numeric: tabular-nums; }
 .seed { color: var(--pw-muted); font-size: 0.85em; font-variant-numeric: tabular-nums; }
 details > summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }

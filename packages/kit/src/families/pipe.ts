@@ -6,15 +6,7 @@
  */
 import { BufferAttribute, Group, Mesh, SphereGeometry, TorusGeometry, Vector3 } from 'three';
 import { tube } from '../shapes/index';
-import { placeOnSurface } from '../craft/place';
-import { box, circle, cyl, mark, type FamilyBuilder } from './parts';
-
-/** Recipe coordinates of a unit vector. */
-function lonLat(v: Vector3): [number, number] {
-  let lon = Math.atan2(v.x, v.z) / (Math.PI * 2);
-  if (lon < 0) lon += 1;
-  return [lon, Math.asin(Math.max(-1, Math.min(1, v.y))) / Math.PI + 0.5];
-}
+import { box, circle, cyl, mark, overGround, standAt, type FamilyBuilder } from './parts';
 
 /** Builds one pipe from its checked params and colours (a family builder). */
 export const buildPipe: FamilyBuilder = (p, c) => {
@@ -39,7 +31,10 @@ export const buildPipe: FamilyBuilder = (p, c) => {
   };
 
   const pts: number[] = [];
-  const push = (v: Vector3, h: number) => pts.push(v.x * (R + h), v.y * (R + h), v.z * (R + h));
+  const push = (v: Vector3, h: number) => {
+    if (c.ground) pts.push(...overGround(c, v, h).toArray());
+    else pts.push(v.x * (R + h), v.y * (R + h), v.z * (R + h));
+  };
   push(a, -0.004);
   push(a, lift * 0.55);
   const steps = Math.max(4, Math.round((span * R) / 0.02));
@@ -57,8 +52,7 @@ export const buildPipe: FamilyBuilder = (p, c) => {
   g.add(new Mesh(geo, metal));
 
   const stand = (o: Group | Mesh, v: Vector3, h = 0, rot = 0) => {
-    const [lon, lat] = lonLat(v);
-    placeOnSurface(o, lon, lat, R, rot, h);
+    standAt(c, o, v, h, rot);
     g.add(o);
     return o;
   };

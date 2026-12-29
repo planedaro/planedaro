@@ -297,6 +297,18 @@ export const EVENTS = [
 ] as const;
 
 /**
+ * 0.4: body forms besides the plain ball (`PlanetRecipe.form`): a wide cushion, an egg, a box with
+ * round edges and a lumpy potato. Append only (a share code stores the id).
+ */
+export const FORMS = ['flat', 'egg', 'cube', 'lumpy'] as const;
+
+/**
+ * 0.4: kinds of land (`PlanetRecipe.terrain`): soft hills, mountain ranges, plateaus cut by gorges,
+ * stepped terraces, craters and one great volcano. Append only.
+ */
+export const TERRAINS = ['hills', 'mountains', 'canyons', 'terraces', 'craters', 'volcano'] as const;
+
+/**
  * K14: accessories the whole planet wears (`PlanetRecipe.accessories`), not standing in a
  * surface cell: headphones over the top, a hat on the north pole, a scarf round the equator.
  * Append only (a share code stores the id).

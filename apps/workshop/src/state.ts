@@ -6,9 +6,14 @@
 import {
   birth,
   encodePlanet,
+  FORMS,
+  LIMITS,
+  TERRAINS,
+  type PlanetForm,
   type PlanetNode,
   type PlanetPath,
   type PlanetRecipe,
+  type Terrain,
 } from '@planedaro/kit/core';
 import {
   CARDS,
@@ -16,6 +21,7 @@ import {
   examplePlanet,
   mixPlanet,
   rollCards,
+  rollLand,
   WATER_KINDS,
   WAYS,
   type CardName,
@@ -36,6 +42,12 @@ export interface WorkshopState {
   moons: number;
   /** K12c: roads and rivers the mixer lays by itself (left out: none). Mix leaves it as it is. */
   ways?: Ways;
+  /** 0.4: the body's form (left out: the round ball). */
+  form?: PlanetForm;
+  /** 0.4: the land (left out: smooth ground). */
+  terrain?: Terrain;
+  /** 0.4: true when Mix leaves form and land as they are. */
+  landLocked?: boolean;
 }
 
 /** What the workshop shows: the state and the recipe made from it. */
@@ -45,6 +57,12 @@ export interface Made {
   /** The mixer's notes: cards not built yet, objects left out to stay within the budget. */
   notes: string[];
 }
+
+const clampUnit = (v: number, max = 1) => Math.max(0, Math.min(max, Math.round((v || 0) * 100) / 100));
+
+/** What a land starts with when the user picks it from the list. */
+export const NEW_FORM = 0.7;
+export const NEW_LAND = { height: 0.7, sea: 0.3 };
 
 const clampInt = (v: number, max: number) => Math.max(0, Math.min(max, Math.round(v || 0)));
 
@@ -66,6 +84,18 @@ export function make(
   };
   if (state.ways !== undefined)
     s.ways = (WAYS as readonly string[]).includes(state.ways) ? state.ways : 'none';
+  if (state.form)
+    if ((FORMS as readonly string[]).includes(state.form.kind))
+      s.form = { kind: state.form.kind, amount: clampUnit(state.form.amount) };
+    else delete s.form;
+  if (state.terrain)
+    if ((TERRAINS as readonly string[]).includes(state.terrain.kind))
+      s.terrain = {
+        kind: state.terrain.kind,
+        height: Math.max(0.05, clampUnit(state.terrain.height)),
+        sea: clampUnit(state.terrain.sea, LIMITS.seaMax),
+      };
+    else delete s.terrain;
   const { recipe, notes } = mixPlanet({
     seed: s.seed >>> 0,
     mix: s.cards.mix,
@@ -76,6 +106,8 @@ export function make(
     keep,
     ways: s.ways ?? 'none',
     paths: keepPaths,
+    ...(s.form ? { form: s.form } : {}),
+    ...(s.terrain ? { terrain: s.terrain } : {}),
   });
   return { state: s, recipe, notes };
 }
@@ -95,15 +127,24 @@ export function sampleState(): WorkshopState {
 
 /**
  * "Mix": a new seed, every card that is not locked rolled from it. Rings and moons are cards
- * of their own here (the kit's `rollCards` leaves them to the caller), rolled the same way.
+ * of their own here (the kit's `rollCards` leaves them to the caller), rolled the same way. So are
+ * the form and the land (0.4), which suit the climate; about one planet in seven stays a smooth ball.
  */
 export function mixAgain(state: WorkshopState, seed: number): WorkshopState {
   const cards = rollCards(state.cards, state.locks, seed);
   // Rings and moons are rare on purpose: most planets get none.
   const r = ((seed >>> 0) % 997) / 997;
   const m = ((seed >>> 0) % 991) / 991;
+  const { form, terrain, ...rest } = state;
+  const smooth = ((seed >>> 0) % 983) / 983 < 0.15;
+  const land = state.landLocked
+    ? { ...(form ? { form } : {}), ...(terrain ? { terrain } : {}) }
+    : smooth
+      ? {}
+      : rollLand(seed, cards.mix.climate);
   return {
-    ...state,
+    ...rest,
+    ...land,
     seed: seed >>> 0,
     cards,
     rings: r < 0.7 ? 0 : r < 0.92 ? 1 : 2,
@@ -115,6 +156,24 @@ export function mixAgain(state: WorkshopState, seed: number): WorkshopState {
 export function rollOne(state: WorkshopState, card: CardName, seed: number): WorkshopState {
   const others = new Set<CardName>(CARDS.filter((c) => c !== card));
   return { ...state, cards: rollCards(state.cards, others, seed) };
+}
+
+/** 0.4: rolls only the form and the land, for the climate on show. */
+export function rollLandOnly(state: WorkshopState, seed: number): WorkshopState {
+  const { form: _f, terrain: _t, ...rest } = state;
+  return { ...rest, ...rollLand(seed, state.cards.mix.climate) };
+}
+
+/** 0.4: another form; null is the round ball. The amount stays when there was one. */
+export function setForm(state: WorkshopState, kind: string | null): WorkshopState {
+  const { form, ...rest } = state;
+  return kind === null ? rest : { ...rest, form: { kind, amount: form?.amount ?? NEW_FORM } };
+}
+
+/** 0.4: another land; null is smooth ground. Height and sea stay when there was one. */
+export function setLand(state: WorkshopState, kind: string | null): WorkshopState {
+  const { terrain, ...rest } = state;
+  return kind === null ? rest : { ...rest, terrain: { ...NEW_LAND, ...terrain, kind } };
 }
 
 /** Sets one card to a value the user picked. */
@@ -147,6 +206,8 @@ export function stateOf(r: PlanetRecipe): WorkshopState {
     rings: clampInt(r.rings.length, MAX_RINGS),
     moons: clampInt(r.moons.length, MAX_MOONS),
     ...waysOf(r),
+    ...(r.form ? { form: { ...r.form } } : {}),
+    ...(r.terrain ? { terrain: { ...r.terrain } } : {}),
   };
 }
 

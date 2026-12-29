@@ -118,6 +118,10 @@ export type EditOp =
   | { op: 'accessory-remove'; kind: string }
   /** K14b: the glow round the planet (its colour, null = the palette's accent; its strength) and polar lights. */
   | { op: 'air'; tint?: Hex | null; glow?: number; aurora?: number }
+  /** 0.4: the body's form (null or an amount of 0 = the plain ball). */
+  | { op: 'form'; kind: string | null; amount?: number }
+  /** 0.4: the land (null = smooth ground); what is left out keeps its value. */
+  | { op: 'terrain'; kind: string | null; height?: number; sea?: number }
   /** K14b: one ring's style and colour (null = the palette's). */
   | { op: 'ring'; index: number; style?: string; color?: Hex | null };
 
@@ -814,6 +818,29 @@ export function createEditor(start: PlanetRecipe, options: EditorOptions = {}): 
           const v = grid(Math.min(1, Math.max(0, op.aurora)), 0.01);
           if (v > 0) at.aurora = v;
           else delete at.aurora;
+        }
+        return commit(r, { ok: true, notes });
+      }
+      case 'form': {
+        if (!op.kind) delete r.form;
+        else {
+          if (!isKnown('forms', op.kind)) return fail('not-allowed');
+          const amount = grid(Math.min(1, Math.max(0, op.amount ?? r.form?.amount ?? 0.6)), 0.01);
+          if (amount > 0) r.form = { kind: op.kind, amount };
+          else delete r.form;
+        }
+        return commit(r, { ok: true, notes });
+      }
+      case 'terrain': {
+        if (!op.kind) delete r.terrain;
+        else {
+          if (!isKnown('terrains', op.kind)) return fail('not-allowed');
+          const clamp = (x: number, lo: number, hi: number) => grid(Math.min(hi, Math.max(lo, x)), 0.01);
+          r.terrain = {
+            kind: op.kind,
+            height: clamp(op.height ?? r.terrain?.height ?? 0.6, 0.05, 1),
+            sea: clamp(op.sea ?? r.terrain?.sea ?? 0, 0, LIMITS.seaMax),
+          };
         }
         return commit(r, { ok: true, notes });
       }

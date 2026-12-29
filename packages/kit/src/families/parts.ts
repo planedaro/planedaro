@@ -14,6 +14,7 @@ import {
   Mesh,
   Matrix4,
   Object3D,
+  Quaternion,
   Vector2,
   Vector3,
   type Material,
@@ -22,6 +23,8 @@ import type { Rng } from '../core/rng';
 import type { MaterialRole, StyleSpec } from '../mixer/styles';
 import type { Params } from '../mixer/families';
 import type { PlanetNode } from '../core/recipe';
+import type { Surface } from '../mixer/surface';
+import { placeOnSurface } from '../craft/place';
 import { boxUV, cylinderUV, roundedBox, roundedCylinder, type CylinderOptions } from '../shapes/index';
 
 /** What a family builder gets: materials per role, the seeded RNG, the style and helpers. */
@@ -39,6 +42,8 @@ export interface FamilyContext {
   rng: Rng;
   /** Hull radius. */
   radius: number;
+  /** 0.4: the ground of a planet that is not a smooth ball; connectors follow it (see `overGround`). */
+  ground?: Pick<Surface, 'radius' | 'up' | 'point'>;
   /** The node being built. */
   node: PlanetNode;
   /** For connectors: where the two ends meet the ground, as unit vectors (see `connectorEnds`). */
@@ -66,6 +71,25 @@ export function mark(parent: Object3D, kind: MarkKind, points: Vector3[]): void 
   m.name = `mark:${kind}`;
   m.userData.mark = { kind, points };
   parent.add(m);
+}
+
+/** The point `h` above the ground in unit direction `v` (a new vector). */
+export function overGround(c: FamilyContext, v: Vector3, h: number): Vector3 {
+  if (!c.ground) return v.clone().multiplyScalar(c.radius + h);
+  return new Vector3(...c.ground.point([v.x, v.y, v.z], h));
+}
+
+/** Stands a part of a connector on the ground in unit direction `v`, turned by `rot` turns. */
+export function standAt(c: FamilyContext, o: Object3D, v: Vector3, h = 0, rot = 0): Object3D {
+  let lon = Math.atan2(v.x, v.z) / (Math.PI * 2);
+  if (lon < 0) lon += 1;
+  placeOnSurface(o, lon, Math.asin(Math.max(-1, Math.min(1, v.y))) / Math.PI + 0.5, c.radius, rot, h);
+  if (c.ground) {
+    o.position.copy(overGround(c, v, h));
+    const lean = new Quaternion().setFromUnitVectors(v, new Vector3(...c.ground.up([v.x, v.y, v.z])));
+    o.quaternion.premultiply(lean);
+  }
+  return o;
 }
 
 /** Marks a part that moves (never baked). `spin` turns it around a local axis. */

@@ -208,3 +208,27 @@ test('planets of the cute and toy pack look as recorded and stay within 120 draw
     });
   }
 });
+
+// 0.4: eight frozen planets with real land and other forms (fixtures/land-planets.json): all six lands,
+// all four forms, every style. Same threshold and limit.
+const LAND_COUNT = 8;
+
+test('planets with real land and other forms look as recorded and stay within 120 draw calls', async ({
+  page,
+}) => {
+  test.setTimeout(LAND_COUNT * 60_000);
+  await page.setViewportSize({ width: 640, height: 700 });
+  await page.goto('golden.html?webgl&set=land');
+  await expect(page.locator('#status')).toHaveAttribute('data-state', 'ready', { timeout: 120_000 });
+  expect(await page.evaluate(() => window.goldenCount)).toBe(LAND_COUNT);
+  for (let i = 0; i < LAND_COUNT; i++) {
+    const r = await page.evaluate((n) => window.showGolden(n), i);
+    expect(r.calls, `${r.name} draw calls`).toBeLessThanOrEqual(120);
+    expect(r.triangles, `${r.name} triangles`).toBeLessThanOrEqual(150_000);
+    const png = Buffer.from(r.image.replace(/^data:image\/png;base64,/, ''), 'base64');
+    expect(png, r.name).toMatchSnapshot(`land-${String(i + 1).padStart(2, '0')}.png`, {
+      maxDiffPixelRatio: MAX_DIFF,
+      threshold: PIXEL_THRESHOLD,
+    });
+  }
+});

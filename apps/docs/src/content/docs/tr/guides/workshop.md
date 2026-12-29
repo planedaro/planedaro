@@ -114,6 +114,16 @@ eklediğin ya da değiştirdiğin her eşyayı yerinde tutar, kalanını onları
 **Örnek gezegen** sıfırdan başlar. Düzenlemeler tarifin geri kalanı gibi paylaşım bağlantısıyla,
 dosyayla ve rafla taşınır.
 
+## Biçim ve arazi
+
+Karıştır sekmesindeki **Biçim ve arazi** kutusu gövdenin biçimini (küre, basık, yumurta, köşeli,
+yumrulu) ve arazisini (düz, tepeler, dağlar, kanyonlar, basamaklar, kraterler, yanardağ) seçer.
+Sürgüler biçimin gücünü, arazinin yüksekliğini ve gezegenin ne kadarının deniz olacağını ayarlar.
+Zar yalnız bunları, iklime yakışacak biçimde yeniden atar; kilit **Karıştır**'a basınca onları yerinde
+tutar. Kilit yokken Karıştır her gezegene yeni bir arazi atar, yaklaşık yedi gezegenden biri pürüzsüz
+küre kalır. **Örnek gezegen** her zaman öyledir. Kodda: tarifteki `form` ve `terrain` ya da
+düzenleyicinin `form` ve `terrain` adımları.
+
 ## Paketler
 
 Karıştır sekmesindeki **Paketler** kitin sevimli ve oyuncak paketini ekler: kartlara yeni konu ve üsluplar,

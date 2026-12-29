@@ -22,6 +22,8 @@ Everything about a planet is one small JSON object, a `PlanetRecipe` (`@planedar
 | `parents`            | the names of the two planets this one was crossed from (left out when none)        |
 | `event`              | what the whole planet plays first when poked, e.g. `shatter` (left out when none)  |
 | `accessories`        | what the whole planet wears, e.g. a `top-hat` and a `scarf` (left out when none)   |
+| `form`               | the body's form, e.g. an `egg` (left out for the round ball)                       |
+| `terrain`            | the land: which one, how high, how much sea (left out for smooth ground)           |
 | `extra`              | unknown fields from newer versions or plugins, kept as they are                    |
 
 A recipe stores results, not rules: the objects the mixer placed, not the topic rule that placed
@@ -45,6 +47,30 @@ run downhill on a hidden height map from a spring and end in a pond or in anothe
 join the buildings to the landmark and go round everything in their way; long ones become
 trails. Where a road crosses a river the viewer puts a bridge; at night road lamps are lit.
 Paths marked `kept` (drawn by hand) stay when the planet is mixed again.
+
+## Form and land
+
+A planet need not be a smooth ball. `form` is the shape of its body (`flat`, `egg`, `cube` with
+soft edges or `lumpy`) and `amount` says how far it goes, 0 to 1. `terrain` is its land: `hills`,
+`mountains`, `canyons`, `terraces`, `craters` or `volcano`, with a `height` and a share of `sea` (0
+to 0.8).
+
+```ts
+const { recipe } = mixPlanet({
+  seed: 7,
+  mix,
+  palette,
+  ways: 'both',
+  form: { kind: 'egg', amount: 0.8 },
+  terrain: { kind: 'mountains', height: 0.8, sea: 0.3 },
+});
+```
+
+The mixer knows the land: houses look for dry, fairly level ground, roads bend round steep slopes
+and rivers run from high ground down to the sea. `rollLand(seed, climate)` picks a land (and
+sometimes a form) that suits a climate. Both fields are left out when unused, so a planet without
+them keeps its recipe, code and picture. `makeSurface(recipe)` gives the ground itself: its height,
+its up direction and the sea at any place.
 
 ## Validation
 
