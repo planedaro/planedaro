@@ -22,6 +22,8 @@ Bir gezegenle ilgili her şey tek bir küçük JSON nesnesidir: `PlanetRecipe` (
 | `parents`            | bu gezegenin birleştirildiği iki gezegenin adı (yoksa alan yazılmaz)                |
 | `event`              | dürtülünce gezegenin önce oynadığı olay, ör. `shatter` (yoksa alan yazılmaz)        |
 | `accessories`        | gezegenin bütününün giydikleri, ör. `top-hat` ve `scarf` (yoksa alan yazılmaz)      |
+| `form`               | gövdenin biçimi, ör. `egg` (yuvarlak gezegende alan yazılmaz)                       |
+| `terrain`            | arazi: hangisi, ne kadar yüksek, ne kadarı deniz (düz yüzeyde alan yazılmaz)        |
 | `extra`              | yeni sürümlerden ya da eklentilerden gelen bilinmeyen alanlar, olduğu gibi saklanır |
 
 Tarif kuralları değil sonuçları saklar: konu kuralını değil, karıştırıcının yerleştirdiği
@@ -45,6 +47,31 @@ Nehirler gizli bir yükseklik haritasında bir kaynaktan yokuş aşağı akar, b
 nehre dökülür; yollar yapıları simge yapıya bağlar ve yoldaki her şeyin çevresinden dolanır; uzun
 olanlar patika olur. Bir yol nehri kestiği yerde görüntüleyici köprü kurar; gece yol lambaları
 yanar. `kept` işaretli (elle çizilmiş) yollar gezegen yeniden karıştırılınca yerinde kalır.
+
+## Biçim ve arazi
+
+Bir gezegen pürüzsüz bir küre olmak zorunda değil. `form` gövdesinin biçimidir (`flat` basık, `egg`
+yumurta, `cube` yumuşak köşeli, `lumpy` yumrulu); `amount` 0 ile 1 arasında ne kadar ileri
+gittiğini söyler. `terrain` arazisidir: `hills` (tepeler), `mountains` (dağlar), `canyons`
+(kanyonlar), `terraces` (basamaklar), `craters` (kraterler) ya da `volcano` (yanardağ); yüksekliği
+(`height`) ve denizin payı (`sea`, 0 ile 0,8 arası) ayarlanır.
+
+```ts
+const { recipe } = mixPlanet({
+  seed: 7,
+  mix,
+  palette,
+  ways: 'both',
+  form: { kind: 'egg', amount: 0.8 },
+  terrain: { kind: 'mountains', height: 0.8, sea: 0.3 },
+});
+```
+
+Karıştırıcı araziyi tanır: evler kuru ve düzce yer arar, yollar dik yamaçların çevresinden dolanır,
+nehirler yüksekten denize akar. `rollLand(seed, climate)` iklime yakışan bir arazi (bazen bir de
+biçim) seçer. İki alan da kullanılmayınca yazılmaz; onlarsız bir gezegenin tarifi, kodu ve görüntüsü
+aynı kalır. `makeSurface(recipe)` zeminin kendisini verir: herhangi bir yerdeki yüksekliği, yukarı
+yönü ve denizi.
 
 ## Doğrulama
 

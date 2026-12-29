@@ -15,6 +15,7 @@ import { familySpec, readParams } from './families';
 import { LIMITS, type PlanetNode, type PlanetPath } from '../core/recipe';
 import { angle, arcDistance, slerp, toLonLat, toVec, type Vec3 } from '../core/sphere';
 import { dhypot } from '../core/dmath';
+import type { Surface } from './surface';
 
 /** Longest piece of a path between two drawn points (radians); the viewer cuts longer ones. */
 export const PATH_STEP = 0.015;
@@ -323,6 +324,7 @@ export function pondEnds(
   nodes: readonly PlanetNode[],
   paths: readonly PlanetPath[],
   path: PlanetPath,
+  surface?: Surface,
 ): Vec3[] {
   if (!WATER_KINDS.includes(path.kind)) return [];
   const line = resolvePath(nodes, path);
@@ -330,6 +332,7 @@ export function pondEnds(
   // Only the downstream end (the last point) gets a pond; the first is the spring.
   const v = line[line.length - 1]!;
   if (path.ends?.[1]) return out;
+  if (surface?.wet(v)) return out; // flows into the sea
   for (const other of paths) {
     if (other === path || !WATER_KINDS.includes(other.kind)) continue;
     const ol = resolvePath(nodes, other);

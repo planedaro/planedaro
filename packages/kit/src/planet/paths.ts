@@ -35,6 +35,7 @@ import { HULL_RADIUS } from '../mixer/mix';
 import {
   LAMP_EVERY,
   MAX_LAMPS,
+  PATH_STEP,
   WATER_KINDS,
   densify,
   pathCrossings,
@@ -42,6 +43,9 @@ import {
   resolvePath,
 } from '../mixer/paths';
 import { mix, parseHex, toHex } from '../materials/color';
+import type { Vec3 } from '../core/sphere';
+import type { Surface } from '../mixer/surface';
+import { landWater } from './ground';
 
 /** Colours of the built-in kinds: the path and its edge band. */
 export const PATH_COLORS: Record<string, { main: string; edge: string }> = {
@@ -73,6 +77,9 @@ export interface PathBuildOptions {
   hullSegments: number;
   /** True when the hull is drawn with flat facets. */
   flat: boolean;
+  /** 0.4: the ground of a planet with a form or terrain, and where its drawn mesh lies. */
+  surface?: Surface;
+  drawn?: (v: Vec3) => number;
 }
 
 /**
@@ -215,14 +222,20 @@ export function buildPaths(recipe: PlanetRecipe, opts: PathBuildOptions): BuiltP
   const nodes = recipe.nodes;
   const ground = new Sink();
   const water = new Sink();
-  const extra = opts.flat ? 0.0016 : 0;
+  const extra = opts.flat ? 0.0016 : opts.drawn ? 0.0006 : 0;
   const lamps: Vector3[] = [];
   const surface = (d: Vector3, lift: number) =>
-    d.clone().multiplyScalar(hullSurface(d, opts.hullSegments) + lift + extra);
+    d
+      .clone()
+      .multiplyScalar(
+        (opts.drawn ? opts.drawn([d.x, d.y, d.z]) : hullSurface(d, opts.hullSegments)) + lift + extra,
+      );
+  const upAt = (d: Vector3) =>
+    opts.surface && !opts.surface.round ? new Vector3(...opts.surface.up([d.x, d.y, d.z])) : d;
   const tint = (hex: string) => new Color(toHex(mix(parseHex(hex), parseHex(recipe.palette.main), 0.12)));
 
   /** One ribbon along `line` (unit vectors), `half` wide on each side, `lift` above the hull. */
-  const ribbon = (sink: Sink, line: Vector3[], half: number, lift: number, color: Color) => {
+  const ribbon = (sink: Sink, line: Vector3[], half: number, lift: number, color: Color, bed = half) => {
     let along = 0;
     let prevL = -1;
     let prevR = -1;
@@ -239,6 +252,41 @@ export function buildPaths(recipe: PlanetRecipe, opts: PathBuildOptions): BuiltP
       if (i > 0) along += line[i - 1]!.distanceTo(p) * R;
       const dl = p.clone().add(side).normalize();
       const dr = p.clone().sub(side).normalize();
+      if (opts.drawn) {
+        // On real land a road is level from side to side and lies on the highest ground under it,
+        // so neither its own edge nor a bump of the land shows through.
+        const land = opts.drawn;
+        let high = 0;
+        for (const k of [-1, -0.5, 0, 0.5, 1]) {
+          const d = p
+            .clone()
+            .addScaledVector(side, (k * bed) / half)
+            .normalize();
+          high = Math.max(high, land([d.x, d.y, d.z]));
+        }
+        const n = upAt(p);
+        const l = sink.vertex(
+          dl.clone().multiplyScalar(high + lift + extra),
+          n,
+          color,
+          along / (half * 4),
+          0,
+        );
+        const r = sink.vertex(
+          dr.clone().multiplyScalar(high + lift + extra),
+          n,
+          color,
+          along / (half * 4),
+          1,
+        );
+        if (prevL >= 0) {
+          sink.tri(prevL, l, r);
+          sink.tri(prevL, r, prevR);
+        }
+        prevL = l;
+        prevR = r;
+        continue;
+      }
       const l = sink.vertex(surface(dl, lift), dl, color, along / (half * 4), 0);
       const r = sink.vertex(surface(dr, lift), dr, color, along / (half * 4), 1);
       if (prevL >= 0) {
@@ -251,26 +299,32 @@ export function buildPaths(recipe: PlanetRecipe, opts: PathBuildOptions): BuiltP
     }
   };
 
+  // 0.4: on real land a river is the sea's water (lava on a lava world) and its banks the land's.
+  const wet = recipe.terrain ? landWater(recipe) : null;
+  const riverColor = (own: string | null, usual: string) =>
+    own ? new Color(own) : wet ? new Color(wet[0]).lerp(new Color(wet[1]), 0.45) : tint(usual);
   paths.forEach((path, k) => {
     const kind = PATH_COLORS[path.kind] ? path.kind : 'road';
     const colors = PATH_COLORS[kind]!;
-    const line = densify(resolvePath(nodes, path)).map((v) => new Vector3(v[0], v[1], v[2]));
+    const line = densify(resolvePath(nodes, path), opts.drawn ? PATH_STEP / 2 : PATH_STEP).map(
+      (v) => new Vector3(v[0], v[1], v[2]),
+    );
     if (line.length < 2) return;
     const lift = (LIFT[kind] ?? 0.0025) + k * 0.00006;
     const isWater = WATER_KINDS.includes(path.kind);
     const half = path.width / 2;
     // Edge band under the path, then the path itself.
-    ribbon(ground, line, half + (EDGE[kind] ?? 0.002), lift - 0.0007, tint(colors.edge));
+    ribbon(ground, line, half + (EDGE[kind] ?? 0.002), lift - 0.0007, tint(colors.edge), half);
     ribbon(
       isWater ? water : ground,
       line,
       half,
       lift,
-      path.color ? new Color(path.color) : tint(colors.main),
+      isWater ? riverColor(path.color, colors.main) : path.color ? new Color(path.color) : tint(colors.main),
     );
 
     // Ponds where a river ends in open ground.
-    for (const end of pondEnds(nodes, paths, path)) {
+    for (const end of pondEnds(nodes, paths, path, opts.surface)) {
       const c = new Vector3(end[0], end[1], end[2]);
       const pr = half * 1.9;
       const ring = 16;
@@ -287,7 +341,7 @@ export function buildPaths(recipe: PlanetRecipe, opts: PathBuildOptions): BuiltP
           .add(ex.clone().multiplyScalar((Math.cos(ang) * rad) / R))
           .add(ey.clone().multiplyScalar((Math.sin(ang) * rad) / R))
           .normalize();
-      const wc = path.color ? new Color(path.color) : tint(colors.main);
+      const wc = riverColor(path.color, colors.main);
       const bc = tint(colors.edge);
       const centre = water.vertex(surface(c, lift), c, wc, 0.5, 0.5);
       const rim: number[] = [];
@@ -399,6 +453,7 @@ export function buildPaths(recipe: PlanetRecipe, opts: PathBuildOptions): BuiltP
     own.push({ geo: gGeo, mat });
   }
   const wGeo = water.build();
+  const hot = recipe.terrain !== undefined && recipe.mix.climate === 'lava';
   if (wGeo) {
     tex = waterTexture();
     const mat = new MeshStandardMaterial({
@@ -406,8 +461,8 @@ export function buildPaths(recipe: PlanetRecipe, opts: PathBuildOptions): BuiltP
       map: tex,
       roughness: 0.28,
       metalness: 0.05,
-      emissive: new Color('#1d4f73'),
-      emissiveIntensity: 0.18,
+      emissive: new Color(hot ? '#ff5a1c' : '#1d4f73'),
+      emissiveIntensity: hot ? 0.7 : 0.18,
     });
     const mesh = new Mesh(wGeo, mat);
     mesh.name = 'paths:water';

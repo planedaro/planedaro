@@ -9,6 +9,7 @@
 import {
   BatchedMesh,
   Box3,
+  BufferGeometry,
   Euler,
   Group,
   IcosahedronGeometry,
@@ -19,7 +20,6 @@ import {
   Quaternion,
   SphereGeometry,
   Vector3,
-  type BufferGeometry,
   type Camera,
   type InstancedMesh,
   type Material,
@@ -35,13 +35,13 @@ import type { PaintRequest } from '../materials/paint';
 import { bake, type BakeStats } from '../craft/bake';
 import { bulbs, glowMaterial, setNight as applyNight, type Bulbs } from '../craft/light';
 import { instances } from '../craft/repeat';
-import { placeOnSurface, sinkFor, surfacePoint } from '../craft/place';
+import { surfacePoint } from '../craft/place';
 import { MARKER_COST, familySpec, readParams, slotPosition } from '../mixer/families';
 import { ACTION_SECONDS } from '../mixer/show';
 import { misfitSlotChildren, slotsOf, subtree } from '../edit/rules';
 import { PLAYED_MOTIONS, actionU, addAction, addMotion, restPose } from './motion';
 import { connectorEnds } from '../mixer/mix';
-import { HULL_RADIUS, TRIANGLE_BUDGET } from '../mixer/mix';
+import { HULL_COST, HULL_RADIUS, TRIANGLE_BUDGET } from '../mixer/mix';
 import { MATERIAL_ROLES, styleSpec, type MaterialRole, type RoleSpec } from '../mixer/styles';
 import {
   applyForm,
@@ -53,6 +53,10 @@ import {
 import { steamVents, type Steam } from './steam';
 import { tempoSpeed } from './mood';
 import { makePicker } from './pick';
+import { LAND_PAINT, buildGround, type Ground } from './ground';
+import { fitAccessory, standOn } from './stand';
+import { makeSurface, type Surface } from '../mixer/surface';
+import { pathTriangles } from '../mixer/paths';
 import { makeCreatures, poseCreatures, tapCreature } from './living';
 import { ACTION_PARTICLES, makeParticles, type Emitter, type Particles } from './particles';
 import { makeAir } from './atmosphere';
@@ -65,7 +69,7 @@ import { eventNight, eventSeconds, makeEventRig, type EventPiece, type EventRig 
 
 /** Reach of a planet without rings or moons: the hull plus its tallest objects (planet radii). */
 export const REACH_BASE = 1.3;
-import { toVec } from '../core/sphere';
+import { offset, toVec } from '../core/sphere';
 import { FIGURINE, clearGlassMaterial, coatKey, plainSkin, skinColors } from './skins';
 
 /** What to paint. `object` maps are square and repeat; the hull wraps around the sphere. */
@@ -99,8 +103,9 @@ export function hullRequest(recipe: PlanetRecipe, width: number): MaterialReques
     repeat: [style.hullRepeat, style.hullRepeat],
     paint: {
       material: recipe.body.material,
-      main: recipe.palette.main,
-      accent: recipe.palette.accent,
+      // 0.4: under terrain the hull is a pale stone; the land's own colours lie over it.
+      main: recipe.terrain ? LAND_PAINT.main : recipe.palette.main,
+      accent: recipe.terrain ? LAND_PAINT.accent : recipe.palette.accent,
       wear: recipe.body.wear,
       seed: subSeed(recipe.seed, 'hull'),
       width,
@@ -212,6 +217,8 @@ export interface BuiltPlanet {
    * A viewer frames the planet with it (`Stage.frame` does) so moons stay in the picture.
    */
   readonly reach: number;
+  /** 0.4: the ground everything stands on: the plain ball, or the planet's form and terrain. */
+  readonly surface: Surface;
   /** Ids of the creatures on the planet (they walk, so the editor treats them gently). */
   readonly creatures: readonly string[];
   /** K14: the accessories the planet wears as built (one over the triangle budget is left off). */
@@ -286,6 +293,11 @@ export const FAMILY_MAIN_ROLE: Record<string, MaterialRole> = {
   mailbox: 'metal',
   tools: 'metal',
 };
+
+/** 0.4: fewest and most triangles the drawn ground (land and sea) of a planet takes. */
+export const GROUND_TRIANGLES = [16_000, 44_000] as const;
+/** Kept aside for clouds, polar lights, rings, moons and an event's dust when the ground is drawn. */
+const GROUND_ASIDE = 9_000;
 
 /** Different per-object looks one planet may have (each is one more material). */
 export const MAX_LOOKS = 8;
@@ -486,17 +498,22 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     128,
     Math.max(16, Math.round(Math.min(opts.hullSegments ?? 128, style.hull.segments))),
   );
-  let hullGeo: BufferGeometry = new SphereGeometry(R, segs, Math.round(segs / 2));
-  if (style.hull.shading === 'flat') {
+  // 0.4: what everything stands on. A planet with a form or terrain draws its ground further down,
+  // when it is known how many triangles the objects leave for it.
+  const surface = makeSurface(recipe);
+  let hullGeo: BufferGeometry = surface.round
+    ? new SphereGeometry(R, segs, Math.round(segs / 2))
+    : new BufferGeometry();
+  if (surface.round && style.hull.shading === 'flat') {
     const flatGeo = hullGeo.toNonIndexed();
     hullGeo.dispose();
     flatGeo.computeVertexNormals();
     hullGeo = flatGeo;
   }
-  const hull = new Mesh(hullGeo, hullMat);
+  let hull: Mesh = new Mesh(hullGeo, hullMat);
   hull.name = 'hull';
-  root.add(hull);
-  let spent = countTriangles(hull);
+  if (surface.round) root.add(hull);
+  let spent = surface.round ? countTriangles(hull) : HULL_COST;
   let overBudget = 0;
 
   // --- objects: each surface object with everything in its slots is one tree
@@ -548,6 +565,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     style,
     rng: makeRng(subSeed(seed, `node:${node.id}`)),
     radius: R,
+    ...(surface.round ? {} : { ground: surface }),
     node,
     ends,
     skin: (() => {
@@ -626,17 +644,8 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     const spec = familySpec(node.family!)!;
     if (!spec.span) {
       heights.set(node.id, new Box3().setFromObject(obj).max.y * node.scale);
-      const [lon, lat] = node.at!;
       const p = readParams(spec, node.params);
-      placeOnSurface(
-        obj,
-        lon,
-        lat,
-        R,
-        node.rot,
-        sinkFor(spec.footprint(p) * node.scale, R) - 0.002,
-        node.scale,
-      );
+      standOn(obj, surface, node.at!, node.rot, spec.footprint(p) * node.scale, node.scale);
     }
     const ids = treeIds(obj);
     const cost = countTriangles(obj);
@@ -686,6 +695,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     for (const a of recipe.accessories) {
       const b = buildAccessory(a, actx);
       if (!b) continue;
+      const grown = fitAccessory(b.object, a.kind, surface);
       applyForm(b.object, style, outline, { cost: b.triangles * 2 });
       const cost = countTriangles(b.object);
       if (spent + cost > TRIANGLE_BUDGET) {
@@ -696,7 +706,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       spent += cost;
       wear.add(b.object);
       worn.push(a.kind);
-      accessoryReach = Math.max(accessoryReach, b.reach);
+      accessoryReach = Math.max(accessoryReach, b.reach * grown);
     }
     site.add(wear);
   }
@@ -741,7 +751,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
   }));
 
   // --- creatures (K7): routes worked out from the recipe, posed with everything else
-  const creatures = makeCreatures(posed, nodes, heights, [...showNodes], seed);
+  const creatures = makeCreatures(posed, nodes, heights, [...showNodes], seed, surface);
   const creatureAt = new Map(creatures.map((c) => [c.node.id, c]));
 
   // --- bake static trees; every baked triangle remembers its node (for picking)
@@ -805,10 +815,39 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     for (const g of srcGeos) g.dispose();
   }
 
+  // --- 0.4: the ground of a planet with a form or terrain, as fine as the triangles left allow.
+  let ground: Ground | null = null;
+  const plumes: Vector3[] = [];
+  if (!surface.round) {
+    const others = recipe.paths?.length ? pathTriangles(nodes, recipe.paths) * 2 : 0;
+    const left = TRIANGLE_BUDGET - spent - others - GROUND_ASIDE;
+    ground = buildGround(recipe, surface, hullMat, {
+      triangles: Math.max(GROUND_TRIANGLES[0], Math.min(GROUND_TRIANGLES[1], HULL_COST + left)),
+      flat: style.hull.shading === 'flat',
+    });
+    hullGeo.dispose();
+    hull = ground.land;
+    root.add(hull);
+    if (ground.sea) root.add(ground.sea);
+    if (ground.lava) root.add(ground.lava);
+    // An open volcano smokes.
+    for (const k of surface.craters)
+      for (let i = 0; i < 3; i++) {
+        const v = offset(k.v, k.r * 0.5, (i / 3) * Math.PI * 2);
+        plumes.push(new Vector3(...v).multiplyScalar(surface.form(v) + k.h));
+      }
+    spent += ground.triangles - HULL_COST;
+  }
+
   // --- K12c: roads, trails and rivers (two merged meshes); road lamps join the night lights.
   let ways: BuiltPaths | null = null;
   if (recipe.paths?.length) {
-    const built = buildPaths(recipe, { hullSegments: segs, flat: style.hull.shading === 'flat' });
+    const built = buildPaths(recipe, {
+      hullSegments: segs,
+      flat: style.hull.shading === 'flat',
+      surface,
+      ...(ground ? { drawn: (v) => ground.drawn(v) } : {}),
+    });
     if (built && spent + built.triangles <= TRIANGLE_BUDGET) {
       ways = built;
       root.add(ways.object);
@@ -850,6 +889,12 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     steam.object.name = 'steam';
     root.add(steam.object);
   }
+  let plume: Steam | null = null;
+  if (plumes.length) {
+    plume = steamVents(plumes, 5, 0.022, style.motion.steam * 0.5, 0.24);
+    plume.object.name = 'plume';
+    root.add(plume.object);
+  }
   // --- K7: finale, particles, rain, fireworks, the secret's hint, and the air
   // K15: the event plays first; the show's cues and its finale follow it.
   const calm = opts.calmEvents === true;
@@ -860,12 +905,16 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
   const surfaceTop = (id: string) => {
     const n = nodes[indexOf.get(id) ?? -1];
     if (!n?.at) return null;
-    const up = new Vector3(...toVec(n.at[0], n.at[1]));
-    return {
-      up,
-      at: up.clone().multiplyScalar(R + (heights.get(id) ?? 0) * 0.9),
-      ground: up.clone().multiplyScalar(R),
-    };
+    const v = toVec(n.at[0], n.at[1]);
+    const tall = (heights.get(id) ?? 0) * 0.9;
+    if (!surface.round)
+      return {
+        up: new Vector3(...surface.up(v)),
+        at: new Vector3(...surface.point(v, tall)),
+        ground: new Vector3(...surface.point(v)),
+      };
+    const up = new Vector3(...v);
+    return { up, at: up.clone().multiplyScalar(R + tall), ground: up.clone().multiplyScalar(R) };
   };
   const heroFamily = topicRule(recipe.mix.topic).hero.family;
   const target =
@@ -909,7 +958,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
   if (recipe.mix.mood === 'rainy')
     emitters.push({
       kind: 'rain',
-      at: new Vector3(0, R, 0),
+      at: new Vector3(0, surface.max, 0),
       up: new Vector3(0, 1, 0),
       clock: 'planet',
       start: 0,
@@ -921,7 +970,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     const up = new Vector3(...toVec(0, 0.72));
     emitters.push({
       kind: 'firework',
-      at: up.clone().multiplyScalar(R),
+      at: up.clone().multiplyScalar(surface.top([up.x, up.y, up.z])),
       up,
       clock: 'planet',
       start: 0,
@@ -974,7 +1023,14 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
   }
   const particles: Particles | null = emitters.length || keeper ? makeParticles(emitters) : null;
   if (particles) root.add(particles.object);
-  const air = makeAir(recipe.atmosphere, R, palette.accent, seed, Math.max(0, TRIANGLE_BUDGET - spent));
+  const air = makeAir(
+    recipe.atmosphere,
+    R,
+    palette.accent,
+    seed,
+    Math.max(0, TRIANGLE_BUDGET - spent),
+    surface,
+  );
   if (air) {
     root.add(air.object);
     spent += air.triangles;
@@ -986,7 +1042,10 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     orbiters.dispose();
     orbiters = null;
   }
+  // A body that bulges or carries mountains wears its rings and moons further out.
+  const orbitScale = surface.round ? 1 : Math.max(1, surface.max / (1.3 * R));
   if (orbiters) {
+    orbiters.object.scale.setScalar(orbitScale);
     root.add(orbiters.object);
     spent += orbiters.triangles;
   }
@@ -1005,6 +1064,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     (recipe.atmosphere.aurora ?? 0) > 0 ||
     spinners.length > 0 ||
     steam !== null ||
+    plume !== null ||
     creatures.length > 0 ||
     posed.some((x) => x.node.motion.length > 0);
   // K7: the show ends with the action's finale (particles at the target, creatures cheer).
@@ -1109,7 +1169,11 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
   for (const n of eventRoots) {
     const up = new Vector3(...toVec(n.at![0], n.at![1]));
     pieceIndex.set(n.id, pieces.length);
-    pieces.push({ pivot: up.clone().multiplyScalar(R), up, seed: hash32(`${seed}:piece:${n.id}`) });
+    const pivot = surface.round
+      ? up.clone().multiplyScalar(R)
+      : new Vector3(...surface.point(toVec(n.at![0], n.at![1])));
+    if (!surface.round) up.set(...surface.up(toVec(n.at![0], n.at![1])));
+    pieces.push({ pivot, up, seed: hash32(`${seed}:piece:${n.id}`) });
   }
   const pieceCache = new Map<number, number>();
   /** The piece a node moves with: the tree it stands in (-1: a connector or nothing). */
@@ -1204,6 +1268,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     baked.map((b) => b.mesh),
     parts,
     hull,
+    surface.round ? undefined : surface,
   );
   let disposed = false;
   const ghosts = new Set<Object3D>();
@@ -1226,6 +1291,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       if (playing && animated) {
         clock += dt * speed;
         steam?.update(dt * speed);
+        plume?.update(dt * speed);
         ways?.update(dt * speed);
         moved = true;
       }
@@ -1252,16 +1318,20 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       }
       return moved;
     },
+    surface,
     creatures: creatures.map((c) => c.node.id),
     reach: Math.max(
-      REACH_BASE * R,
+      // The town stands near the crown; mountains may rise anywhere.
+      surface.round
+        ? REACH_BASE * R
+        : Math.max(surface.form([0, 1, 0]) + (REACH_BASE - 1) * R, surface.max + 0.09),
       // K14: a tall hat reaches above the planet; most of it stays in the picture.
       accessoryReach * 0.9,
       ...(orbiters
         ? [
-            ...recipe.rings.map((g) => g.outer * R),
+            ...recipe.rings.map((g) => g.outer * R * orbitScale),
             // Moons swing in front of and behind the planet: frame most of their orbit, not all.
-            ...recipe.moons.map((m) => 0.72 * (m.dist + m.size) * R),
+            ...recipe.moons.map((m) => 0.72 * (m.dist + m.size) * R * orbitScale),
           ]
         : []),
     ),
@@ -1276,6 +1346,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       }
       const node = i === undefined ? undefined : nodes[i];
       if (!node?.at) return null;
+      if (!surface.round) return out.set(...surface.point(toVec(node.at[0], node.at[1])));
       return surfacePoint(node.at[0], node.at[1], R, out);
     },
     tap(id) {
@@ -1361,7 +1432,7 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
       return {
         object: obj,
         place(at, rot = n.rot, scale = n.scale) {
-          placeOnSurface(obj, at[0], at[1], R, rot, sinkFor(fp * scale, R) - 0.002, scale);
+          standOn(obj, surface, at, rot, fp * scale, scale);
         },
         dispose() {
           obj.traverse((o) => (o as Mesh).geometry?.dispose());

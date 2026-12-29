@@ -93,6 +93,24 @@ export interface Accessory {
   tilt: number;
 }
 
+/** 0.4: the shape of the planet's body when it is not a plain ball. */
+export interface PlanetForm {
+  /** Which form, e.g. "egg" (see `FORMS`). */
+  kind: string;
+  /** How far from the ball it goes, 0..1. */
+  amount: number;
+}
+
+/** 0.4: real land on the planet: heights the town, the roads and the rivers follow. */
+export interface Terrain {
+  /** Which land, e.g. "mountains" (see `TERRAINS`). */
+  kind: string;
+  /** How high it rises, 0..1. */
+  height: number;
+  /** Share of the surface under the sea, 0 (no sea) .. 0.8. */
+  sea: number;
+}
+
 /** A primitive parameter value. Families validate their own parameters later. */
 export type ParamValue = number | string | boolean;
 
@@ -225,6 +243,15 @@ export interface PlanetRecipe {
    */
   accessories?: Accessory[];
   /**
+   * 0.4: the body's form. Left out for the plain ball, so every older planet keeps the recipe (and
+   * share code) it had before forms existed.
+   */
+  form?: PlanetForm;
+  /**
+   * 0.4: the land. Left out for a smooth planet, so every older planet looks as it always did.
+   */
+  terrain?: Terrain;
+  /**
    * K13: the content packs this planet takes something from, with the version it was made with
    * (see `loadPacks()`). Left out for a planet of built-in things. Like `name`, it does not change
    * the catalogue number.
@@ -277,6 +304,8 @@ export const LIMITS = {
   accessories: 4,
   /** Largest tilt of an accessory, in turns. */
   accessoryTilt: 0.08,
+  /** 0.4: largest share of the surface the sea may cover. */
+  seaMax: 0.8,
 } as const;
 
 /** The recipe a brand-new, unmixed planet starts from. */

@@ -112,6 +112,15 @@ Hand edits are kept: changing a card, a colour or pressing **Mix** keeps every o
 added or changed, and mixes the rest around them. **Sample planet** starts afresh. Edits travel in
 share links, files and the shelf like the rest of the recipe.
 
+## Form and land
+
+The **Form and land** box on the Mix tab picks the body's form (ball, cushion, egg, soft box, potato)
+and its land (smooth, hills, mountains, canyons, terraces, craters, volcano). Sliders set how strong
+the form is, how high the land rises and how much of the planet is sea. The dice rolls only these, to
+suit the climate; the lock keeps them when you press **Mix**. Without the lock Mix rolls a new land
+with every planet, and about one planet in seven stays a smooth ball. **Sample planet** is always one.
+In code: the recipe's `form` and `terrain`, or the editor's `form` and `terrain` steps.
+
 ## Packs
 
 **Packs** in the Mix tab adds the kit's cute and toy pack: new topics and styles on the cards, new objects and

@@ -22,8 +22,8 @@ export interface Steam {
   update(dt: number, hidden?: ReadonlySet<number>): void;
 }
 
-/** Makes steam puffs that rise from the given vents. */
-export function steamVents(vents: Vector3[], perVent = 4, size = 0.012, rate = 1): Steam {
+/** Makes steam puffs that rise from the given vents, `rise` high (planet units). */
+export function steamVents(vents: Vector3[], perVent = 4, size = 0.012, rate = 1, rise = 0.07): Steam {
   const mat = new MeshStandardMaterial({
     color: '#ebe6dc',
     roughness: 1,
@@ -41,6 +41,7 @@ export function steamVents(vents: Vector3[], perVent = 4, size = 0.012, rate = 1
   const normals = vents.map((v) => v.clone().normalize());
   // A sideways drift direction per vent (perpendicular to the normal), for a gentle lean.
   const drift = normals.map((n) => new Vector3(1, 0, 0).cross(n).normalize());
+  const lean = rise === 0.07 ? 0.02 : rise * 0.3;
   const m = new Matrix4();
   const q = new Quaternion();
   const p = new Vector3();
@@ -57,8 +58,8 @@ export function steamVents(vents: Vector3[], perVent = 4, size = 0.012, rate = 1
         const phase = (i / perVent + t * rate * 0.25) % 1;
         const k = size * (0.5 + phase * 1.6) * Math.sin(Math.PI * Math.min(1, phase * 1.15));
         p.copy(v)
-          .addScaledVector(normals[vi]!, phase * 0.07)
-          .addScaledVector(drift[vi]!, phase * phase * 0.02);
+          .addScaledVector(normals[vi]!, phase * rise)
+          .addScaledVector(drift[vi]!, phase * phase * lean);
         mesh.setMatrixAt(vi * perVent + i, m.compose(p, q, s.setScalar(Math.max(1e-4, k))));
       }
     });

@@ -24,6 +24,8 @@ import {
   type Raycaster,
 } from 'three';
 
+import type { Surface } from '../mixer/surface';
+
 /** One object's triangles inside one baked mesh. */
 interface Group {
   node: number;
@@ -54,8 +56,14 @@ export interface Picker {
  * @param baked meshes whose non-indexed geometry carries a per-vertex `tag` (the owning node)
  * @param parts moving parts, one BatchedMesh instance each (their poses are read at each pick)
  * @param hull the planet; nothing behind it can be picked
+ * @param land the ground of a planet that is not a smooth ball: hills hide what is behind them
  */
-export function makePicker(baked: readonly Mesh[], parts: readonly MovingPart[], hull: Mesh | null): Picker {
+export function makePicker(
+  baked: readonly Mesh[],
+  parts: readonly MovingPart[],
+  hull: Mesh | null,
+  land?: Pick<Surface, 'hit'>,
+): Picker {
   const meshes = baked.map((mesh) => ({ mesh, groups: groupsOf(mesh) }));
   // Bounds are computed now, not lazily on the first tap.
   const moving = parts.map((p) => {
@@ -85,7 +93,21 @@ export function makePicker(baked: readonly Mesh[], parts: readonly MovingPart[],
     pick(raycaster, hidden) {
       const ray = raycaster.ray;
       let far = raycaster.far;
-      if (hull?.geometry.boundingSphere) {
+      if (hull && land) {
+        local.copy(ray).applyMatrix4(inverse.copy(hull.matrixWorld).invert());
+        const o = local.origin;
+        const d = local.direction;
+        const hit = land.hit([o.x, o.y, o.z], [d.x, d.y, d.z]);
+        // A little further than the ground itself: feet stand in it.
+        if (hit)
+          far = Math.min(
+            far,
+            at
+              .set(...hit)
+              .applyMatrix4(hull.matrixWorld)
+              .distanceTo(ray.origin) + 0.012,
+          );
+      } else if (hull?.geometry.boundingSphere) {
         hullSphere.copy(hull.geometry.boundingSphere).applyMatrix4(hull.matrixWorld);
         if (ray.intersectSphere(hullSphere, at)) far = Math.min(far, at.distanceTo(ray.origin));
       }

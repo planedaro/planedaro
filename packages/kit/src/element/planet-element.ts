@@ -31,9 +31,9 @@
  * frame loop (view/loop.ts): 40 planets on a page use one GPU context, at most six move at once.
  * A planet is built only when it first comes near the screen.
  */
-import { Group, Matrix4, Raycaster, Sphere, Vector2, Vector3 } from 'three';
+import { Group, Matrix4, Raycaster, Vector2 } from 'three';
 import { toLonLat } from '../core/sphere';
-import { HULL_RADIUS } from '../mixer/units';
+import { groundHit } from '../planet/stand';
 import { derive } from '../core/derive';
 import { readPlanet, planetFileNames } from '../core/file';
 import { encodePlanet } from '../core/codec';
@@ -306,7 +306,7 @@ export class PlanedaroPlanet extends HTMLElement {
       stage.camera,
     );
     const local = ray.ray.clone().applyMatrix4(new Matrix4().copy(built.object.matrixWorld).invert());
-    const hit = local.intersectSphere(new Sphere(new Vector3(), HULL_RADIUS), new Vector3());
+    const hit = groundHit(local, built.surface);
     if (!hit) return null;
     hit.normalize();
     return toLonLat([hit.x, hit.y, hit.z]);

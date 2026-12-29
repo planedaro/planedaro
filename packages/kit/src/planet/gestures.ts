@@ -19,7 +19,6 @@ import {
   MeshBasicMaterial,
   Raycaster,
   RingGeometry,
-  Sphere,
   SphereGeometry,
   TorusGeometry,
   Vector3,
@@ -29,8 +28,8 @@ import { toLonLat } from '../core/sphere';
 import type { PlanetNode, PlanetRecipe } from '../core/recipe';
 import type { EditOp, EditResult } from '../edit/editor';
 import { footprintOf, slotsOf, specOf } from '../edit/rules';
-import { HULL_RADIUS } from '../mixer/mix';
-import { surfaceMatrix } from '../craft/place';
+import { ROUND_SURFACE } from '../mixer/surface';
+import { groundFrame, groundHit } from './stand';
 import type { BuiltPlanet, Ghost } from './build';
 
 const TAU = Math.PI * 2;
@@ -146,6 +145,10 @@ export function createEditGestures(host: EditGestureHost): EditGestures {
   for (const m of [foot, turnRing, knob]) m.renderOrder = 10;
   overlay.visible = false;
 
+  /** Frame on the ground of the planet on show. */
+  const groundMatrix = (at: readonly [number, number], rot = 0, lift = 0) =>
+    groundFrame(host.planet()?.surface ?? ROUND_SURFACE, at, rot, lift);
+
   const node = (id: string | null): PlanetNode | undefined =>
     id ? host.recipe().nodes.find((n) => n.id === id) : undefined;
   /** The surface object a node finally stands on. */
@@ -160,11 +163,7 @@ export function createEditGestures(host: EditGestureHost): EditGestures {
     if (!parent) return;
     if (overlay.parent !== parent) parent.add(overlay);
     const r = Math.max(0.012, radius);
-    surfaceMatrix(at[0], at[1], HULL_RADIUS, rot, 0.004, 1).decompose(
-      overlay.position,
-      overlay.quaternion,
-      overlay.scale,
-    );
+    groundMatrix(at, rot, 0.004).decompose(overlay.position, overlay.quaternion, overlay.scale);
     foot.scale.setScalar(r);
     handleGroup.scale.setScalar(r * 1.35);
     ringMat.color.set(ok ? '#7dffb0' : '#ff6b6b');
@@ -198,7 +197,7 @@ export function createEditGestures(host: EditGestureHost): EditGestures {
     if (!p) return null;
     const inv = new Matrix4().copy(p.object.matrixWorld).invert();
     const local = ray.ray.clone().applyMatrix4(inv);
-    const hit = local.intersectSphere(new Sphere(new Vector3(), HULL_RADIUS), new Vector3());
+    const hit = groundHit(local, p.surface);
     if (!hit) return null;
     const v = hit.normalize();
     return toLonLat([v.x, v.y, v.z]);
@@ -243,8 +242,8 @@ export function createEditGestures(host: EditGestureHost): EditGestures {
     const g = groundAt();
     if (!host.planet() || !g) return null;
     // The pointer's ground point in the object's own frame (y up, before its turn).
-    const frame = surfaceMatrix(at[0], at[1], HULL_RADIUS, 0, 0, 1).invert();
-    const v = new Vector3().setFromMatrixPosition(surfaceMatrix(g[0], g[1], HULL_RADIUS, 0, 0, 1));
+    const frame = groundMatrix(at).invert();
+    const v = new Vector3().setFromMatrixPosition(groundMatrix(g));
     v.applyMatrix4(frame);
     return { a: Math.atan2(-v.z, v.x), d: Math.hypot(v.x, v.z) };
   }
@@ -271,7 +270,7 @@ export function createEditGestures(host: EditGestureHost): EditGestures {
   /** Points the ray straight down at a ground position (for the magnet test under the ghost). */
   function rayFromGround(at: readonly [number, number]) {
     const p = host.planet()!;
-    const m = surfaceMatrix(at[0], at[1], HULL_RADIUS, 0, 0, 1).premultiply(p.object.matrixWorld);
+    const m = groundMatrix(at).premultiply(p.object.matrixWorld);
     const c = new Vector3().setFromMatrixPosition(m);
     const out = c.clone().sub(new Vector3().setFromMatrixPosition(p.object.matrixWorld)).normalize();
     ray.set(c.clone().addScaledVector(out, 1), out.negate());

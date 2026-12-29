@@ -51,35 +51,36 @@ export function makeNoise3(seed: number): Noise3 {
     } else if (y0 < z0) [i1, j1, k1, i2, j2, k2] = [0, 0, 1, 0, 1, 1];
     else if (x0 < z0) [i1, j1, k1, i2, j2, k2] = [0, 1, 0, 0, 1, 1];
     else [i1, j1, k1, i2, j2, k2] = [0, 1, 0, 1, 1, 0];
-    const corners: [number, number, number, number][] = [
-      [x0, y0, z0, permMod12[(i & 255) + perm[(j & 255) + perm[k & 255]!]!]!],
-      [
-        x0 - i1 + G,
-        y0 - j1 + G,
-        z0 - k1 + G,
-        permMod12[((i + i1) & 255) + perm[((j + j1) & 255) + perm[(k + k1) & 255]!]!]!,
-      ],
-      [
-        x0 - i2 + 2 * G,
-        y0 - j2 + 2 * G,
-        z0 - k2 + 2 * G,
-        permMod12[((i + i2) & 255) + perm[((j + j2) & 255) + perm[(k + k2) & 255]!]!]!,
-      ],
-      [
-        x0 - 1 + 3 * G,
-        y0 - 1 + 3 * G,
-        z0 - 1 + 3 * G,
-        permMod12[((i + 1) & 255) + perm[((j + 1) & 255) + perm[(k + 1) & 255]!]!]!,
-      ],
-    ];
+    // The four corners of the simplex (written out: this runs millions of times for a terrain, and
+    // an array per call is most of the cost). Same operations in the same order as ever.
     let n = 0;
-    for (const [x, y, z, gi] of corners) {
+    let x = x0;
+    let y = y0;
+    let z = z0;
+    let gi = permMod12[(i & 255) + perm[(j & 255) + perm[k & 255]!]!]!;
+    for (let c = 0; ; c++) {
       let tt = 0.6 - x * x - y * y - z * z;
       if (tt > 0) {
         const g = G3[gi]!;
         tt *= tt;
         n += tt * tt * (g[0] * x + g[1] * y + g[2] * z);
       }
+      if (c === 0) {
+        x = x0 - i1 + G;
+        y = y0 - j1 + G;
+        z = z0 - k1 + G;
+        gi = permMod12[((i + i1) & 255) + perm[((j + j1) & 255) + perm[(k + k1) & 255]!]!]!;
+      } else if (c === 1) {
+        x = x0 - i2 + 2 * G;
+        y = y0 - j2 + 2 * G;
+        z = z0 - k2 + 2 * G;
+        gi = permMod12[((i + i2) & 255) + perm[((j + j2) & 255) + perm[(k + k2) & 255]!]!]!;
+      } else if (c === 2) {
+        x = x0 - 1 + 3 * G;
+        y = y0 - 1 + 3 * G;
+        z = z0 - 1 + 3 * G;
+        gi = permMod12[((i + 1) & 255) + perm[((j + 1) & 255) + perm[(k + 1) & 255]!]!]!;
+      } else break;
     }
     return 32 * n;
   };

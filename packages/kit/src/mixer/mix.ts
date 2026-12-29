@@ -29,14 +29,17 @@ import {
   type MixCards,
   type Palette,
   type ParamValue,
+  type PlanetForm,
   type PlanetNode,
   type PlanetRecipe,
+  type Terrain,
 } from '../core/recipe';
 import { makeRng, subSeed, type Rng } from '../core/rng';
 import { cleanName } from '../core/validate';
 import { LIMITS, type Moon, type PlanetPath, type Ring } from '../core/recipe';
 import { AT_STEP, GAP, HULL_RADIUS, grid } from './units';
 import { mixWays, type Ways } from './ways';
+import { landMaterial, makeSurface, type Surface } from './surface';
 import { pathTriangles, resolvePath } from './paths';
 import { cellAt } from '../core/cells';
 import { angle, arcDistance, offset, rotTowards, toLonLat, toVec, towards, type Vec3 } from './geo';
@@ -107,6 +110,9 @@ export interface MixInput {
    * it is (an end tied to an object that is not kept comes loose). New objects keep off them.
    */
   paths?: readonly PlanetPath[];
+  /** 0.4: the body's form and the land (see `rollLand`). Left out = a smooth ball, exactly as before. */
+  form?: PlanetForm;
+  terrain?: Terrain;
 }
 
 /** Result of `mixPlanet()`: the recipe and notes about fallbacks and left-out objects. */
@@ -152,6 +158,15 @@ interface Placed {
 const FRONT: Vec3 = toVec(0, 0.78);
 const BACK: Vec3 = toVec(0.5, 0.45);
 
+/** Dry land that is not too steep to build on (the pad under an object levels the rest). */
+function goodGround(s: Surface, v: Vec3): boolean {
+  if (s.wet(v)) return false;
+  const h = s.height(v);
+  for (let k = 0; k < 4; k++)
+    if (Math.abs(s.height(offset(v, 0.05, (k * Math.PI) / 2)) - h) > 0.03) return false;
+  return true;
+}
+
 /** Cards → a valid recipe. Same input, same recipe, in every browser; it never goes over the triangle budget. */
 export function mixPlanet(input: MixInput): MixResult {
   const notes: string[] = [];
@@ -166,6 +181,10 @@ export function mixPlanet(input: MixInput): MixResult {
   const style = styleSpec(mix.style);
   const R = HULL_RADIUS;
 
+  // 0.4: the bare land, to choose good ground on it (null on a smooth ball).
+  const land = input.terrain
+    ? makeSurface({ seed, nodes: [], form: input.form, terrain: input.terrain })
+    : null;
   const nodes: PlanetNode[] = [];
   const placed: Placed[] = [];
   let spent = HULL_COST;
@@ -261,7 +280,7 @@ export function mixPlanet(input: MixInput): MixResult {
 
   /** The object a `near` spot was found next to (for groups that face it). */
   let nearAnchor: Placed | null = null;
-  const spot = (zone: Zone, r: number, rng: Rng, near?: readonly string[]): Vec3 | null => {
+  const spot = (zone: Zone, r: number, rng: Rng, near?: readonly string[], water = false): Vec3 | null => {
     nearAnchor = null;
     for (let tries = 0; tries < 80; tries++) {
       let v: Vec3;
@@ -295,7 +314,15 @@ export function mixPlanet(input: MixInput): MixResult {
       // rounding can move an object by up to ~0.0003 and make two neighbours touch.
       const [lon, lat] = toLonLat(v);
       const stored = toVec(grid(lon, AT_STEP), grid(lat, AT_STEP));
-      if (fits(stored, r)) return stored;
+      if (!fits(stored, r)) continue;
+      // Real land: the town makes its own shelf, but what stands out in the country looks for
+      // dry, fairly level ground, and fish for water. The last tries take any free spot.
+      if (land && tries < 60) {
+        if (water && land.sea !== null) {
+          if (!land.wet(stored)) continue;
+        } else if (zone !== 'front' && zone !== 'plaza' && !goodGround(land, stored)) continue;
+      }
+      return stored;
     }
     return null;
   };
@@ -665,7 +692,8 @@ export function mixPlanet(input: MixInput): MixResult {
       }
       let v: Vec3 | null = null;
       for (let t = 0; t < 6 && !v; t++) {
-        const c = spot(d.zone, r, rng);
+        const swims = spec.creature === 'swim' && land !== null && land.sea !== null;
+        const c = spot(swims ? 'any' : d.zone, r, rng, undefined, swims);
         if (c && !onConnector(c, r)) v = c;
       }
       if (!v) {
@@ -681,7 +709,17 @@ export function mixPlanet(input: MixInput): MixResult {
   // Roads and rivers (K12c) last: they find the town built and run round it.
   const paths = [
     ...keptPaths,
-    ...mixWays({ seed, ways: input.ways ?? 'none', nodes, paths: keptPaths, hero: heroId }),
+    ...mixWays({
+      seed,
+      ways: input.ways ?? 'none',
+      nodes,
+      paths: keptPaths,
+      hero: heroId,
+      surface:
+        input.form || input.terrain
+          ? makeSurface({ seed, nodes, form: input.form, terrain: input.terrain })
+          : undefined,
+    }),
   ];
   while (paths.length > keptPaths.length && spent + pathTriangles(nodes, paths) > TRIANGLE_BUDGET) {
     paths.pop();
@@ -702,7 +740,7 @@ export function mixPlanet(input: MixInput): MixResult {
       extra: input.palette.extra.slice(0, 4),
     },
     body: {
-      material: style.hulls[mix.climate] ?? 'rock',
+      material: (input.terrain ? landMaterial(style.hulls, mix.climate) : style.hulls[mix.climate]) ?? 'rock',
       size: 'mid',
       wear: grid(bodyRng.float(0.3, 0.55), 0.01),
     },
@@ -715,11 +753,19 @@ export function mixPlanet(input: MixInput): MixResult {
     show: rule.show ? topicShow(nodes, seed, rule.show) : defaultShow(nodes, seed),
   };
   const packs = packsIn(recipe);
-  if (paths.length || packs.length) {
-    // Same key order as the validator's (paths and packs before extra), so it passes unchanged.
+  const { form, terrain } = input;
+  if (paths.length || packs.length || form || terrain) {
+    // Same key order as the validator's (paths, land and packs before extra), so it passes unchanged.
     const { extra, ...rest } = recipe;
     return {
-      recipe: { ...rest, ...(paths.length ? { paths } : {}), ...(packs.length ? { packs } : {}), extra },
+      recipe: {
+        ...rest,
+        ...(paths.length ? { paths } : {}),
+        ...(form ? { form: { ...form } } : {}),
+        ...(terrain ? { terrain: { ...terrain } } : {}),
+        ...(packs.length ? { packs } : {}),
+        extra,
+      },
       notes,
     };
   }

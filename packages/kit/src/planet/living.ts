@@ -14,6 +14,7 @@ import type { Vec3 } from '../core/sphere';
 import { familySpec, readParams } from '../mixer/families';
 import {
   flightRoute,
+  landCost,
   routeAt,
   routeObstacles,
   stayRoute,
@@ -25,6 +26,7 @@ import {
 import { offset, toVec } from '../core/sphere';
 import { sinkFor } from '../craft/place';
 import { HULL_RADIUS } from '../mixer/mix';
+import { ROUND_SURFACE, type Surface } from '../mixer/surface';
 
 /** A built creature and what the living pass needs to move it. */
 export interface Creature {
@@ -41,6 +43,8 @@ export interface Creature {
   position: Vector3;
   quaternion: Quaternion;
   scale: number;
+  /** The ground it moves over. */
+  surface: Surface;
   sink: number;
   limbs: Map<string, { o: Object3D; rest: Quaternion; pos: Vector3 }>;
   /** Planet clock time of the last tap (a happy hop), or -∞. */
@@ -71,7 +75,9 @@ export function makeCreatures(
   heights: ReadonlyMap<string, number>,
   prefer: readonly string[],
   seed: number,
+  surface: Surface = ROUND_SURFACE,
 ): Creature[] {
+  const land = landCost(surface, 0.9);
   const out: Creature[] = [];
   const creatureIds = new Set(
     nodes.filter((n) => n.family && familySpec(n.family)?.creature).map((n) => n.id),
@@ -102,7 +108,7 @@ export function makeCreatures(
         const spots = nodes
           .filter((n) => n.at && !n.link && n.family && !creatureIds.has(n.id) && familySpec(n.family))
           .map((n) => ({ id: n.id, v: toVec(n.at![0], n.at![1]) }));
-        route = walkRoute({ family: spec.id, home, homeLook, obstacles, spots, prefer, seed: nseed });
+        route = walkRoute({ family: spec.id, home, homeLook, obstacles, spots, prefer, seed: nseed, land });
       } else if (spec.creature === 'fly') {
         const perches: Perch[] = [{ v: home, height: 0, look: homeLook }];
         const cands = nodes
@@ -136,6 +142,7 @@ export function makeCreatures(
       position: x.position.clone(),
       quaternion: x.quaternion.clone(),
       scale: x.scale.x,
+      surface,
       sink: sinkFor(fp, HULL_RADIUS) - 0.002,
       limbs,
       tapped: -Infinity,
@@ -218,11 +225,20 @@ function placeCreature(c: Creature, st: RouteState, hop: number): void {
   f.set(st.look[0], st.look[1], st.look[2]).addScaledVector(n, -f.copy(v3(st.look)).dot(n));
   if (f.lengthSq() < 1e-14) f.set(0, 0, 1).applyQuaternion(c.quaternion);
   f.normalize();
+  const land = c.surface;
+  if (!land.round) {
+    // Square to the ground it is on, its look kept along it; fish and birds keep above the sea.
+    const lift = c.sink + st.height + hopH - bodyDrop;
+    const floats = st.gait === 'fly' || c.kind === 'fish';
+    const base = floats ? land.top(st.at) - land.radius(st.at) : 0;
+    c.o.position.set(...land.point(st.at, base + lift));
+    n.set(...land.up(st.at));
+    f.addScaledVector(n, -f.dot(n)).normalize();
+  } else c.o.position.copy(n).multiplyScalar(HULL_RADIUS + c.sink + st.height + hopH - bodyDrop);
   r.crossVectors(n, f).normalize();
   m4.makeBasis(r, n, f);
   c.o.quaternion.setFromRotationMatrix(m4);
   if (pitch) c.o.quaternion.multiply(qb.setFromAxisAngle(AX, pitch));
-  c.o.position.copy(n).multiplyScalar(HULL_RADIUS + c.sink + st.height + hopH - bodyDrop);
 }
 
 /** Hip height per kind at size 1 (planet units): how far the body drops to sit or sleep. */

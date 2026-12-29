@@ -4,16 +4,8 @@
  * when the ends are too close or too far apart (see `connectorEnds`).
  */
 import { BufferGeometry, Float32BufferAttribute, Group, Mesh, Vector3 } from 'three';
-import { placeOnSurface } from '../craft/place';
 import { boxUV, tube } from '../shapes/index';
-import { box, cyl, type FamilyBuilder, type FamilyContext } from './parts';
-
-/** Recipe coordinates of a unit vector. */
-function lonLat(v: Vector3): [number, number] {
-  let lon = Math.atan2(v.x, v.z) / (Math.PI * 2);
-  if (lon < 0) lon += 1;
-  return [lon, Math.asin(Math.max(-1, Math.min(1, v.y))) / Math.PI + 0.5];
-}
+import { box, cyl, overGround, standAt, type FamilyBuilder, type FamilyContext } from './parts';
 
 /** Great-circle path between the two ends, and helpers to stand parts on it. */
 function path(c: FamilyContext) {
@@ -33,17 +25,27 @@ function path(c: FamilyContext) {
   return { a, b, at, length };
 }
 
-function stand(g: Group, o: Group | Mesh, v: Vector3, R: number, lift = 0): void {
-  const [lon, lat] = lonLat(v);
-  placeOnSurface(o, lon, lat, R, 0, lift);
-  g.add(o);
+function stand(g: Group, o: Group | Mesh, v: Vector3, c: FamilyContext, lift = 0): void {
+  g.add(standAt(c, o, v, lift));
+}
+
+/**
+ * How far the ground's own height is under a bridge at `t` (0..1): the straight line between its two
+ * banks, never under the land in between. The hull radius on a plain ball.
+ */
+function banks(c: FamilyContext, at: (t: number) => Vector3): (t: number) => number {
+  const land = c.ground;
+  if (!land) return () => c.radius;
+  const r = (v: Vector3) => land.radius([v.x, v.y, v.z]);
+  const a = r(at(0));
+  const b = r(at(1));
+  return (t) => Math.max(a + (b - a) * t, r(at(t)));
 }
 
 /** Builds one fence from its checked params and colours (a family builder). */
 export const buildFence: FamilyBuilder = (p, c) => {
   const g = new Group();
   if (!c.ends) return g;
-  const R = c.radius;
   const h = p.height as number;
   const kind = p.kind as string;
   const { wood, trim, metal, stone } = c.mats;
@@ -80,7 +82,7 @@ export const buildFence: FamilyBuilder = (p, c) => {
         ),
       );
     if (big && kind !== 'wire') post.add(box(stone, 0.005, 0.003, 0.005, 0, 0.0015, 0, 0, ['ny']));
-    stand(g, post, v, R, -0.001);
+    stand(g, post, v, c, -0.001);
   }
   // Rails or wires along the posts, in planet space.
   const lines = kind === 'wire' ? [0.6, 0.95] : kind === 'rail' ? [0.35, 0.8] : [0.3, 0.75];
@@ -91,7 +93,7 @@ export const buildFence: FamilyBuilder = (p, c) => {
       const t = i / segs;
       // Wires sag a little between posts.
       const sag = kind === 'wire' ? 0.004 * Math.abs(Math.sin(t * (n - 1) * Math.PI)) : 0;
-      const v = at(t).multiplyScalar(R + postH * f - sag - 0.001);
+      const v = overGround(c, at(t), postH * f - sag - 0.001);
       pts.push(v.x, v.y, v.z);
     }
     const r = kind === 'wire' ? 0.0004 : 0.0011;
@@ -118,7 +120,7 @@ function deck(
   offset = 0,
 ): BufferGeometry {
   const { at } = path(c);
-  const R = c.radius;
+  const base = banks(c, at);
   const pos: number[] = [];
   const ring: Vector3[][] = [];
   for (let i = 0; i <= segs; i++) {
@@ -131,11 +133,11 @@ function deck(
     const side = across.clone().multiplyScalar(w / 2);
     const top = up
       .clone()
-      .multiplyScalar(R + height(t))
+      .multiplyScalar(base(t) + height(t))
       .addScaledVector(across, offset);
     const bot = up
       .clone()
-      .multiplyScalar(R + height(t) - thick)
+      .multiplyScalar(base(t) + height(t) - thick)
       .addScaledVector(across, offset);
     // Corners: top left, top right, bottom right, bottom left (looking along the path).
     ring.push([top.clone().sub(side), top.clone().add(side), bot.clone().add(side), bot.clone().sub(side)]);
@@ -167,11 +169,11 @@ function deck(
 export const buildBridge: FamilyBuilder = (p, c) => {
   const g = new Group();
   if (!c.ends) return g;
-  const R = c.radius;
   const w = p.width as number;
   const arch = p.arch as number;
   const { wood, stone, trim } = c.mats;
   const { at, length } = path(c);
+  const bank = banks(c, at);
   const height = (t: number) => 0.004 + arch * Math.sin(Math.PI * t);
   const segs = Math.max(8, Math.round(length / 0.01));
   g.add(new Mesh(deck(c, w, 0.004, height, segs), wood));
@@ -202,7 +204,7 @@ export const buildBridge: FamilyBuilder = (p, c) => {
           .multiplyScalar((s * (w - 0.002)) / 2);
         const base = up
           .clone()
-          .multiplyScalar(R + height(t))
+          .multiplyScalar(bank(t) + height(t))
           .add(side);
         const post = cyl(trim, { radiusTop: 0.0008, height: 0.012, radial: 4 });
         post.position.copy(base).addScaledVector(up, 0.006);
@@ -233,7 +235,7 @@ export const buildBridge: FamilyBuilder = (p, c) => {
         0,
       ),
     );
-    stand(g, pier, at(t), R, -0.002);
+    stand(g, pier, at(t), c, -0.002);
   }
   return g;
 };

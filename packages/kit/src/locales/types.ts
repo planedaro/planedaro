@@ -27,6 +27,10 @@ export interface Locale {
     events: Record<string, string>;
     /** K14: accessory names (see `ACCESSORIES`). */
     accessories: Record<string, string>;
+    /** 0.4: body forms (see `FORMS`; the plain ball is `round`). */
+    forms: Record<string, string>;
+    /** 0.4: kinds of land (see `TERRAINS`; no terrain is `smooth`). */
+    terrains: Record<string, string>;
     /** K14b: ring style names (see `RING_STYLES`). */
     ringStyles: Record<string, string>;
   };
@@ -58,6 +62,8 @@ export interface Locale {
     maker: string;
     /** K16: label before a crossed planet's parents. */
     parents: string;
+    /** 0.4: label before the planet's land and form. */
+    land: string;
     /** K14: label before what the planet wears. */
     wears: string;
     derivedFrom: string;

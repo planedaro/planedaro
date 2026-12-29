@@ -44,6 +44,7 @@ import {
   type Material,
 } from 'three';
 import { orbitPosition, validateGalaxy, type GalaxyRecipe } from '../core/galaxy';
+import type { PlanetRecipe } from '../core/recipe';
 import { HULL_RADIUS } from '../mixer/mix';
 import {
   buildPlanet,
@@ -52,6 +53,8 @@ import {
   type BuiltPlanet,
   type MaterialSource,
 } from '../planet/build';
+import { buildGround } from '../planet/ground';
+import { makeSurface } from '../mixer/surface';
 import { createPainter } from '../materials/client';
 import { disposeMaterial } from '../materials/material';
 import { createRenderer, type SharedRenderer } from '../view/renderer';
@@ -174,6 +177,29 @@ function freeMaterial(m: Material): void {
 const prefersReducedMotion = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/**
+ * The hull of a planet in the middle distance: the shared ball, or (0.4) a coarse drawing of its
+ * own land and sea.
+ */
+function midPlanet(recipe: PlanetRecipe, mat: Material, ball: BufferGeometry): Mesh {
+  if (!recipe.form && !recipe.terrain) return new Mesh(ball, mat);
+  const g = buildGround(recipe, makeSurface(recipe), mat, { grid: 32, triangles: MID_GROUND });
+  if (g.sea) g.land.add(g.sea);
+  if (g.lava) g.land.add(g.lava);
+  return g.land;
+}
+/** Most triangles of a planet's land and sea in the middle distance. */
+const MID_GROUND = 5000;
+
+/** Frees the geometry of a planet's own land, and its sea and lava. */
+function freeGround(land: Mesh): void {
+  land.geometry.dispose();
+  for (const o of land.children as Mesh[]) {
+    o.geometry.dispose();
+    (o.material as Material).dispose();
+  }
+}
+
 /** Camera elevation stays short of the poles (looking straight down flips the view). */
 const clampEl = (x: number) => Math.max(-1.35, Math.min(1.35, x));
 /** `to` shifted by whole turns to lie within half a turn of `from` (the camera takes the short way). */
@@ -251,6 +277,7 @@ export async function createGalaxyView(
   // (a stale mesh left in the scene would stay behind at an old position).
   const mids = new LruCache<number, Mesh>(MID_CACHE, (i, mesh) => {
     mesh.removeFromParent();
+    if (mesh.geometry !== midGeometry) freeGround(mesh);
     freeMaterial(mesh.material as Material);
     const p = planets[i];
     if (p && p.mid === mesh) p.mid = null;
@@ -492,7 +519,7 @@ export async function createGalaxyView(
           freeMaterial(mat);
           return;
         }
-        const mesh = new Mesh(midGeometry, mat);
+        const mesh = midPlanet(o.planet, mat, midGeometry);
         mesh.name = `planet-hull:${p.index}`;
         mesh.scale.setScalar(planetScale);
         mids.set(p.index, mesh, midKeep());

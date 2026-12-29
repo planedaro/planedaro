@@ -62,6 +62,8 @@ export interface Stage {
 /** The standard view (same numbers as the lab's golden pictures). */
 export const STAGE_CAMERA = { fov: 32, position: [0.4, 1.55, 4.2] as const, target: [0, 0.22, 0] as const };
 
+/** Half the width of the key light's shadow on a plain ball and its town (planet units). */
+const SHADOW_REACH = 1.4;
 const BLACK = new Color('#000000');
 const DAY = new Color();
 
@@ -91,8 +93,8 @@ export function createStage(opts: StageOptions = {}): Stage {
   key.castShadow = true;
   const s = Math.max(256, Math.min(4096, Math.round(opts.shadowSize ?? 2048)));
   key.shadow.mapSize.set(s, s);
-  key.shadow.camera.left = key.shadow.camera.bottom = -1.4;
-  key.shadow.camera.right = key.shadow.camera.top = 1.4;
+  key.shadow.camera.left = key.shadow.camera.bottom = -SHADOW_REACH;
+  key.shadow.camera.right = key.shadow.camera.top = SHADOW_REACH;
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.01;
   const rim = new DirectionalLight('#8fb0ff', 1.2);
@@ -129,6 +131,14 @@ export function createStage(opts: StageOptions = {}): Stage {
         o.receiveShadow = true;
       });
       scene.add(p.object);
+      // 0.4: a form or a mountain reaches further out than the ball: its town gets shadows too.
+      const half = SHADOW_REACH + Math.max(0, p.surface.max - HULL_RADIUS);
+      const cam = key.shadow.camera;
+      if (cam.right !== half) {
+        cam.left = cam.bottom = -half;
+        cam.right = cam.top = half;
+        cam.updateProjectionMatrix();
+      }
       stage.frame(camera.aspect);
       const m = moodLight(mood);
       light = m;

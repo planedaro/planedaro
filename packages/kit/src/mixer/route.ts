@@ -23,6 +23,8 @@ import type { PlanetNode } from '../core/recipe';
 import { familySpec, readParams } from './families';
 import { HULL_RADIUS } from './units';
 import { connectorEnds } from './mix';
+import type { Surface } from './surface';
+import { CELL_COUNT, cellCenter } from '../core/cells';
 
 /** Something a walker must go round: a circle on the sphere, angular radius `r` (radians). */
 export interface Obstacle {
@@ -144,12 +146,49 @@ const clear = (a: Vec3, b: Vec3, obs: readonly Obstacle[]) => {
   return true;
 };
 
+/** What a straight walk from `a` to `b` costs on uneven land: at least its angle, `Infinity` through water or up a cliff. */
+export type LandCost = (a: Vec3, b: Vec3) => number;
+
+/**
+ * The cost of going straight over a planet's ground. A climb costs more the steeper it is, so the
+ * cheapest way up a slope is along it in bends; `steepest` (height over distance) is as steep as
+ * it may get. Undefined on the plain ball, where every way costs its length.
+ */
+export function landCost(s: Surface, steepest: number): LandCost | undefined {
+  if (!s.rough) return undefined;
+  return (a, b) => {
+    const way = angle(a, b);
+    const steps = Math.max(1, Math.ceil(way / 0.02));
+    const run = (way / steps) * R;
+    let cost = 0;
+    let last = s.height(a);
+    for (let i = 1; i <= steps; i++) {
+      const v = slerp(a, b, i / steps);
+      const h = s.height(v);
+      if (s.sea !== null && h < s.sea + 0.001) return Infinity;
+      const grade = Math.abs(h - last) / (run || 1);
+      if (grade > steepest) return Infinity;
+      const g = grade / 0.14;
+      cost += (way / steps) * (1 + g * g);
+      last = h;
+    }
+    return cost;
+  };
+}
+
 /**
  * The shortest clear way from `a` to `b` round the obstacles (A* on a visibility graph), or
- * null when there is none. Only obstacles within `region` radians of `a` or `b` add corners.
+ * null when there is none. Only obstacles within `region` radians of `a` or `b` add corners. With
+ * `land` the way is the cheapest instead of the shortest (see `landCost`).
  */
-export function findPath(a: Vec3, b: Vec3, obs: readonly Obstacle[], region = 0.6): Vec3[] | null {
-  if (clear(a, b, obs)) return [a, b];
+export function findPath(
+  a: Vec3,
+  b: Vec3,
+  obs: readonly Obstacle[],
+  region = 0.6,
+  land?: LandCost,
+): Vec3[] | null {
+  if (clear(a, b, obs) && (!land || land(a, b) < angle(a, b) * 1.12)) return [a, b];
   const near = obs.filter((o) => angle(o.v, a) < region || angle(o.v, b) < region);
   const pts: Vec3[] = [a, b];
   for (const o of near)
@@ -158,6 +197,15 @@ export function findPath(a: Vec3, b: Vec3, obs: readonly Obstacle[], region = 0.
       const c = offset(o.v, o.r * 1.09 + 0.0004, ((k + 0.5) / RING) * Math.PI * 2);
       if (free(c, obs)) pts.push(c);
     }
+  // On uneven land a way may also bend in open country: the surface cells between the two ends.
+  if (land) {
+    const reach = angle(a, b) * 0.6 + 0.16;
+    const mid = slerp(a, b, 0.5);
+    for (let c = 0; c < CELL_COUNT; c++) {
+      const v = cellCenter(c);
+      if (angle(v, mid) < reach && free(v, obs)) pts.push(v);
+    }
+  }
   const n = pts.length;
   const g: number[] = Array.from({ length: n }, () => Infinity);
   const from: number[] = Array.from({ length: n }, () => -1);
@@ -180,8 +228,14 @@ export function findPath(a: Vec3, b: Vec3, obs: readonly Obstacle[], region = 0.
     done[cur] = true;
     for (let j = 0; j < n; j++) {
       if (done[j] || j === cur) continue;
-      const d = g[cur]! + angle(pts[cur]!, pts[j]!);
+      const way = angle(pts[cur]!, pts[j]!);
+      if (land && way > 0.3) continue;
+      let d = g[cur]! + way;
       if (d >= g[j]!) continue;
+      if (land) {
+        d = g[cur]! + land(pts[cur]!, pts[j]!);
+        if (d >= g[j]!) continue;
+      }
       if (!clear(pts[cur]!, pts[j]!, obs)) continue;
       g[j] = d;
       from[j] = cur;
@@ -189,7 +243,15 @@ export function findPath(a: Vec3, b: Vec3, obs: readonly Obstacle[], region = 0.
   }
   const path: Vec3[] = [];
   for (let i = 1; i >= 0; i = from[i]!) path.push(pts[i]!);
-  return path.reverse();
+  path.reverse();
+  // Bends that hardly save a climb only make a road wriggle: take them out.
+  for (let i = 1; land && i + 1 < path.length;) {
+    const p = path[i - 1]!;
+    const q = path[i + 1]!;
+    if (clear(p, q, obs) && land(p, q) < 1.05 * (land(p, path[i]!) + land(path[i]!, q))) path.splice(i, 1);
+    else i++;
+  }
+  return path;
 }
 
 function moveLeg(gait: MoveGait, path: Vec3[], speed: number, from: number, to: number): RouteLeg {
@@ -210,6 +272,8 @@ export interface WalkInput {
   spots: readonly { id: string; v: Vec3 }[];
   prefer?: readonly string[];
   seed: number;
+  /** 0.4: uneven land to walk on (see `landCost`). */
+  land?: LandCost;
 }
 
 /**
@@ -248,7 +312,7 @@ export function walkRoute(w: WalkInput): Route {
     legs.push({ kind: 'rest', gait, at, look, seconds, height: 0 });
   add('idle', rng.float(1.5, 3), cur, curLook);
   for (const s of stops) {
-    const path = findPath(cur, s.at, w.obstacles);
+    const path = findPath(cur, s.at, w.obstacles, 0.6, w.land);
     if (!path) continue;
     legs.push(moveLeg('walk', path, speed, legs.length, legs.length + 1));
     cur = s.at;
@@ -256,7 +320,7 @@ export function walkRoute(w: WalkInput): Route {
     add(rng.pick(['sit', 'look', 'idle'] as const), rng.float(2.5, 5.5), cur, curLook);
   }
   if (cur !== w.home) {
-    const back = findPath(cur, w.home, w.obstacles);
+    const back = findPath(cur, w.home, w.obstacles, 0.6, w.land);
     if (back) {
       legs.push(moveLeg('walk', back, speed, legs.length, legs.length + 1));
       cur = w.home;

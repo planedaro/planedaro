@@ -57,6 +57,8 @@ import {
   mixGalaxy,
   encodeGalaxy,
   galaxyFileNames,
+  ids,
+  LIMITS,
   loadedPacks,
   loadPacks,
   packsIn,
@@ -105,9 +107,12 @@ import {
   mixAgain,
   readShelf,
   removeFromShelf,
+  rollLandOnly,
   rollOne,
   sampleState,
   setCard,
+  setForm,
+  setLand,
   shapeKey,
   shareLink,
   stateOf,
@@ -139,6 +144,11 @@ function el<K extends keyof HTMLElementTagNameMap>(
   e.append(...children);
   return e;
 }
+
+/** 0.4: the sliders of the "Form and land" box. */
+type LandRange = 'amount' | 'height' | 'sea';
+/** A share (0..1) as the whole number the sliders show next to them. */
+const percent = (v: number) => String(Math.round(v * 100));
 
 /** The loaded packs as one text, to see that one was added. */
 const packsKey = () =>
@@ -723,9 +733,128 @@ export class PlanedaroWorkshop extends HTMLElement {
 
     return [
       el('div', { class: 'box' }, el('p', { class: 'note first' }, t.mixHint), cards, rings, moons, waysRow),
+      this.#landBox(),
       ...this.#packsBox(),
       this.#notesBox(),
     ];
+  }
+
+  /** 0.4: the "Form and land" box: the body's form, the land, and how strong each is. */
+  #landBox(): HTMLElement {
+    const t = this.#t;
+    const names = this.#locale().names;
+    const choice = (key: 'form' | 'land', none: string, list: readonly string[], label: string) => {
+      const select = el('select', { id: key, part: 'field' });
+      const words: Record<string, string> = key === 'form' ? names.forms : names.terrains;
+      for (const v of [none, ...list]) select.append(el('option', { value: v }, words[v] ?? v));
+      select.addEventListener('change', () => {
+        const kind = select.value === none ? null : select.value;
+        const s = this.#made.state;
+        this.#set(key === 'form' ? setForm(s, kind) : setLand(s, kind), true);
+      });
+      return el(
+        'div',
+        { class: 'card', part: 'card', 'data-land': key },
+        el('label', { for: key }, label),
+        select,
+      );
+    };
+    const share = (key: LandRange, label: string, min: number, max: number) => {
+      const id = `range-${key}`;
+      const range = el('input', {
+        type: 'range',
+        id,
+        min: String(min),
+        max: String(max),
+        step: '0.05',
+        part: 'field',
+      });
+      const out = el('output', { for: id });
+      range.addEventListener('input', () => {
+        out.textContent = percent(Number(range.value));
+        const { form, terrain } = this.#made.state;
+        const v = Number(range.value);
+        this.#set(
+          {
+            ...this.#made.state,
+            ...(form && key === 'amount' ? { form: { ...form, amount: v } } : {}),
+            ...(terrain && key !== 'amount' ? { terrain: { ...terrain, [key]: v } } : {}),
+          },
+          false,
+          key,
+        );
+      });
+      // the slider let go: the values it went through are one step
+      range.addEventListener('change', () => this.#history.end(key));
+      return el(
+        'div',
+        { class: 'field', part: 'card', 'data-range': key },
+        el('label', { for: id }, label),
+        range,
+        out,
+      );
+    };
+    const roll = el('button', { type: 'button', part: 'button', 'data-act': 'land-roll' }, icon('dice'));
+    roll.append(el('span', { class: 'lbl' }, t.landRoll));
+    roll.addEventListener('click', () => this.#set(rollLandOnly(this.#made.state, freshSeed()), true));
+    const lock = el(
+      'button',
+      {
+        type: 'button',
+        class: 'icon',
+        part: 'button',
+        'data-act': 'land-lock',
+        'aria-label': t.landLock,
+        title: t.landLock,
+        'aria-pressed': 'false',
+      },
+      icon('lock'),
+    );
+    lock.addEventListener('click', () => {
+      const state = { ...this.#made.state, landLocked: !this.#made.state.landLocked };
+      this.#made = { ...this.#made, state };
+      this.#sync();
+    });
+    return el(
+      'div',
+      { class: 'box', 'data-box': 'land' },
+      el('h3', {}, t.land),
+      el('p', { class: 'note first' }, t.landHint),
+      el(
+        'div',
+        { class: 'cards' },
+        choice('form', 'round', ids('forms'), t.form),
+        share('amount', t.formAmount, 0.05, 1),
+        choice('land', 'smooth', ids('terrains'), t.terrain),
+        share('height', t.terrainHeight, 0.05, 1),
+        share('sea', t.sea, 0, LIMITS.seaMax),
+      ),
+      el('div', { class: 'row' }, roll, lock),
+    );
+  }
+
+  /** Shows the form and the land of the planet on the box's controls. */
+  #syncLand(): void {
+    const s = this.#made.state;
+    const q = (sel: string) => this.#root.querySelector(sel);
+    const form = q('#form') as HTMLSelectElement | null;
+    if (form) form.value = s.form?.kind ?? 'round';
+    const land = q('#land') as HTMLSelectElement | null;
+    if (land) land.value = s.terrain?.kind ?? 'smooth';
+    const values: Record<LandRange, number | undefined> = {
+      amount: s.form?.amount,
+      height: s.terrain?.height,
+      sea: s.terrain?.sea,
+    };
+    for (const [key, v] of Object.entries(values)) {
+      const row = q(`[data-range=${key}]`) as HTMLElement | null;
+      if (!row) continue;
+      // A ball has no strength and smooth ground no height: those sliders go away.
+      row.hidden = v === undefined;
+      (row.querySelector('input') as HTMLInputElement).value = String(v ?? 0);
+      row.querySelector('output')!.textContent = percent(v ?? 0);
+    }
+    q('[data-act=land-lock]')?.setAttribute('aria-pressed', String(s.landLocked === true));
   }
 
   /** K17: one button per content pack this page offers; a loaded pack stays until the page closes. */
@@ -1219,6 +1348,7 @@ export class PlanedaroWorkshop extends HTMLElement {
     }
     const ways = q('#ways') as HTMLSelectElement | null;
     if (ways) ways.value = s.ways ?? 'none';
+    this.#syncLand();
     const name = q('#name') as HTMLInputElement | null;
     if (name && name.value !== s.name) name.value = s.name;
     const seed = q('#seed');
