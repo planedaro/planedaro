@@ -180,6 +180,10 @@ export class PlanedaroPlanet extends HTMLElement {
   #abort: AbortController | null = null;
   /** The renderer this element is waiting for (one request, however many builds ask). */
   #rendererReady: Promise<SharedRenderer> | null = null;
+  /** True from the first connection until the element has left the page for good (see `#leave`). */
+  #alive = false;
+  /** Attributes changed while the element was off the page in the middle of a move. */
+  #missed = new Set<string>();
   #onScreen = false;
   #wantBuild = false;
   #loadId = 0;
@@ -400,22 +404,44 @@ export class PlanedaroPlanet extends HTMLElement {
     this.#resize.observe(this);
     addView(this.#view);
     document.addEventListener('visibilitychange', this.#onVisibility);
-    void this.#load();
+    if (!this.#alive) {
+      this.#alive = true;
+      void this.#load();
+      return;
+    }
+    // Moved to another place on the page: the planet, its stage and the renderer are still here.
+    const missed = [...this.#missed];
+    this.#missed.clear();
+    for (const name of missed) this.#applyAttribute(name, this.getAttribute(name));
+    this.#view.dirty = true;
+    wake();
   }
 
   disconnectedCallback(): void {
     instances--;
+    this.#observer?.disconnect();
+    this.#resize?.disconnect();
+    this.#observer = this.#resize = null;
+    removeView(this.#view);
+    document.removeEventListener('visibilitychange', this.#onVisibility);
+    // Moving an element (a list sorted again, a page part drawn again around it) also removes it
+    // for a moment. Letting go right here made the page start a new renderer and compile every
+    // shader again: seconds of a frozen page without a graphics card. So first see if it is back.
+    queueMicrotask(() => {
+      if (!this.isConnected) this.#leave();
+    });
+  }
+
+  /** The element is off the page and did not come back: frees everything it holds. */
+  #leave(): void {
+    this.#alive = false;
+    this.#missed.clear();
     this.#loadId++;
     this.#abort?.abort();
     this.#abort = null;
     // The renderer goes back first and whatever happens below: a page that removes its planets
     // must never keep the shared renderer alive.
     this.#releaseRenderer();
-    this.#observer?.disconnect();
-    this.#resize?.disconnect();
-    this.#observer = this.#resize = null;
-    removeView(this.#view);
-    document.removeEventListener('visibilitychange', this.#onVisibility);
     this.#teardown();
   }
 
@@ -429,7 +455,12 @@ export class PlanedaroPlanet extends HTMLElement {
   }
 
   attributeChangedCallback(name: string, old: string | null, value: string | null): void {
-    if (old === value || !this.isConnected) return;
+    if (old === value) return;
+    if (this.isConnected) this.#applyAttribute(name, value);
+    else if (this.#alive) this.#missed.add(name);
+  }
+
+  #applyAttribute(name: string, value: string | null): void {
     if (name === 'code' || name === 'src') void this.#load();
     else if (name === 'detail') {
       if (this.#recipe) void this.#use(this.#recipe, [], ++this.#loadId);
