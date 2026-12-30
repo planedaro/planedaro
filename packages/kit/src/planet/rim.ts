@@ -45,14 +45,15 @@ export function makeRim(s: Surface, color: Color, strength: number): Rim {
   }
   const rows = STEPS.length;
   const position = new BufferAttribute(new Float32Array(COLUMNS * rows * 3), 3);
-  const shade = new Float32Array(COLUMNS * rows * 3);
+  const shade = new Float32Array(COLUMNS * rows * 4);
   const index: number[] = [];
   for (let i = 0; i < COLUMNS; i++)
     for (let j = 0; j < rows; j++) {
       const d = STEPS[j]!;
-      // Light is added to the picture, so a darker colour is a fainter light.
+      // The light fades by its opacity, not by a darker colour: added to a picture both look the
+      // same, but in a transparent one a dark colour that still covers would draw a black ring.
       const k = j === rows - 1 ? 0 : d < -0.03 ? 0 : d < 0 ? 0.6 : Math.exp(-d * 20);
-      shade.set([color.r * k, color.g * k, color.b * k], (i * rows + j) * 3);
+      shade.set([color.r, color.g, color.b, k], (i * rows + j) * 4);
       if (j + 1 === rows) continue;
       const a = i * rows + j;
       const b = ((i + 1) % COLUMNS) * rows + j;
@@ -60,7 +61,7 @@ export function makeRim(s: Surface, color: Color, strength: number): Rim {
     }
   const g = new BufferGeometry();
   g.setAttribute('position', position);
-  g.setAttribute('color', new BufferAttribute(shade, 3));
+  g.setAttribute('color', new BufferAttribute(shade, 4));
   g.setIndex(index);
   const material = new MeshBasicMaterial({
     vertexColors: true,

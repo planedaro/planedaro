@@ -47,6 +47,7 @@ keyboard, and reports trouble with a `failed` event (not `error`, which the DOM 
 | Methods    | `show(recipe)`, `poke()`, `toPng(opts)`, `toGlb()`, `cardSvg(opts)`, `cardPng(opts)`               |
 | Methods    | `rayAt(clientX, clientY)` (a three.js ray through that point, or null), `redraw()`                 |
 | Methods    | `groundAt(clientX, clientY)`: the ground's [lon, lat] there, or null; answers during a rebuild too |
+| Methods    | `studio()`: photos of any size and videos, see [Export](../export/#photos-and-videos)              |
 | Properties | `recipe` (the validated recipe), `built` (the three.js planet, once ready)                         |
 | Properties | `zoom`: 1 is the standard view, up to `PLANET_ZOOM.max` (2); settable, kept across planets         |
 | Properties | `overlay`: a group that follows the planet, for edit handles; never in PNG or GLB                  |

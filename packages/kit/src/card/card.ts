@@ -9,6 +9,8 @@
 import type { PlanetRecipe } from '../core/recipe';
 import { galaxyFacts, orbitPosition, type GalaxyRecipe } from '../core/galaxy';
 import { derive, type Constellation, type DeriveConfig } from '../core/derive';
+import { dhypot } from '../core/dmath';
+import { familyLinks } from '../core/family';
 import { makeRng, subSeed } from '../core/rng';
 import { toVec } from '../core/sphere';
 import type { Locale } from '../locales/types';
@@ -812,6 +814,30 @@ export function galaxyCardSvg(g: GalaxyRecipe, opts: GalaxyCardOptions): string 
   const cr = Math.max(10, k * 2.2);
   map.push(el('circle', { cx, cy, r: num(cr * 2.4), fill: `url(#${id}-core)` }));
   map.push(el('path', { d: starPath(cx, cy, cr * 1.1), fill: cleanCardHex(g.center.accent), opacity: 0.9 }));
+  // A family tree's lines, under the planets.
+  if (g.family) {
+    const spot = (i: number) => {
+      const p = orbitPosition(g, g.orbits[i]!, 0);
+      return { x: cx + p[0] * k, y: cy + p[2] * k * squash };
+    };
+    let lines = '';
+    for (const l of familyLinks(g.orbits.map((o) => o.planet))) {
+      const a = spot(l.parent);
+      const b = spot(l.child);
+      const lift = dhypot(a.x - b.x, a.y - b.y) * 0.16;
+      lines += el('path', {
+        d: `M${num(a.x)} ${num(a.y)}Q${num((a.x + b.x) / 2)} ${num((a.y + b.y) / 2 - lift)} ${num(b.x)} ${num(b.y)}`,
+      });
+    }
+    if (lines)
+      map.push(
+        el(
+          'g',
+          { fill: 'none', stroke: t.accent, 'stroke-width': 1.6, opacity: 0.8, 'data-family': '' },
+          lines,
+        ),
+      );
+  }
   // Planets where they start (t = 0), behind ones first.
   const at: [number, number, number] = [0, 0, 0];
   const placed = g.orbits

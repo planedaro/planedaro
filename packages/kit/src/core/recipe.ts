@@ -237,6 +237,13 @@ export interface PlanetRecipe {
    */
   parents?: [string, string];
   /**
+   * 0.4: the parents' catalogue numbers without their prefix ("7K2M-QX4D"), in the order of
+   * `parents`; an empty text for a parent that was not born yet (its number was not final). With
+   * them a family tree finds the parents again even after they were renamed. Left out when neither
+   * is known. Like `parents`, it does not change the catalogue number.
+   */
+  parentIds?: [string, string];
+  /**
    * K14: what the whole planet wears (headphones, a hat, a scarf, …), at most
    * `LIMITS.accessories`, no two in the same place (`ACCESSORY_PLACES`). Left out when there are
    * none, so every planet without accessories keeps the recipe (and share code) it had before.

@@ -27,7 +27,7 @@ import '@planedaro/workshop'; // <planedaro-workshop> kaydolur
 ## Durağan (statik) bir sitede
 
 `pnpm --filter @planedaro/workshop build` kendi kendine yeten tek bir dosya da yazar:
-`apps/workshop/dist-embed/planedaro-workshop.js` (yaklaşık 1,4 MB, gzip ile 450 KB) ve yanında
+`apps/workshop/dist-embed/planedaro-workshop.js` (yaklaşık 1,7 MB, gzip ile 555 KB) ve yanında
 `LICENSE.txt`. İçinde kit, three.js ve boyama worker'ı vardır. İki dosyayı da siteye kopyala ve
 betiği modül olarak yükle:
 
@@ -63,7 +63,7 @@ Sürüklemek gezegeni döndürür; fare tekerleği, iki parmak ya da **+** ve **
 
 ## Bölümler, araç çubuğu ve geri al
 
-Gezegenin küçük bir araç çubuğu var: **geri al**, **yinele**, sonra döndür, canlı ve dürt. Yanında
+Gezegenin küçük bir araç çubuğu var: **geri al**, **yinele**, sonra döndür, canlı, dürt ve fotoğraf ve video penceresi. Yanında
 (daha dar bir öğede altında) bölümler sekmedir: **Karıştır** (ad, kartlar, halka ve ay, yollar ve su),
 **Düzenle** (eşyaları elle taşı, döndür, ekle, bağla; yol ve nehir çiz), **Paylaş ve indir**, **Raf ve galaksi**. **Karıştır** ve **Örnek gezegen** her sekmede elinin
 altındadır. Sekmeler WAI-ARIA sekme desenine uyar: ok tuşları, Home ve End aralarında gezer.
@@ -168,9 +168,46 @@ halkalar, aylar, olay ve süsler ikisinden birinden gelir, kasaba çocuğun kend
 başka bir çocuk verir; tek geri alma adımı geri döner. Çocuğun doğum kartında ebeveynleri yazar
 ("Ebeveynler: A × B"). Kodda: `@planedaro/kit/mixer` içinden `crossPlanets(a, b, { seed, locks, mutation })`.
 
+**Kimden ne gelsin?** iki ebeveyn seçilince açılır: her kart, renkler, biçim ve arazi, halka ve ay,
+süsler ve olay için bir satır. Bir satırı ebeveynlerden birine kilitlersen çocukta tam onunki olur
+("üslubu annesinden gelsin"); gerisi şansa kalır. Kilit yalnız kendi satırını değiştirir ve aynı iki
+ebeveyn seçiliyken durur. Kodda: `locks`, örneğin `{ style: 'a', palette: 'b', wear: 'a' }` (adları
+`CROSS_CARDS` ve `CROSS_PARTS` sayar).
+
+**Soy ağacı** rafı kuşaklara göre dizilmiş bir galaksi olarak gösterir: her ebeveynden çocuğuna ince
+bir çizgi gider, eski kuşaklar içeride döner, bir gezegene uçunca atalarının ve torunlarının çizgileri
+parlar. Birleştirilen gezegen ebeveynlerinin katalog numaralarını da saklar, yani adı değişen ebeveyn
+yine bulunur; 0.4'ten önce birleştirilenler, o adı yalnız bir gezegen taşıyorsa adla eşleşir. Bkz.
+[Soy ağaçları](../galaxy/#soy-ağaçları).
+
 **Karıştır** sekmesindeki **Yollar ve su** (Yok, Nehirler, Yollar, Yollar ve nehirler) yolları
 karıştırıcıya döşetir. Senin çizdiğin yollar elle yapılanlar gibi korunur; karıştırıcınınkiler
 her seferinde yeniden döşenir.
+
+## Günün gezegeni
+
+Karıştır sekmesindeki **Günün gezegeni** tarihten doğan bir gezegen açar. Aynı tarihe bakan herkes aynı
+gezegeni görür, arkasında sunucu yoktur: bugününki tek basışla, 1900'den beri herhangi bir gününki
+tarihiyle, örneğin birinin doğduğu gün. Öteki gezegenlerden farkı yoktur: değiştir, rafa koy, paylaş.
+Kodda: `@planedaro/kit/mixer` içinden `dailyPlanet('2026-12-30')`; ziyaretçinin kendi bugünü için
+`dayKey(new Date())`. Sayfaya yüklenen paketler onu değiştirmez. Kitin sonraki bir sürümü bir günü başka
+karıştırabilir; gezegeni tarihiyle değil bağlantısıyla ya da dosyasıyla sakla.
+
+## Fotoğraf ve video
+
+Kamera düğmesi **Fotoğraf ve video** penceresini açar: önizleme, boyut, arka plan ve dört sürgü
+(yakınlık, çevir, eğ, yükseklik). Önizlemeyi sürüklemek de çevirir ve eğer.
+
+- **Fotoğraf**: kare, hikâye, telefon ya da masaüstü duvar kâğıdı (4K'ya kadar) ya da ziyaretçinin
+  kendi ekranı boyutunda PNG. Arka plan gezegenin havasının gökyüzü, yıldızlar, gezegenin renklerinde
+  bir ışıma, düz renk ya da saydam olabilir. Gezegenin kodu içindedir, yani resim gezegeni yeniden açar.
+- **Video**: başa sıçramadan dönen 4–12 saniyelik bir tam tur ya da dürtme gösterisi; saniyede 30 kare,
+  Full HD. Her kare kendi vaktinde çizilir: yavaş bir telefon da aynı akıcı videoyu yapar, yalnız daha
+  geç; istenince durdurulur. Dosya MP4 (H.264), tarayıcının H.264 kodlayıcısı yoksa WebM olur. Video
+  kodlayıcısı olmayan tarayıcı bunu söyler, fotoğraf yine çalışır.
+
+Dosyalar tarayıcıda hazırlanır, hiçbir yere gönderilmez. "Hareketi azalt" açıksa önizleme **Oynat**'a
+basılana kadar durur.
 
 ## Olaylar ve yöntemler
 
@@ -216,7 +253,7 @@ Daha fazlası için parçalarını `::part()` ile biçimlendir:
 | `sheet`, `handle`, `actions`, `tabs`, `tab` | bölümler, telefon panelinin tutamağı, Karıştır çubuğu |
 | `panel`, `card`, `field`                    | bir bölüm, içindeki bir satır, bir giriş ya da liste  |
 | `button`, `button-primary`                  | düğmeler (Karıştır ikisi birden)                      |
-| `dialog`                                    | galaksi penceresi                                     |
+| `dialog`                                    | galaksi penceresi, fotoğraf ve video penceresi        |
 | `planet-canvas`, `planet-status`            | gezegenin kendi parçaları (`<planedaro-planet>`'ten)  |
 
 ```css

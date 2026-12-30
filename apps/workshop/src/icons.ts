@@ -118,6 +118,32 @@ const ICONS = {
     p('M8 9.5l6.5 6.5'),
     p('M8.5 19.5H20'),
   ],
+  // 0.4: planet of the day (and the days around it), family tree, photo and video studio, stop
+  day: [
+    ['rect', { x: '4', y: '5.5', width: '16', height: '14.5', rx: '2.5' }],
+    p('M4 10h16'),
+    p('M8.5 3.5v3.5'),
+    p('M15.5 3.5v3.5'),
+    ['circle', { cx: '12', cy: '15', r: '2' }],
+  ],
+  before: [p('M14.5 6l-6 6 6 6')],
+  after: [p('M9.5 6l6 6-6 6')],
+  family: [
+    ['circle', { cx: '6', cy: '6', r: '2.6' }],
+    ['circle', { cx: '18', cy: '6', r: '2.6' }],
+    ['circle', { cx: '12', cy: '18', r: '2.6' }],
+    p('M7 8.4c.8 3 2.3 5 4 7'),
+    p('M17 8.4c-.8 3-2.3 5-4 7'),
+  ],
+  camera: [
+    p('M4 8.5a2 2 0 0 1 2-2h2l1.5-2.5h5L16 6.5h2a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z'),
+    ['circle', { cx: '12', cy: '12.5', r: '3.5' }],
+  ],
+  film: [
+    ['rect', { x: '3', y: '6', width: '12.5', height: '12', rx: '2.5' }],
+    p('M15.5 10.5 21 7.5v9l-5.5-3'),
+  ],
+  stop: [['rect', { x: '6.5', y: '6.5', width: '11', height: '11', rx: '1.5' }]],
 } satisfies Record<string, readonly Shape[]>;
 
 export type IconName = keyof typeof ICONS;

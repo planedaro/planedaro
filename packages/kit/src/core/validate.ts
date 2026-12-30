@@ -75,6 +75,7 @@ const KNOWN_TOP = new Set([
   'paths',
   'event',
   'parents',
+  'parentIds',
   'accessories',
   'form',
   'terrain',
@@ -86,6 +87,8 @@ const HEX = /^#[0-9a-f]{6}$/;
 const BORN = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 /** Catalogue numbers like "PL · 7K2M-QX4D" (prefix is configurable, 1–4 letters). */
 export const CATALOG_PATTERN = /^[A-Z]{1,4} · [0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/;
+/** A parent's catalogue number without its prefix, or nothing (see `PlanetRecipe.parentIds`). */
+const PARENT_ID = /^(?:[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4})?$/;
 const NODE_ID = /^[a-z0-9]{1,8}$/;
 const ACTION = /^[a-z][a-z-]{0,23}$/;
 const SLOT = /^[a-z][a-z0-9-]{0,15}$/;
@@ -365,6 +368,13 @@ function validateInner(input: unknown, warn: (w: string) => void): PlanetRecipe 
     if (p.length === 2 && p[0] && p[1]) parents = [p[0], p[1]];
     else warn('parents dropped: two names expected');
   }
+  let parentIds: [string, string] | undefined;
+  if (raw.parentIds !== undefined && raw.parentIds !== null) {
+    const [x, y, ...rest] = Array.isArray(raw.parentIds) ? (raw.parentIds as unknown[]) : [];
+    const ok = (v: unknown): v is string => typeof v === 'string' && PARENT_ID.test(v);
+    if (parents && ok(x) && ok(y) && !rest.length && (x || y)) parentIds = [x, y];
+    else warn('parentIds dropped: two catalogue numbers of named parents expected');
+  }
 
   // --- accessories (K14). Absent when there are none, so older recipes come out unchanged.
   typeWarn('accessories', raw.accessories, Array.isArray(raw.accessories));
@@ -427,6 +437,7 @@ function validateInner(input: unknown, warn: (w: string) => void): PlanetRecipe 
     ...(paths.length ? { paths } : {}),
     ...(event ? { event } : {}),
     ...(parents ? { parents } : {}),
+    ...(parentIds ? { parentIds } : {}),
     ...(accessories.length ? { accessories } : {}),
     ...(form ? { form } : {}),
     ...(terrain ? { terrain } : {}),

@@ -81,7 +81,7 @@ function canonical(value: unknown): string {
  */
 export function catalogNumber(r: PlanetRecipe, config: DeriveConfig = {}): string {
   const prefix = /^[A-Z]{1,4}$/.test(config.catalogPrefix ?? '') ? (config.catalogPrefix as string) : 'PL';
-  const { name: _n, by: _b, from: _f, parents: _p, packs: _k, extra: _e, born, ...body } = r;
+  const { name: _n, by: _b, from: _f, parents: _p, parentIds: _i, packs: _k, extra: _e, born, ...body } = r;
   const text = `${canonical(body)}|${born ?? ''}`;
   let a = hash32(text);
   let b = mix32(hash32(`planedaro:${text}`) ^ a);

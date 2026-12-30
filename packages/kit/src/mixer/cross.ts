@@ -12,6 +12,7 @@
  */
 import { ACTIONS, CLIMATES, DWELLERS, MOODS, SECRETS } from '../core/catalog';
 import type { Hex, MixCards, Palette, PlanetRecipe } from '../core/recipe';
+import { parentId } from '../core/family';
 import { makeRng, subSeed } from '../core/rng';
 import { cleanName, validatePlanet } from '../core/validate';
 import { mixPlanet, type MixResult } from './mix';
@@ -23,12 +24,23 @@ export const CROSS_CARDS = ['topic', 'style', 'dweller', 'action', 'mood', 'clim
 /** One of the cards in `CROSS_CARDS`. */
 export type CrossCard = (typeof CROSS_CARDS)[number];
 
+/**
+ * 0.4: what else a child inherits, beside its cards: the colours (a blend of both unless locked),
+ * the form and land, the rings and moons, the accessories and the event.
+ */
+export const CROSS_PARTS = ['palette', 'land', 'sky', 'wear', 'event'] as const;
+/** One of the parts in `CROSS_PARTS`. */
+export type CrossPart = (typeof CROSS_PARTS)[number];
+
 /** Options of `crossPlanets()`. */
 export interface CrossOptions {
   /** Decides which parent gives what (and the child's own layout). */
   seed: number;
-  /** Cards that must come from a given parent, e.g. `{ style: 'a' }`. */
-  locks?: Partial<Record<CrossCard, 'a' | 'b'>>;
+  /**
+   * Cards and parts that must come from a given parent, e.g. `{ style: 'a', palette: 'b' }`. A
+   * lock changes only what it names: the rest of the child stays the one the seed gives.
+   */
+  locks?: Partial<Record<CrossCard | CrossPart, 'a' | 'b'>>;
   /**
    * 0..1 (default 0): how much is new. At 0 every card is one of the parents'; at 1 about half of
    * the unlocked cards pick something neither parent had, and the colours drift further.
@@ -98,8 +110,9 @@ export function crossPlanets(aIn: PlanetRecipe, bIn: PlanetRecipe, opts: CrossOp
   const from = {} as Record<CrossCard, 'a' | 'b' | 'new'>;
   for (const card of CROSS_CARDS) {
     const lock = opts.locks?.[card];
-    const side: 'a' | 'b' = lock ?? (rng.chance(0.5) ? 'a' : 'b');
-    // A random draw for every card, locked or not, so a lock never shifts the other cards.
+    // Every draw is made for every card, locked or not, so a lock never shifts the other cards.
+    const drawn = rng.chance(0.5) ? 'a' : 'b';
+    const side: 'a' | 'b' = lock ?? drawn;
     const fresh = rng.chance(mutation * 0.5);
     const pickNew = rng.next();
     const parents = [a.mix[card], b.mix[card]];
@@ -112,6 +125,9 @@ export function crossPlanets(aIn: PlanetRecipe, bIn: PlanetRecipe, opts: CrossOp
       from[card] = side;
     }
   }
+  const locks = opts.locks ?? {};
+  /** The parent a part comes from: the locked one, else the one the seed picked. */
+  const parentOf = (part: CrossPart, first: boolean) => ((locks[part] ? locks[part] === 'a' : first) ? a : b);
   // Tempo: somewhere between the two.
   mix.tempo = Math.round((a.mix.tempo + (b.mix.tempo - a.mix.tempo) * rng.float(0.25, 0.75)) * 100) / 100;
 
@@ -130,14 +146,22 @@ export function crossPlanets(aIn: PlanetRecipe, bIn: PlanetRecipe, opts: CrossOp
     palette.accent = blend(palette.accent, a.palette.main, rng.float(0, drift));
   }
 
-  const ringsFrom = rng.chance(0.5) ? a : b;
-  const moonsFrom = rng.chance(0.5) ? a : b;
-  const eventFrom = rng.chance(0.5) ? a : b;
+  // Locked colours are the parent's own, without a blend or a drift.
+  if (locks.palette) {
+    const own = (locks.palette === 'a' ? a : b).palette;
+    palette.main = own.main;
+    palette.accent = own.accent;
+    palette.extra = [...own.extra];
+  }
+
+  const ringsFrom = parentOf('sky', rng.chance(0.5));
+  const moonsFrom = parentOf('sky', rng.chance(0.5));
+  const eventFrom = parentOf('event', rng.chance(0.5));
   // 0.4: the body and the land each come from one parent (their own random stream, so the cards
   // above stay as they were). Two smooth, round parents have a smooth, round child.
   const lr = makeRng(subSeed(seed, 'cross:land'));
-  const form = (lr.chance(0.5) ? a : b).form;
-  const terrain = (lr.chance(0.5) ? a : b).terrain;
+  const form = parentOf('land', lr.chance(0.5)).form;
+  const terrain = parentOf('land', lr.chance(0.5)).terrain;
   const made = mixPlanet({
     seed,
     mix,
@@ -149,13 +173,17 @@ export function crossPlanets(aIn: PlanetRecipe, bIn: PlanetRecipe, opts: CrossOp
     ...(terrain ? { terrain: { ...terrain } } : {}),
   });
   const recipe = made.recipe;
-  const event = eventFrom.event ?? (eventFrom === a ? b : a).event;
+  // Unlocked, the other parent's stands in for one that has none; a lock means "exactly like this one".
+  const event = eventFrom.event ?? (locks.event ? undefined : (eventFrom === a ? b : a).event);
   if (event) recipe.event = event;
   // K14: the child dresses like one parent (drawn last, so the cards above stay as they were).
-  const wearFrom = rng.chance(0.5) ? a : b;
-  const wear = wearFrom.accessories?.length ? wearFrom.accessories : (wearFrom === a ? b : a).accessories;
+  const wearFrom = parentOf('wear', rng.chance(0.5));
+  const wear =
+    wearFrom.accessories?.length || locks.wear ? wearFrom.accessories : (wearFrom === a ? b : a).accessories;
   if (wear?.length) recipe.accessories = wear.map((x) => ({ ...x }));
   const label = (r: PlanetRecipe) => cleanName(r.name) || '?';
   recipe.parents = [label(a), label(b)];
+  const ids: [string, string] = [parentId(a), parentId(b)];
+  if (ids[0] || ids[1]) recipe.parentIds = ids;
   return { ...made, recipe, from };
 }
