@@ -150,6 +150,10 @@ type LandRange = 'amount' | 'height' | 'sea';
 /** A share (0..1) as the whole number the sliders show next to them. */
 const percent = (v: number) => String(Math.round(v * 100));
 
+/** Address writes: this many at once, then one each `LINK_PACE_MS` (see `#writeHash`). */
+const LINK_BURST = 8;
+const LINK_PACE_MS = 400;
+
 /** The loaded packs as one text, to see that one was added. */
 const packsKey = () =>
   loadedPacks()
@@ -229,6 +233,10 @@ export class PlanedaroWorkshop extends HTMLElement {
   #shelfList: HTMLUListElement | null = null;
   #timer: ReturnType<typeof setTimeout> | null = null;
   #hashTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Address writes left before the next one has to wait (see `#writeHash`), and when last counted. */
+  #linkCredit = LINK_BURST;
+  #linkAt = 0;
+  #linkWrite = 0;
   /** The packs the controls were made with: a new one brings new cards, objects and names. */
   #packs = '';
   #built = false;
@@ -519,12 +527,23 @@ export class PlanedaroWorkshop extends HTMLElement {
   #writeHash(): void {
     if (this.hasAttribute('no-hash')) return;
     if (this.#hashTimer) clearTimeout(this.#hashTimer);
-    this.#hashTimer = setTimeout(() => {
-      void encodePlanet(this.#recipe).then(({ code, linkSafe }) => {
-        if (!linkSafe) return;
-        history.replaceState(history.state, '', `${location.pathname}${location.search}#${code}`);
-      });
-    }, 400);
+    this.#hashTimer = null;
+    // Written at once, so a link copied right after an edit holds that edit. Only a long stream of
+    // changes (a held key, a dragged slider) waits: browsers refuse about 100 writes in 30 seconds.
+    const now = performance.now();
+    this.#linkCredit = Math.min(LINK_BURST, this.#linkCredit + (now - this.#linkAt) / LINK_PACE_MS);
+    this.#linkAt = now;
+    if (this.#linkCredit < 1) {
+      this.#hashTimer = setTimeout(() => this.#writeHash(), LINK_PACE_MS);
+      return;
+    }
+    this.#linkCredit--;
+    const write = ++this.#linkWrite;
+    void encodePlanet(this.#recipe).then(({ code, linkSafe }) => {
+      // A newer link is on the way, or the workshop left the page.
+      if (!linkSafe || write !== this.#linkWrite || !this.isConnected) return;
+      history.replaceState(history.state, '', `${location.pathname}${location.search}#${code}`);
+    });
   }
 
   // --- view ----------------------------------------------------------------------------------
