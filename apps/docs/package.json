@@ -17,6 +17,6 @@
     "@planedaro/kit": "workspace:*",
     "@planedaro/workshop": "workspace:*",
     "astro": "^7.5.2",
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   }
 }
