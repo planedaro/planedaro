@@ -46,12 +46,14 @@ import { createStage, type Stage } from '../view/stage';
 import {
   drawInto,
   releaseSharedRenderer,
+  rendererIsCold,
   sharedRenderer,
   sharedRendererWork,
   type SharedRenderer,
 } from '../view/renderer';
 import { createStudio, type PlanetStudio } from '../view/studio';
 import { addView, removeView, wake, type LoopView } from '../view/loop';
+import { frameEnds, gpuCaughtUp } from '../view/pace';
 import { cardPng, planetPng, pngDataUrl, type PlanetPngOptions } from '../view/image';
 import { elementMaterials } from './painter';
 
@@ -236,7 +238,10 @@ export class PlanedaroPlanet extends HTMLElement {
         (typeof document === 'undefined' || !document.hidden),
       wantsMotion: () => this.#wantsMotion(),
       priority: () => (this.#pokeLeft > 0 ? 2 : this.#hover || this.#drag ? 1 : 0),
-      frame: (dt, live) => this.#frame(dt, live),
+      frame: (dt, live) => {
+        // Not while its shaders are still being compiled: drawing then would hold the page up for them.
+        if (this.#ready) this.#frame(dt, live);
+      },
     };
     this.#bindInput();
   }
@@ -377,6 +382,7 @@ export class PlanedaroPlanet extends HTMLElement {
         recipe: this.#recipe!,
         renderer,
         mood: this.#mood(),
+        environment: this.#stage!.scene.environment,
         onClose: () => {
           this.#studio = null;
           if (this.#held === hold) this.#release();
@@ -631,6 +637,13 @@ export class PlanedaroPlanet extends HTMLElement {
       built.update(0, stage.camera, false, 0);
       await sharedRendererWork(this.#renderer.renderer.compileAsync(stage.scene, stage.camera));
       if (id !== this.#loadId) return;
+      if (rendererIsCold(this.#renderer)) {
+        // The page's first planet is ready when its picture is there, not seconds before.
+        this.#frame(0, false);
+        frameEnds(performance.now());
+        await gpuCaughtUp();
+        if (id !== this.#loadId) return;
+      }
       this.#setStatus('');
       this.#view.dirty = true;
       wake();

@@ -7,7 +7,7 @@
  * The studio borrows the planet: while it is open nobody else draws it. `close()` gives it back as
  * it was. `<planedaro-planet>` does all this with `element.studio()`.
  */
-import { Vector3 } from 'three';
+import { Vector3, type Texture } from 'three';
 import { encodePlanet } from '../core/codec';
 import { PNG_KEY, pngWithText } from '../core/png';
 import type { PlanetRecipe } from '../core/recipe';
@@ -15,6 +15,7 @@ import type { BuiltPlanet } from '../planet/build';
 import { HULL_RADIUS } from '../mixer/mix';
 import { paintBackdrop, type Backdrop, type PlanetSpot } from './backdrop';
 import { PictureTooLargeError } from './image';
+import { frameEnds, framesAhead, gpuBusy, gpuCaughtUp, gpuSlow } from './pace';
 import { drawInto, sharedRendererWork, type SharedRenderer } from './renderer';
 import { createStage, STAGE_CAMERA } from './stage';
 import { encodeFilm, type Film } from './video/encode';
@@ -64,6 +65,15 @@ export interface PlanetStudio {
   readonly maxSize: number;
   /** True after `close()`, or when the planet went away. */
   readonly closed: boolean;
+  /**
+   * True while the graphics card is still busy with earlier pictures. A preview that draws again and
+   * again skips a frame then, so it never falls behind what the visitor does.
+   */
+  readonly busy: boolean;
+  /** This studio's pictures that the graphics card has not finished yet. */
+  readonly pending: number;
+  /** True on a device that needs long for each picture: a smaller preview answers sooner there. */
+  readonly slow: boolean;
   /** Length of the poke show in seconds, 0 when the planet has none. */
   readonly showSeconds: number;
   /** Draws a shot over the whole canvas, at the canvas's own size. */
@@ -86,6 +96,11 @@ export interface StudioOptions {
   renderer: SharedRenderer;
   /** Mood whose light to use (default the recipe's). */
   mood?: string;
+  /**
+   * The `scene.environment` of the stage the planet comes from. With it the studio opens much faster:
+   * the renderer has filtered that light already. The stage must outlive the studio.
+   */
+  environment?: Texture | null;
   /** Called once, after `close()` has given the planet back. */
   onClose?: () => void;
 }
@@ -113,7 +128,9 @@ function canvasOf(width: number, height: number): [HTMLCanvasElement, CanvasRend
 export async function createStudio(built: BuiltPlanet, opts: StudioOptions): Promise<PlanetStudio> {
   const { recipe, renderer: r } = opts;
   const mood = opts.mood ?? recipe.mix.mood;
-  const stage = createStage({ shadowSize: 2048 });
+  const stage = createStage({ shadowSize: 2048, environment: opts.environment });
+  // Shadows are drawn again only when the planet moved, not when just the camera did.
+  stage.key.shadow.autoUpdate = false;
   const home = built.object.parent;
   const was = { turn: built.object.rotation.y, clock: built.clock };
   stage.showPlanet(built, mood);
@@ -173,7 +190,12 @@ export async function createStudio(built: BuiltPlanet, opts: StudioOptions): Pro
    * different way to render (a film look, another hour of the day) goes in here.
    */
   let layer: [HTMLCanvasElement, CanvasRenderingContext2D] | null = null;
-  const planetLayer = (width: number, height: number): HTMLCanvasElement => {
+  /** The planet's own time went on (or back) since the last picture. */
+  let moved = true;
+  let lastTurn = NaN;
+  /** What the layer shows; another backdrop alone needs no new picture of the planet. */
+  let shownAs = '';
+  const planetLayer = (width: number, height: number): void => {
     layer ??= canvasOf(width, height);
     const [canvas, ctx] = layer;
     if (canvas.width !== width || canvas.height !== height) {
@@ -181,18 +203,27 @@ export async function createStudio(built: BuiltPlanet, opts: StudioOptions): Pro
       canvas.height = height;
     }
     drawInto(r, stage.scene, stage.camera, ctx, width, height);
-    return canvas;
   };
 
   const draw = (ctx: CanvasRenderingContext2D, shot: Shot): void => {
     if (closed) return;
     const { width, height } = ctx.canvas;
     const spot = aim(shot, width, height);
-    built.object.rotation.y = shot.turn ?? 0;
-    // Nothing moves here, but halos and faces turn to this camera.
-    built.update(0, stage.camera, false, 0);
-    stage.relight();
-    const planet = planetLayer(width, height);
+    const turn = shot.turn ?? 0;
+    const view = [width, height, shot.zoom, turn, shot.tilt, shot.lift].join();
+    if (moved || view !== shownAs || !layer) {
+      built.object.rotation.y = turn;
+      // Nothing moves here, but halos and faces turn to this camera.
+      built.update(0, stage.camera, false, 0);
+      stage.relight();
+      if (moved || turn !== lastTurn) stage.key.shadow.needsUpdate = true;
+      planetLayer(width, height);
+      frameEnds(performance.now(), stage);
+      moved = false;
+      lastTurn = turn;
+      shownAs = view;
+    }
+    const planet = layer![0];
     ctx.clearRect(0, 0, width, height);
     if (shot.backdrop.kind !== 'none') {
       ctx.drawImage(backdrop(shot, width, height, spot), 0, 0);
@@ -220,6 +251,9 @@ export async function createStudio(built: BuiltPlanet, opts: StudioOptions): Pro
   built.update(0, stage.camera, false, 0);
   try {
     await sharedRendererWork(r.renderer.compileAsync(stage.scene, stage.camera));
+    // A page's very first picture can take a slow device seconds. The studio opens behind it, not
+    // with an empty preview that stands still until then.
+    await gpuCaughtUp();
   } catch (err) {
     home?.add(built.object);
     stage.showPlanet(null);
@@ -232,13 +266,25 @@ export async function createStudio(built: BuiltPlanet, opts: StudioOptions): Pro
     get closed() {
       return closed;
     },
+    get busy() {
+      return gpuBusy(performance.now());
+    },
+    get pending() {
+      return framesAhead(performance.now(), stage);
+    },
+    get slow() {
+      return gpuSlow(performance.now());
+    },
     showSeconds: built.showLength,
     draw,
     step(seconds) {
-      if (!closed && !busy) built.update(seconds, stage.camera, true, seconds);
+      if (closed || busy) return;
+      moved = true;
+      built.update(seconds, stage.camera, true, seconds);
     },
     show(on) {
       if (closed || busy) return;
+      moved = true;
       if (on) built.poke();
       else built.seek({ show: -1 });
     },
@@ -287,6 +333,7 @@ export async function createStudio(built: BuiltPlanet, opts: StudioOptions): Pro
           onProgress: o.onProgress,
           draw(i) {
             if (closed) throw new Error('planedaro: the studio was closed');
+            moved = true;
             if (i) {
               const before = built.clock;
               built.update(1 / fps, stage.camera, true, 1 / fps);
@@ -304,6 +351,7 @@ export async function createStudio(built: BuiltPlanet, opts: StudioOptions): Pro
             if (left > fade || !tick) return;
             const now = built.clock;
             second ??= canvasOf(o.width, o.height);
+            moved = true;
             built.seek({ clock: start - left * tick });
             draw(second[1], at);
             built.seek({ clock: now });
@@ -314,6 +362,7 @@ export async function createStudio(built: BuiltPlanet, opts: StudioOptions): Pro
         });
       } finally {
         busy = false;
+        moved = true;
         if (!closed) built.seek({ show: -1, clock: begin });
       }
     },

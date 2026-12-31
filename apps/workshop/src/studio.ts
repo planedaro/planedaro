@@ -50,6 +50,8 @@ const SHAPES: Record<Mode, Partial<Record<Shape, readonly [number, number]>>> = 
 const SECONDS = [4, 6, 8, 12] as const;
 /** Longest side of the preview's canvas. */
 const PREVIEW = 960;
+/** The same on a device that needs long for a picture: a rougher preview that answers sooner. */
+const PREVIEW_SLOW = 480;
 const DEG = Math.PI / 180;
 
 /** A size this device can draw, in the same ratio. */
@@ -146,6 +148,9 @@ export class StudioWindow {
     let making: AbortController | null = null;
     let frame = 0;
     let last = 0;
+    /** Nothing has been drawn yet. */
+    let empty = true;
+    let longest = PREVIEW;
     /** How far the preview's turn has come (it is not part of the shot). */
     let gone = 0;
     /** Seconds of the show played, −1 when it is not running. */
@@ -155,6 +160,19 @@ export class StudioWindow {
       if (shown >= 0) studio.show(false);
       shown = -1;
     };
+    /** Gives the canvas the chosen shape. That empties it, so only right before a new picture. */
+    const resize = () => {
+      const [a, b] = size();
+      // Never back up while the window is open: the picture would jump between the two.
+      if (studio.slow) longest = PREVIEW_SLOW;
+      const k = Math.min(1, longest / Math.max(a, b));
+      const [width, height] = [Math.round(a * k), Math.round(b * k)];
+      if (canvas.width === width && canvas.height === height) return;
+      canvas.width = width;
+      canvas.height = height;
+      canvas.style.aspectRatio = `${a} / ${b}`;
+      canvas.style.setProperty('--ratio', String(a / b));
+    };
     const tick = (now: number) => {
       frame = 0;
       if (studio.closed) {
@@ -162,6 +180,13 @@ export class StudioWindow {
         return;
       }
       if (making) return;
+      // While earlier pictures are still being drawn this one waits, and then shows all that changed
+      // since. A single change may stand in line behind one other picture, and the first picture never
+      // waits, so the window does not open empty.
+      if (!empty && (playing ? studio.busy : studio.pending > 1)) {
+        paint();
+        return;
+      }
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
       last = playing ? now : 0;
       if (playing) {
@@ -182,20 +207,13 @@ export class StudioWindow {
         gone = 0;
         range.turn.sync();
       }
+      resize();
       studio.draw(ctx, { ...s, turn: view.turn + gone });
+      empty = false;
       if (playing) paint();
     };
     const paint = () => {
       frame ||= requestAnimationFrame(tick);
-    };
-    const fit = () => {
-      const [a, b] = size();
-      const k = Math.min(1, PREVIEW / Math.max(a, b));
-      canvas.width = Math.round(a * k);
-      canvas.height = Math.round(b * k);
-      canvas.style.aspectRatio = `${a} / ${b}`;
-      canvas.style.setProperty('--ratio', String(a / b));
-      paint();
     };
     const play = toolButton('play', w.play, { 'aria-pressed': 'false' });
     const setPlaying = (on: boolean) => {
@@ -325,7 +343,7 @@ export class StudioWindow {
           this.#shape[mode],
           (s) => {
             this.#shape[mode] = s;
-            fit();
+            paint();
           },
         ),
         ...(mode === 'video'
@@ -378,7 +396,6 @@ export class StudioWindow {
         const calm = m === 'video' && reducedMotion();
         status.textContent = calm ? w.calm : '';
         drawOptions();
-        fit();
         setPlaying(m === 'video' && !calm);
         syncSave();
       },
@@ -497,8 +514,10 @@ export class StudioWindow {
         el('div', { class: 'side' }, controls, el('div', { class: 'save' }, save, cancel, bar, status)),
       ),
     );
+    let done = false;
     const finish = () => {
-      if (!this.#open) return;
+      if (done) return;
+      done = true;
       this.#open = null;
       making?.abort();
       if (frame) cancelAnimationFrame(frame);
@@ -507,12 +526,18 @@ export class StudioWindow {
       dialog.remove();
     };
     this.#open = { close: finish };
-    shut.addEventListener('click', () => dialog.close());
+    // Not left to the dialog's own `close` event: that comes a moment after the window has gone, and
+    // until then the planet would be nobody's.
+    shut.addEventListener('click', finish);
+    dialog.addEventListener('cancel', (e) => {
+      e.preventDefault();
+      finish();
+    });
     dialog.addEventListener('close', finish);
     this.#host.place().append(dialog);
     drawOptions();
+    resize();
     dialog.showModal();
-    fit();
     setPlaying(playing);
     if (this.#mode === 'video' && reducedMotion()) status.textContent = w.calm;
     syncSave();
