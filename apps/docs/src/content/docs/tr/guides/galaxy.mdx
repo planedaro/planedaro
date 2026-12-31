@@ -62,6 +62,13 @@ Konumlar yalnızca zamandan gelir (`orbitPosition(g, orbit, t)`, yalnızca kesin
 galaksinin herhangi bir anı doğrudan gösterilebilir ve her tarayıcı aynı anı aynı gösterir.
 `GALAXY_LIMITS` gezegen sayısını (128), yörünge yarıçaplarını, eğimi ve serbest hızları sınırlar.
 
+## Soy ağaçları
+
+`mixFamily({ seed, planets })` birleştirilmiş gezegenleri kuşaklara göre dizer ve `family: true` yazar:
+görünüm ve galaksi kartı o zaman her ebeveynden çocuğuna bir çizgi çizer, ağacın tamamı birlikte döner,
+çizgiler biçimini korur. `familyLinks(planets)` yalnız bağları verir. Bağlar gezegenlerin kendisinden
+gelir (`parents` ve 0.4'ten beri `parentIds`), fazladan bir şey saklanmaz.
+
 ## Halkalar ve aylar
 
 Bir gezegen tarifinde en çok üç **halka** (`RING_STYLES`: flat, lined, grainy, dust) ve en çok

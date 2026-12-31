@@ -27,7 +27,7 @@ import '@planedaro/workshop'; // registers <planedaro-workshop>
 ## On a static site
 
 `pnpm --filter @planedaro/workshop build` also writes one self-contained file,
-`apps/workshop/dist-embed/planedaro-workshop.js` (about 1.4 MB, 450 KB gzipped), with `LICENSE.txt`
+`apps/workshop/dist-embed/planedaro-workshop.js` (about 1.7 MB, 555 KB gzipped), with `LICENSE.txt`
 next to it. It contains the kit, three.js and the paint worker. Copy both files to your site and
 load the script as a module:
 
@@ -63,7 +63,7 @@ selected, **+** and **−** size that object instead.
 
 ## Sections, tool bar and undo
 
-The planet has a small tool bar: **undo**, **redo**, then spin, living and poke. Beside it (below
+The planet has a small tool bar: **undo**, **redo**, then spin, living, poke and the photo and video window. Beside it (below
 it on a narrower element) the sections are tabs: **Mix** (name, cards, rings and moons, roads and water),
 **Edit** (move, turn, add and join objects by hand, draw roads and rivers), **Share and download**, **Shelf and
 galaxy**. **Mix** and **Sample planet** stay in reach on every
@@ -167,8 +167,47 @@ Each press gives another child; one undo step goes back. The child's birth card 
 parents ("Parents: A × B"). In code: `crossPlanets(a, b, { seed, locks, mutation })` from
 `@planedaro/kit/mixer`.
 
+**What comes from whom?** opens once two parents are picked: a row for each card, the colours, form
+and land, rings and moons, accessories and the event. Lock a row to one parent and the child has
+exactly that parent's ("the style from its mother"); the rest is left to chance. A lock changes only
+its own row, and the locks stay while the same two parents are picked. In code: `locks`, for example
+`{ style: 'a', palette: 'b', wear: 'a' }` (`CROSS_CARDS` and `CROSS_PARTS` list the names).
+
+**Family tree** shows the shelf as a galaxy by generation: thin lines run from each parent to its
+child, older generations circle inside, and visiting a planet brightens its ancestors and
+descendants. A crossed planet remembers its parents' catalogue numbers, so a renamed parent is still
+found; planets crossed before 0.4 are matched by name when only one planet has it. See
+[Family trees](../galaxy/#family-trees).
+
 On the **Mix** tab, **Roads and water** (None, Rivers, Roads, Roads and rivers) lets the mixer lay
 paths by itself. Paths you drew are kept like hand edits; the mixer's own are laid afresh.
+
+## Planet of the day
+
+**Planet of the day** on the Mix tab opens a planet that comes from a date. Everyone who looks at the
+same date sees the same planet, with no server behind it: today's in one press, or any day since 1900
+by its date, for example the day someone was born. It is a planet like any other: change it, put it
+on the shelf, share it. In code: `dailyPlanet('2026-12-30')` from `@planedaro/kit/mixer`, with
+`dayKey(new Date())` for the visitor's own today. Packs loaded on the page do not change it. A later
+version of the kit may mix a day differently, so keep a planet by its link or file, not by its date.
+
+## Photo and video
+
+The camera button opens **Photo and video**: a preview, the size, the background and four sliders
+(closeness, turn, tilt, height). Dragging the preview turns and tilts too.
+
+- **Photo**: a PNG as a square, a story, a phone or desktop wallpaper (up to 4K), or the size of
+  the visitor's own screen. The background is the sky of the planet's mood, stars, a glow in the
+  planet's colours, a plain colour, or transparent. The planet's code is inside, so the picture
+  opens the planet again.
+- **Video**: one full turn of 4 to 12 seconds that starts again without a jump, or the poke show, at
+  30 pictures a second in full HD. Every picture is drawn in its own time, so a slow phone makes the
+  same smooth video, only later; it can be stopped at any time. The file is an MP4 (H.264), or a
+  WebM where the browser has no H.264 encoder. A browser without a video encoder says so, and photos
+  still work.
+
+The files are made in the browser and sent nowhere. With reduced motion the preview stands still
+until **Play** is pressed.
 
 ## Events and methods
 
@@ -214,7 +253,7 @@ For more, style its parts with `::part()`:
 | `sheet`, `handle`, `actions`, `tabs`, `tab` | the sections, the phone panel's handle, Mix bar    |
 | `panel`, `card`, `field`                    | a section, one row in it, an input or a list       |
 | `button`, `button-primary`                  | buttons (Mix is both)                              |
-| `dialog`                                    | the galaxy window                                  |
+| `dialog`                                    | the galaxy window, the photo and video window      |
 | `planet-canvas`, `planet-status`            | the planet's own parts (from `<planedaro-planet>`) |
 
 ```css

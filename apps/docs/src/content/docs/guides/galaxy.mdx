@@ -57,6 +57,13 @@ Positions come from time alone (`orbitPosition(g, orbit, t)`, exact maths only):
 the galaxy can be shown directly, and every browser shows the same moment the same way.
 `GALAXY_LIMITS` caps the planets (128), the orbit radii, the tilt and the free speeds.
 
+## Family trees
+
+`mixFamily({ seed, planets })` lays crossed planets out by generation and sets `family: true`: the
+view and the galaxy card then draw a line from each parent to its child, and the whole tree turns as
+one, so the lines keep their shape. `familyLinks(planets)` gives the links alone. They come from the
+planets themselves (`parents` and, since 0.4, `parentIds`), so nothing extra is stored.
+
 ## Rings and moons
 
 A planet recipe may have up to three **rings** (`RING_STYLES`: flat, lined, grainy, dust) and up

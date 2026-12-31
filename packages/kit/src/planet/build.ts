@@ -230,6 +230,8 @@ export interface BuiltPlanet {
    * computed from time, so any moment looks the same however it was reached. `show < 0` stops it.
    */
   seek(t: { clock?: number; show?: number }): void;
+  /** 0.4: the planet clock right now (seconds of its own time), as `seek()` takes it. */
+  readonly clock: number;
   /** The object under a ray (a slot child before what it sits on), or null. */
   pick(raycaster: Raycaster): { id: string; point: Vector3 } | null;
   /**
@@ -1283,6 +1285,9 @@ export async function buildPlanet(input: PlanetRecipe, opts: BuildOptions): Prom
     },
     get showing() {
       return showT >= 0;
+    },
+    get clock() {
+      return clock;
     },
     update(dt, camera, playing, showDt = dt) {
       lights?.update(camera);

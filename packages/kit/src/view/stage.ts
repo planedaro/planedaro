@@ -17,6 +17,7 @@ import {
   type InstancedMesh,
   type Mesh,
   type Object3D,
+  type Texture,
   type ToneMapping,
 } from 'three';
 import { studioEnvironment } from '../craft/index';
@@ -78,14 +79,20 @@ export function setupRenderer(renderer: StageRenderer): void {
 export interface StageOptions {
   /** Shadow map size of the key light (default 2048; 1024 is plenty for small views). */
   shadowSize?: number;
+  /**
+   * 0.4: the room light of another stage (its `scene.environment`) to use here too. A renderer
+   * filters each new one before its first picture, which takes seconds without a GPU. It stays the
+   * other stage's own: this one does not dispose it, and must be gone before that one is.
+   */
+  environment?: Texture | null;
 }
 
 /** A stage with the kit's standard camera, key light, fill and studio environment. */
 export function createStage(opts: StageOptions = {}): Stage {
   const scene = new Scene();
   scene.background = new Color('#0c1020');
-  const env = studioEnvironment();
-  scene.environment = env;
+  const own = opts.environment ? null : studioEnvironment();
+  scene.environment = opts.environment ?? own;
   const camera = new PerspectiveCamera(STAGE_CAMERA.fov, 1, 0.01, 100);
   const hemi = new HemisphereLight('#c9d6ff', '#2a1f18', 0.6);
   const key = new DirectionalLight('#fff0dc', 2.6);
@@ -191,7 +198,7 @@ export function createStage(opts: StageOptions = {}): Stage {
     dispose() {
       if (planet) scene.remove(planet.object);
       planet = null;
-      env.dispose();
+      own?.dispose();
       key.shadow.map?.dispose();
       key.dispose();
       rim.dispose();

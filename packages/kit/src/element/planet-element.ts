@@ -24,7 +24,7 @@
  * (not "error": that name is taken by the DOM's ErrorEvent, which would mistype listeners),
  * `edit-pointer` {phase, pointerId, isPrimary, clientX, clientY} with `editing` only.
  * Methods: poke(), toPng(opts), toGlb(), cardSvg(opts), cardPng(opts), rayAt(x, y), groundAt(x, y),
- * redraw();
+ * redraw(), studio();
  * properties recipe, built, overlay, zoom.
  *
  * Every element draws with the page's one shared renderer (see view/renderer.ts) and the shared
@@ -46,11 +46,14 @@ import { createStage, type Stage } from '../view/stage';
 import {
   drawInto,
   releaseSharedRenderer,
+  rendererIsCold,
   sharedRenderer,
   sharedRendererWork,
   type SharedRenderer,
 } from '../view/renderer';
+import { createStudio, type PlanetStudio } from '../view/studio';
 import { addView, removeView, wake, type LoopView } from '../view/loop';
+import { frameEnds, gpuCaughtUp } from '../view/pace';
 import { cardPng, planetPng, pngDataUrl, type PlanetPngOptions } from '../view/image';
 import { elementMaterials } from './painter';
 
@@ -205,6 +208,9 @@ export class PlanedaroPlanet extends HTMLElement {
   #pokeLeft = 0;
   #secretFound = false;
   #view: LoopView;
+  /** 0.4: set while a studio has the planet (from the moment it is asked for). */
+  #held: { built: BuiltPlanet } | null = null;
+  #studio: PlanetStudio | null = null;
   /** Drawn over the planet and turned with it; never part of a picture or a model. */
   #overlay = new Group();
 
@@ -226,10 +232,16 @@ export class PlanedaroPlanet extends HTMLElement {
     this.#view = {
       dirty: true,
       visible: () =>
-        this.#onScreen && this.#built !== null && (typeof document === 'undefined' || !document.hidden),
+        this.#onScreen &&
+        this.#built !== null &&
+        !this.#held &&
+        (typeof document === 'undefined' || !document.hidden),
       wantsMotion: () => this.#wantsMotion(),
       priority: () => (this.#pokeLeft > 0 ? 2 : this.#hover || this.#drag ? 1 : 0),
-      frame: (dt, live) => this.#frame(dt, live),
+      frame: (dt, live) => {
+        // Not while its shaders are still being compiled: drawing then would hold the page up for them.
+        if (this.#ready) this.#frame(dt, live);
+      },
     };
     this.#bindInput();
   }
@@ -331,7 +343,7 @@ export class PlanedaroPlanet extends HTMLElement {
 
   /** Starts the planet's poke show; returns its length in seconds (0 if not ready). */
   poke(): number {
-    if (!this.#built) return 0;
+    if (!this.#built || this.#held) return 0;
     const length = this.#built.poke();
     this.#pokeLeft = length + 0.3;
     this.#emit('poke', { length });
@@ -349,6 +361,54 @@ export class PlanedaroPlanet extends HTMLElement {
       this.#view.dirty = true;
       wake();
     }
+  }
+
+  /**
+   * A photo and film studio for this planet (0.4): any size and ratio, a background, a looping turn
+   * or the poke show as a video. The element stands still until the studio is closed; showing
+   * another planet, or removing the element, closes it. Opening a second one closes the first.
+   */
+  async studio(): Promise<PlanetStudio> {
+    const built = this.#need();
+    this.#studio?.close();
+    if (this.#held) throw new Error('planedaro: a studio for this planet is already opening');
+    const renderer = this.#renderer!;
+    // Held from this moment: the element must not draw a planet that stands on another stage.
+    const hold = { built };
+    this.#held = hold;
+    let studio: PlanetStudio;
+    try {
+      studio = await createStudio(built, {
+        recipe: this.#recipe!,
+        renderer,
+        mood: this.#mood(),
+        environment: this.#stage!.scene.environment,
+        onClose: () => {
+          this.#studio = null;
+          if (this.#held === hold) this.#release();
+        },
+      });
+    } catch (err) {
+      if (this.#held === hold) this.#release();
+      throw err;
+    }
+    if (this.#held !== hold) {
+      studio.close();
+      // Given back to a stage that already shows another planet.
+      built.object.removeFromParent();
+      throw new Error('planedaro: the planet changed while its studio opened');
+    }
+    this.#studio = studio;
+    return studio;
+  }
+
+  /** The element draws its planet again after a studio. */
+  #release(): void {
+    this.#held = null;
+    if (!this.#built || !this.#stage) return;
+    this.#stage.showPlanet(this.#built, this.#mood());
+    this.#built.object.rotation.y = this.#turn;
+    this.#fit();
   }
 
   /** GLB model (bytes with the share code inside) and its stats. */
@@ -465,7 +525,7 @@ export class PlanedaroPlanet extends HTMLElement {
     else if (name === 'detail') {
       if (this.#recipe) void this.#use(this.#recipe, [], ++this.#loadId);
     } else if (name === 'mood' || name === 'night') {
-      if (this.#built && this.#stage) this.#stage.showPlanet(this.#built, this.#mood());
+      if (this.#built && this.#stage && !this.#held) this.#stage.showPlanet(this.#built, this.#mood());
       this.#reframe();
     } else if (name === 'lang') this.#label();
     else if (name === 'zoomable' && value === null) this.#setZoom(PLANET_ZOOM.min);
@@ -577,6 +637,13 @@ export class PlanedaroPlanet extends HTMLElement {
       built.update(0, stage.camera, false, 0);
       await sharedRendererWork(this.#renderer.renderer.compileAsync(stage.scene, stage.camera));
       if (id !== this.#loadId) return;
+      if (rendererIsCold(this.#renderer)) {
+        // The page's first planet is ready when its picture is there, not seconds before.
+        this.#frame(0, false);
+        frameEnds(performance.now());
+        await gpuCaughtUp();
+        if (id !== this.#loadId) return;
+      }
       this.#setStatus('');
       this.#view.dirty = true;
       wake();
@@ -595,6 +662,9 @@ export class PlanedaroPlanet extends HTMLElement {
   #setAside(): void {
     this.#ready = false;
     this.#pokeLeft = 0;
+    // The planet goes away: so does its studio (or the one just being opened).
+    this.#held = null;
+    this.#studio?.close();
     this.#overlay.removeFromParent();
     this.#stage?.showPlanet(null);
     if (this.#previous) this.#built?.dispose();
@@ -659,6 +729,8 @@ export class PlanedaroPlanet extends HTMLElement {
   }
 
   #fit(): void {
+    // A new canvas size clears the picture, and there is no new one until the studio closes.
+    if (this.#held) return;
     const rect = this.getBoundingClientRect();
     const dpr = Math.min(2, typeof devicePixelRatio === 'number' ? devicePixelRatio : 1);
     const max = this.#renderer?.maxSize ?? 4096;

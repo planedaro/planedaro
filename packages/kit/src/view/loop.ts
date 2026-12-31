@@ -7,6 +7,8 @@
  * stops itself when nothing is left to draw, so an idle page uses no CPU or GPU.
  */
 
+import { frameEnds, gpuBusy } from './pace';
+
 /** How many views may move at once (about six live planets is what a phone keeps smooth). */
 export const LIVE_LIMIT = 6;
 
@@ -21,6 +23,9 @@ export const LIVE_LIMIT = 6;
  * spinning planet would then keep the main thread busy all the time: clicks, file reading and
  * other scripts would wait for seconds. With the rest the page always gets at least half of
  * the time. On a device with a GPU frames stay far below the budget and nothing changes.
+ *
+ * The time measured here is the page's own. The graphics card draws later: `pace.ts` holds the
+ * next frame back while the card is still busy with earlier ones.
  */
 export const FRAME_BUDGET_MS = 12;
 
@@ -70,6 +75,10 @@ function tick(): void {
   raf = 0;
   if (views.size === 0) return;
   const t = now();
+  if (gpuBusy(t)) {
+    schedule();
+    return;
+  }
   const visible = [...views].filter((v) => v.visible());
   const movers = visible.filter((v) => v.wantsMotion());
   // Stable: the higher priority first, then the order of registration.
@@ -102,6 +111,7 @@ function tick(): void {
     v.dirty = false;
     lastDrawn.set(v, ++drawCount);
   }
+  frameEnds(now());
   if (live.size === 0 && !left) return;
   const spent = now() - t;
   if (spent > FRAME_BUDGET_MS) {

@@ -44,6 +44,7 @@ import {
   type Material,
 } from 'three';
 import { orbitPosition, validateGalaxy, type GalaxyRecipe } from '../core/galaxy';
+import { familyLinks } from '../core/family';
 import type { PlanetRecipe } from '../core/recipe';
 import { HULL_RADIUS } from '../mixer/mix';
 import {
@@ -60,6 +61,7 @@ import { disposeMaterial } from '../materials/material';
 import { createRenderer, type SharedRenderer } from '../view/renderer';
 import { makeCenter, type Center } from './center';
 import { dustRadius, makeDust, type Dust } from './dust';
+import { makeFamilyLines, type FamilyLines } from './family-lines';
 import { spriteCloud, type SpriteCloud } from './sprites';
 import { assignLods, BUILT_CACHE, LruCache, NEAR_LIMIT, screenDiameter, type Lod } from './lod';
 
@@ -262,6 +264,7 @@ export async function createGalaxyView(
   let center: Center | null = null;
   let dust: Dust | null = null;
   let orbitLines: LineSegments | null = null;
+  let family: FamilyLines | null = null;
   let dots: InstancedMesh | null = null;
   let glows: SpriteCloud | null = null;
   let planets: PlanetState[] = [];
@@ -331,7 +334,9 @@ export async function createGalaxyView(
     // Orbits: one line set for all (64 segments each).
     const seg = 64;
     const pts: number[] = [];
-    for (const o of g.orbits) {
+    // A family tree has many planets on one ring: its line is drawn once.
+    const lines = g.family ? [...new Map(g.orbits.map((o) => [`${o.r}:${o.tilt}`, o])).values()] : g.orbits;
+    for (const o of lines) {
       const ti = o.tilt * Math.PI * 2;
       for (let k = 0; k < seg; k++) {
         for (const a of [(k / seg) * Math.PI * 2, ((k + 1) / seg) * Math.PI * 2]) {
@@ -348,7 +353,7 @@ export async function createGalaxyView(
       new LineBasicMaterial({
         color: new Color(g.dust.tint).lerp(new Color('#ffffff'), 0.3),
         transparent: true,
-        opacity: 0.12 * Math.sqrt(Math.min(1, 8 / Math.max(1, g.orbits.length))),
+        opacity: 0.12 * Math.sqrt(Math.min(1, 8 / Math.max(1, lines.length))),
         depthWrite: false,
       }),
     );
@@ -382,6 +387,17 @@ export async function createGalaxyView(
     glows.object.count = n;
     glows.object.name = 'planet-glows';
     scene.add(glows.object);
+    const links = g.family ? familyLinks(g.orbits.map((o) => o.planet)) : [];
+    if (links.length) {
+      // Dark planets get lines light enough to see on the night sky.
+      const light = g.orbits.map((o) => {
+        const c = new Color(o.planet.palette.accent);
+        const { h, s, l } = c.getHSL({ h: 0, s: 0, l: 0 });
+        return c.setHSL(h, s, Math.max(0.55, l));
+      });
+      family = makeFamilyLines(links, light);
+      scene.add(family.object);
+    }
     dirty = true;
   }
 
@@ -412,6 +428,8 @@ export async function createGalaxyView(
       dots.removeFromParent();
     }
     glows?.dispose();
+    family?.dispose();
+    family = null;
     center = null;
     dust = null;
     orbitLines = null;
@@ -672,6 +690,7 @@ export async function createGalaxyView(
     built.trim(keepKeys());
     mids.trim(midKeep());
 
+    family?.update((i) => planets[i]!.pos, camera, clock, focused);
     center.update(clock);
     if (center.tick(dt)) moving = true;
     dust.update(clock);

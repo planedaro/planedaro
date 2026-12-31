@@ -40,6 +40,30 @@ kare bir resme çizer: `size` (varsayılan 1024; GPU'nun çizebileceğinden büy
 (`@planedaro/kit/export` içinde `encodePng`) kitin kendi kodlayıcısıdır, fflate'in zlib'i
 üzerine: canvas `toBlob` yok, böylece aynı pikseller her yerde aynı baytları verir.
 
+## Fotoğraf ve video
+
+Stüdyo her boyutta ve oranda, arka planlı resimler ve kısa videolar yapar:
+
+```ts
+import { canFilm } from '@planedaro/kit/view';
+
+const studio = await element.studio(); // öğe close() çağrılana kadar durur
+const shot = { backdrop: { kind: 'stars' }, zoom: 1.1, turn: 0.4, tilt: 0.2 };
+const png = await studio.photo(shot, 1440, 3120);
+if (await canFilm(1080, 1920)) {
+  const film = await studio.film({ shot, width: 1080, height: 1920, scene: 'spin', seconds: 8 });
+  // film.bytes, film.type ('video/mp4' ya da 'video/webm'), film.extension
+}
+studio.close();
+```
+
+`BACKDROPS` arka planları, `SHOT_LIMITS` bir çekimin sınırlarını sayar. `draw(ctx, shot)` aynı resmi
+önizleme için senin tuvaline çizer, `step(seconds)` zamanı ilerletir. Video bir tam tur (`spin`, döngü)
+ya da dürtme gösterisidir (`show`), tarayıcının WebCodecs'iyle kare kare kodlanır; `onProgress` ve
+`signal` onu izler ve durdurur, kodlayıcısı olmayan tarayıcı `NoVideoError` verir. Öğe olmadan aynısını
+`createStudio(built, { recipe, renderer })` yapar. PNG ve video kodlayıcıları tarayıcının kendisinindir,
+yani bu dosyalar her yerde bayt bayt aynı değildir.
+
 ## GLB
 
 `toGlb(root, opts)` (`@planedaro/kit/export`) kurulmuş her gezegenden glTF 2.0 ikili dosyası yazar:

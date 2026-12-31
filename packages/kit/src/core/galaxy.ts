@@ -97,6 +97,11 @@ export interface GalaxyRecipe {
   center: GalaxyCenter;
   dust: { shape: string; tint: Hex };
   speed: string;
+  /**
+   * 0.4: true for a family tree: thin lines join every crossed planet to its parents (see
+   * `familyLinks()` and `mixFamily()`). Left out otherwise, so older galaxies keep their code.
+   */
+  family?: true;
   orbits: GalaxyOrbit[];
 }
 
@@ -201,6 +206,7 @@ export function validateGalaxy(input: unknown): GalaxyValidation {
       center,
       dust,
       speed: pick(ORBIT_SPEEDS, raw.speed, d.speed, 'speed'),
+      ...(raw.family === true ? { family: true as const } : {}),
       orbits,
     },
     warnings,
@@ -384,6 +390,7 @@ export function galaxyCatalog(g: GalaxyRecipe, prefix = 'GX'): string {
     c: g.center,
     d: g.dust,
     s: g.speed,
+    ...(g.family ? { f: 1 } : {}),
     o: g.orbits.map((o) => [
       o.r,
       o.phase,

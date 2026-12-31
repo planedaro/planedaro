@@ -27,3 +27,4 @@ export * from './name';
 export * from './png';
 export * from './file';
 export * from './galaxy';
+export * from './family';

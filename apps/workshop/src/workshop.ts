@@ -57,10 +57,12 @@ import {
   mixGalaxy,
   encodeGalaxy,
   galaxyFileNames,
+  familyLinks,
   ids,
   LIMITS,
   loadedPacks,
   loadPacks,
+  mixFamily,
   packsIn,
   planetFileNames,
   pngWithText,
@@ -90,13 +92,18 @@ import {
   type CardName,
   type Ways,
 } from '@planedaro/kit/mixer';
+import { CrossLocks } from './cross-locks';
+import { dailyBox } from './daily-box';
 import { createEditor, type EditOp, type EditResult, type Editor } from '@planedaro/kit/edit';
 import { EditTab } from './edit';
 import { cardPng, downloadBytes, galaxyCardPng, planetPng, pngDataUrl } from '@planedaro/kit/view';
 import { History } from './history';
 import { icon, type IconName } from './icons';
+import { StudioWindow } from './studio';
 import { css } from './style';
+import { toolsCss } from './style-tools';
 import { pickText, type WorkshopText } from './text';
+import { TOOL_TEXT } from './text-tools';
 import {
   MAX_MOONS,
   MAX_RINGS,
@@ -274,6 +281,21 @@ export class PlanedaroWorkshop extends HTMLElement {
     },
   });
 
+  #crossLocks = new CrossLocks({
+    words: () => TOOL_TEXT[this.#t.code],
+    text: () => this.#t,
+    locale: () => this.#locale(),
+  });
+
+  #studio = new StudioWindow({
+    words: () => TOOL_TEXT[this.#t.code].studio,
+    lang: () => this.#t.code,
+    planet: () => this.#planet,
+    recipe: () => (this.#planet?.built && shapeKey(this.#recipe) === this.#shownKey ? this.#birth() : null),
+    place: () => this.#root.querySelector<HTMLElement>('.wrap')!,
+    say: (text) => this.#say(text),
+  });
+
   constructor() {
     super();
     this.#root = this.attachShadow({ mode: 'open' });
@@ -343,6 +365,7 @@ export class PlanedaroWorkshop extends HTMLElement {
   }
 
   disconnectedCallback(): void {
+    this.#studio.close();
     removeEventListener('hashchange', this.#onHash);
     if (this.#timer) clearTimeout(this.#timer);
     if (this.#hashTimer) clearTimeout(this.#hashTimer);
@@ -391,6 +414,7 @@ export class PlanedaroWorkshop extends HTMLElement {
     if (keepEdits && this.#recipe.event) this.#made.recipe.event = this.#recipe.event;
     // K16: so are a crossed planet's parents (a new sample has none).
     if (keepEdits && this.#recipe.parents) this.#made.recipe.parents = [...this.#recipe.parents];
+    if (keepEdits && this.#recipe.parentIds) this.#made.recipe.parentIds = [...this.#recipe.parentIds];
     // K14b: and the glow colour, polar lights and hand-picked ring styles (the mixer has none of these).
     if (keepEdits) {
       const air = this.#made.recipe.atmosphere;
@@ -550,9 +574,10 @@ export class PlanedaroWorkshop extends HTMLElement {
 
   #render(): void {
     const t = this.#t;
+    this.#studio.close();
     this.#rows.clear();
     const style = el('style');
-    style.textContent = css;
+    style.textContent = css + toolsCss;
 
     const planet = this.#planet ?? document.createElement('planedaro-planet');
     planet.setAttribute('lang', t.code);
@@ -603,6 +628,13 @@ export class PlanedaroWorkshop extends HTMLElement {
       });
       return b;
     };
+    const camera = iconButton('camera', TOOL_TEXT[t.code].studio.title, {
+      class: 'icon',
+      'aria-label': TOOL_TEXT[t.code].studio.title,
+      title: TOOL_TEXT[t.code].studio.title,
+      'data-act': 'studio',
+    });
+    camera.addEventListener('click', () => void this.#studio.open());
     const poke = iconButton('poke', t.poke, { 'aria-label': t.poke, title: t.poke });
     poke.addEventListener('click', () => planet.poke());
     const toolbar = el(
@@ -615,6 +647,7 @@ export class PlanedaroWorkshop extends HTMLElement {
         toggle('spin', t.spin, 'spin'),
         toggle('living', t.living, 'living'),
         poke,
+        camera,
       ),
     );
 
@@ -753,6 +786,13 @@ export class PlanedaroWorkshop extends HTMLElement {
     return [
       el('div', { class: 'box' }, el('p', { class: 'note first' }, t.mixHint), cards, rings, moons, waysRow),
       this.#landBox(),
+      dailyBox({
+        words: () => TOOL_TEXT[this.#t.code],
+        open: (recipe, message) => {
+          this.#adopt(recipe);
+          this.#say(message);
+        },
+      }),
       ...this.#packsBox(),
       this.#notesBox(),
     ];
@@ -1229,6 +1269,8 @@ export class PlanedaroWorkshop extends HTMLElement {
       b.addEventListener('click', () => void this.#work(run));
       return b;
     };
+    const studio = iconButton('camera', TOOL_TEXT[t.code].studio.title);
+    studio.addEventListener('click', () => void this.#studio.open());
     return el(
       'div',
       { class: 'box' },
@@ -1236,6 +1278,7 @@ export class PlanedaroWorkshop extends HTMLElement {
       el(
         'div',
         { class: 'downloads' },
+        studio,
         btn(t.cardPng, () => this.#saveCard('png')),
         btn(t.cardSvg, () => this.#saveCard('svg')),
         btn(t.planetPng, () => this.#savePicture()),
@@ -1256,6 +1299,8 @@ export class PlanedaroWorkshop extends HTMLElement {
     add.addEventListener('click', () => void this.#toShelf());
     const galaxy = iconButton('galaxy', t.galaxy);
     galaxy.addEventListener('click', () => void this.#openGalaxy());
+    const family = iconButton('family', TOOL_TEXT[t.code].family);
+    family.addEventListener('click', () => void this.#openFamily());
     this.#shelfList = el('ul', { class: 'list' });
     // K16: cross two planets from the shelf.
     const cross = el(
@@ -1279,10 +1324,11 @@ export class PlanedaroWorkshop extends HTMLElement {
       'div',
       { class: 'box' },
       el('h3', {}, t.shelf),
-      el('div', { class: 'row' }, add, galaxy),
+      el('div', { class: 'row' }, add, galaxy, family),
       this.#shelfList,
       el('p', { class: 'note' }, t.crossHint),
       el('div', { class: 'field' }, el('label', { for: 'cross-new' }, t.crossNew), mutation),
+      this.#crossLocks.box(),
       el('div', { class: 'row' }, cross),
       el('p', { class: 'note' }, t.shelfNote),
     );
@@ -1384,6 +1430,16 @@ export class PlanedaroWorkshop extends HTMLElement {
   #syncCross(): void {
     const b = this.#root.querySelector('[data-act=cross]') as HTMLButtonElement | null;
     if (b) b.disabled = this.#parents.length !== 2;
+    void this.#showLocks();
+  }
+
+  /** 0.4: the rows "what comes from whom" for the two parents picked. */
+  async #showLocks(): Promise<void> {
+    const pick = this.#parents.map((i) => this.#shelf[i]!.code);
+    const [a, b] = pick.length === 2 ? await Promise.all(pick.map((c) => decodePlanet(c))) : [];
+    // Other parents may have been picked while these were read.
+    if (pick.join() !== this.#parents.map((i) => this.#shelf[i]?.code).join()) return;
+    this.#crossLocks.show(a && b ? [a.recipe, b.recipe] : null);
   }
 
   /** K16: a child of the two picked shelf planets becomes the planet on show (one undo step). */
@@ -1395,7 +1451,11 @@ export class PlanedaroWorkshop extends HTMLElement {
       this.#say(t.openFailed);
       return;
     }
-    const child = crossPlanets(a.recipe, b.recipe, { seed: freshSeed(), mutation });
+    const child = crossPlanets(a.recipe, b.recipe, {
+      seed: freshSeed(),
+      mutation,
+      locks: this.#crossLocks.locks,
+    });
     this.#adopt(child.recipe);
     const [pa, pb] = child.recipe.parents!;
     this.#say(t.crossed(pa, pb));
@@ -1583,6 +1643,30 @@ export class PlanedaroWorkshop extends HTMLElement {
     const seed = planets.reduce((h, p) => (Math.imul(h, 31) + p.seed) >>> 0, 7);
     const { dialog, element } = await this.#showGalaxy(mixGalaxy({ seed, planets, name: t.galaxyName }));
     if (perf) this.#measure(dialog, element);
+  }
+
+  /** 0.4: the shelf as a family tree: crossed planets with lines to their parents. */
+  async #openFamily(): Promise<void> {
+    const w = TOOL_TEXT[this.#t.code];
+    const read = await Promise.all(this.#shelf.map((it) => decodePlanet(it.code)));
+    const planets = read.flatMap((r) => (r ? [r.recipe] : []));
+    const links = familyLinks(planets);
+    if (!links.length) {
+      this.#say(w.familyNone);
+      return;
+    }
+    const name = (i: number) => planets[i]!.name || this.#t.unnamed;
+    const births = [...new Set(links.map((l) => l.child))].map((child) =>
+      w.familyChild(
+        name(child),
+        links.filter((l) => l.child === child).map((l) => name(l.parent)),
+      ),
+    );
+    const seed = planets.reduce((h, p) => (Math.imul(h, 31) + p.seed) >>> 0, 11);
+    await this.#showGalaxy(
+      mixFamily({ seed, planets, name: w.familyName }),
+      w.familyTold(births.slice(0, 6), Math.max(0, births.length - 6)),
+    );
   }
 
   /**

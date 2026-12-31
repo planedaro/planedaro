@@ -16,3 +16,4 @@ export * from './paths';
 export * from './surface';
 export * from './ways';
 export * from './cross';
+export * from './daily';
